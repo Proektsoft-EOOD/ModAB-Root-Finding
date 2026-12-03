@@ -109,6 +109,8 @@ PyModAB - 					https://pypi.org/project/pymodab/				- Python/C
 
 3. Yarndley, Jack & Evans, Adam & Zhou, Xingyu & Wijayatunga, Minduli & Armellin, Roberto. (2026). Exoplanetary Tour Design with Solar Sails: TheAntipodes Results in the GTOC13 Problem. [DOI: 10.48550/arXiv.2607.10150](https://doi.org/10.48550/arXiv.2607.10150)
 
+4. Pacchioni, P., Mercurio, A., Winkel, P., & Minganti, F. (2026). Diagonal, Switching, and Locally Optimal Unraveling for efficient quantum trajectories in metastable open quantum systems. https://arxiv.org/abs/2610.36067
+
 
 
 ## 🐝Contributing
