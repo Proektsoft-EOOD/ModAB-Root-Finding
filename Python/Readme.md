@@ -80,7 +80,6 @@ The modAB algorithm is benchmarked against the available algorithms in Python/Sc
 * `brentq` - Brent’s method (van Wijngaarden–Dekker–Brent, 1973)
 * `brenth` - Brent–Dekker variant (hyperbolic extrapolation variant, 1975)
 * `ridder` - Ridder’s method (1979)
-* `toms748` - Alefeld–Potra–Shi method (1995 - TOMS Algorithm 748)
 * `chandr` - Chandrupatla's method (1997) - `scipy.optimize.elementwise.find_root`
 * `cybrentq` - Cython implementation of brentq by Gledis Caushaj
 * `RModAB` - Rational Modified Anderson Bjork's method (Ganchovski & Traykov, 2023; improved 2026 by L.Tomov and N.Ganchovski; rational correction and closing step added in November 2026)
