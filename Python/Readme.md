@@ -67,6 +67,8 @@ https://iopscience.iop.org/article/10.1088/1757-899X/1276/1/012010/pdf
 Ganchovski, N.; Smith, O.; Rackauckas, C.; Tomov, L.; Traykov, A. Improvements to the Modified Anderson–Björck (modAB) Root-Finding Algorithm. Algorithms 2026, 19, 332. 
 https://doi.org/10.3390/a19050332
 
+Tomov, L.; Ganchovski, N. Global Convergence and Reliable Stopping in a Safeguarded Modified Anderson–Björck Method. Algorithms 2026, 19, 1067. https://doi.org/10.3390/a19121067
+
 ### 📄 License
 
 MIT License
