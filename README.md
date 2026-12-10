@@ -24,7 +24,7 @@ The ModAB algorithm combines the reliability of bisection with the speed of the 
 2. **Linearity detection** - Monitors when the function behavior is close enough to linear
 3. **False-position acceleration** - Switches to false-position method when conditions are favorable
 4. **Anderson-Björck correction** - Applies A&B corrections to prevent stalling
-5. **Rational correction** - Bends the secant step to follow the curvature of the function, using a 3-point rational model through the A&B-corrected bracket and the last endpoint it dropped; the step is kept within 0.7 of the distance from the A&B secant point to the nearer endpoint
+5. **[Rational interpolation](Notes_On_The_Rational_ModAB.pdf)** - Bends the secant step to follow the curvature of the function, using a 3-point rational model through the A&B-corrected bracket enpoints and the last endpoint it dropped; the step is kept within 0.7 of the distance from the A&B secant point to the nearer endpoint
 6. **Closing step** - Keeps each new point at least half the tolerance away from the endpoint just evaluated, so a one-sided convergence still closes the bracket
 7. **Adaptive fallback** - Returns to bisection if progress slows
 
