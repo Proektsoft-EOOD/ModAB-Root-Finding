@@ -13,7 +13,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#1a1a19,#ececea);--mut:light-dark(#5e5e59,#a6a6a0);--line:light-dark(#d8d8d4,#363633);--panel:light-dark(#ececea,#232322);--plot:light-dark(#fbfbfa,#1e1e1d);--hl:light-dark(#fff8c2,#2f2d1c);--acc:#ffe600;
---c-curve:var(--ink);--c-pt:light-dark(#1a1a19,#ffffff);--c-sky:light-dark(#1d6fd6,#7db8ff);--c-co:light-dark(#d8432b,#ff7a63);--c-bar:light-dark(rgba(216,67,43,.7),rgba(255,122,99,.8));--c-gold:light-dark(#b07a00,#ffd447);--c-gh:light-dark(rgba(26,26,25,.42),rgba(236,236,234,.5));--c-halo:light-dark(rgba(251,251,250,.92),rgba(30,30,29,.9));--c-grid:light-dark(rgba(0,0,0,.07),rgba(255,255,255,.07));--c-axis:light-dark(rgba(0,0,0,.45),rgba(255,255,255,.45));--c-tick:light-dark(rgba(0,0,0,.55),rgba(255,255,255,.6));--c-shade:light-dark(rgba(0,0,0,.045),rgba(255,255,255,.055));--c-edge:light-dark(rgba(0,0,0,.25),rgba(255,255,255,.28))}
+--c-curve:var(--ink);--c-pt:light-dark(#1a1a19,#ffffff);--c-sky:light-dark(#1d6fd6,#7db8ff);--c-co:light-dark(#d8432b,#ff7a63);--c-bar:light-dark(rgba(216,67,43,.7),rgba(255,122,99,.8));--c-gold:light-dark(#b07a00,#ffd447);--c-grn:light-dark(#1e9a4f,#4fd07f);--c-gh:light-dark(rgba(26,26,25,.42),rgba(236,236,234,.5));--c-halo:light-dark(rgba(251,251,250,.92),rgba(30,30,29,.9));--c-grid:light-dark(rgba(0,0,0,.07),rgba(255,255,255,.07));--c-axis:light-dark(rgba(0,0,0,.45),rgba(255,255,255,.45));--c-tick:light-dark(rgba(0,0,0,.55),rgba(255,255,255,.6));--c-shade:light-dark(rgba(0,0,0,.045),rgba(255,255,255,.055));--c-edge:light-dark(rgba(0,0,0,.25),rgba(255,255,255,.28))}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
@@ -231,7 +231,7 @@ function buildRun(fn,X1,X2,xtol,ytol,maxiter){
       if(Number.isFinite(dy)){
         const r=1-Math.abs(ym/dy),k=r*r,tol=(k*Math.abs(ym)+k*Math.abs(y3))*margin,d=Math.abs(ym-y3),pass=d<tol;
         sc({title:'Linearity test',base:b0,hold:1.5,html:`Symmetry factor <code>r = 1 − |yₘ/(f₂ − f₁)| = ${fy(r)}</code>, <code>k = r² = ${fy(k)}</code>.<br>Band half-height <code>k(|yₘ| + |y₃|)·margin = ${fy(tol)}</code>; deviation <code>|yₘ − y₃| = ${fy(d)}</code>.<br>${pass?'<b>Inside the band</b>: f is close enough to linear → <b>switch to A&B</b>. A&B starts from the true residuals, <code>T ← 2·width</code>.':'Outside the band → stay in bisection.'}`},
-          [{t:'band',x0:x1,x1:x2,yc:ym,h:tol,c:pass?C.lw:C.co}]);
+          [{t:'band',x0:x1,x1:x2,yc:ym,h:tol,c:pass?'grn':C.co}]);
         if(pass){bis=false;switching=true;threshold=CF*dx;y1=f1;y2=f2;meth='Bisection → A&B'}
       }
       const ay3=Math.abs(y3);
@@ -451,7 +451,7 @@ function lerpV(A,B,s){
 }
 
 // ---------- theme palette (resolved from CSS so light and dark both work) ----------
-const PK={curve:'--c-curve',lw:'--c-curve',wh:'--c-pt',sky:'--c-sky',co:'--c-co',bar:'--c-bar',gold:'--c-gold',gh:'--c-gh',halo:'--c-halo',grid:'--c-grid',axis:'--c-axis',tick:'--c-tick',shade:'--c-shade',edge:'--c-edge',plot:'--plot'};
+const PK={curve:'--c-curve',lw:'--c-curve',wh:'--c-pt',sky:'--c-sky',co:'--c-co',bar:'--c-bar',gold:'--c-gold',grn:'--c-grn',gh:'--c-gh',halo:'--c-halo',grid:'--c-grid',axis:'--c-axis',tick:'--c-tick',shade:'--c-shade',edge:'--c-edge',plot:'--plot'};
 const PAL={},probe=document.createElement('span');probe.style.display='none';document.body.appendChild(probe);
 function pal(){for(const k in PK){probe.style.color='var('+PK[k]+')';PAL[k]=getComputedStyle(probe).color}}
 const K=c=>PAL[c]||c;pal();
