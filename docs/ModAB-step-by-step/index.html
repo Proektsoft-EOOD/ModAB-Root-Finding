@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ModAB, step by step — animated Rational ModAB root finding</title>
+<meta name="description" content="Animated walk through the Rational ModAB (modified Anderson–Björck) bracketing root-finding method: bisection and its linearity test, the A&B secant, the rational correction with its safeguard window, the closing step and the A&B ordinate corrections, on 101 test problems or your own function.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:title" content="ModAB, step by step">
+<meta property="og:description" content="Animated walk through the Rational ModAB (modified Anderson–Björck) bracketing root-finding method: bisection and its linearity test, the A&B secant, the rational correction with its safeguard window, the closing step and the A&B ordinate corrections, on 101 test problems or your own function.">
+<meta property="og:image" content="og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#1a1a19,#ececea);--mut:light-dark(#5e5e59,#a6a6a0);--line:light-dark(#d8d8d4,#363633);--panel:light-dark(#ececea,#232322);--plot:light-dark(#fbfbfa,#1e1e1d);--hl:light-dark(#fff8c2,#2f2d1c);--acc:#ffe600;
+--c-curve:var(--ink);--c-pt:light-dark(#1a1a19,#ffffff);--c-sky:light-dark(#1d6fd6,#7db8ff);--c-co:light-dark(#d8432b,#ff7a63);--c-bar:light-dark(rgba(216,67,43,.7),rgba(255,122,99,.8));--c-gold:light-dark(#b07a00,#ffd447);--c-gh:light-dark(rgba(26,26,25,.42),rgba(236,236,234,.5));--c-halo:light-dark(rgba(251,251,250,.92),rgba(30,30,29,.9));--c-grid:light-dark(rgba(0,0,0,.07),rgba(255,255,255,.07));--c-axis:light-dark(rgba(0,0,0,.45),rgba(255,255,255,.45));--c-tick:light-dark(rgba(0,0,0,.55),rgba(255,255,255,.6));--c-shade:light-dark(rgba(0,0,0,.045),rgba(255,255,255,.055));--c-edge:light-dark(rgba(0,0,0,.25),rgba(255,255,255,.28))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Hanken Grotesk",system-ui,sans-serif;line-height:1.05;margin:0;font-weight:700}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+.scroll{overflow-x:auto}
+button,input,select{font:inherit;font-size:16px}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88em;overflow-wrap:anywhere}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.top{background:var(--bg);color:var(--ink)}
+.top .wrap{padding-top:28px;padding-bottom:12px}
+.top h1{font-size:clamp(30px,4.4vw,48px)}
+.top p{margin:8px 0 16px;color:var(--mut);max-width:72ch}
+.form{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.form label{display:grid;gap:3px;font-size:13px;color:var(--mut)}
+.form input,.form select{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:44px;width:100%}
+.form .fx{flex:1 1 280px}.form .fx input{font-family:ui-monospace,Menlo,Consolas,monospace}
+.form .num{flex:0 1 112px}.form .pre{flex:0 1 230px}
+.btn{min-height:44px;padding:0 16px;border-radius:8px;border:0;background:var(--acc);color:#1a1a19;font-weight:700;cursor:pointer}
+.btn.gh{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:500}
+.btn:hover{filter:brightness(.97)}
+.err{color:light-dark(#c2361f,#ff7a63);font-size:14px;min-height:1.5em;margin-top:6px}
+</style>
+<header class="top"><div class="wrap">
+<h1>ModAB, step by step</h1>
+<p>Each iteration of the rational modified Anderson–Björck method, animated: the bisection midpoint and its linearity test, the A&amp;B secant, the rational correction inside its safeguard window, the closing step and the A&amp;B ordinate scaling. It plays until the bracket closes, unless you pause it.</p>
+<form class="form" id="frm">
+<label class="pre">Test problem (f01–f101)<select id="pre"></select></label>
+<label class="fx">f(x) =<input id="fx" spellcheck="false" autocomplete="off"></label>
+<label class="num">x₁<input id="a" inputmode="decimal" autocomplete="off"></label>
+<label class="num">x₂<input id="b" inputmode="decimal" autocomplete="off"></label>
+<label class="num">xtol<input id="xt" inputmode="decimal" autocomplete="off" value="1e-14"></label>
+<button class="btn" type="submit">Run</button>
+</form>
+<div class="err" id="err" role="status"></div>
+</div></header>
+
+<style>
+.stage{background:var(--panel);color:var(--ink);padding:20px 0 26px}
+.sg{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:16px}
+@media(max-width:920px){.sg{grid-template-columns:minmax(0,1fr)}}
+.cv{position:relative;background:var(--plot);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+#plot{display:block;width:100%;height:clamp(340px,64vh,660px);touch-action:none}
+.bdg{position:absolute;left:12px;top:10px;right:12px;display:flex;justify-content:space-between;gap:10px;font-size:13px;pointer-events:none}
+.bdg span{background:var(--bg);border:1px solid var(--line);padding:2px 9px;border-radius:6px}
+#bm{font-weight:700}
+.side{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.card h2{font-size:21px;margin-bottom:8px}
+#stx{font-size:15px;line-height:1.6;color:var(--ink);min-height:9.5em}
+#stx code{background:var(--panel);padding:0 3px;border-radius:3px}
+#stx b{font-weight:700}
+.stg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:12px;font-size:13px}
+.stg div{background:var(--panel);border-radius:6px;padding:5px 7px}
+.stg small{display:block;color:var(--mut);font-size:13px}
+.ctl{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.ctl .btn{padding:0 4px}
+.spd{display:flex;align-items:center;gap:10px;font-size:14px;margin-top:10px}
+.spd input{flex:1;accent-color:var(--ink);min-height:44px}
+.prog{height:5px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:6px}.prog i{display:block;height:100%;background:var(--ink);width:0}
+.key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mut)}
+.key i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+</style>
+<section class="stage"><div class="wrap sg">
+<div class="cv"><canvas id="plot" aria-label="Animated plot of the current ModAB step"></canvas>
+<div class="bdg"><span id="bm">Ready</span><span id="bn"></span></div></div>
+<div class="side">
+<div class="card"><h2 id="sti">Ready</h2><div id="stx" aria-live="polite"></div>
+<div class="stg" id="stg"></div></div>
+<div class="card">
+<div class="ctl">
+<button class="btn gh" id="bBack" title="Previous step (←)" aria-label="Previous step">◀</button>
+<button class="btn" id="bPlay" title="Play / pause (space)">Pause</button>
+<button class="btn gh" id="bStep" title="Next step (→)" aria-label="Next step">▶</button>
+<button class="btn gh" id="bRe" title="Restart" aria-label="Restart">⟲</button>
+<button class="btn gh" id="bEnd" title="Jump to the result" aria-label="Jump to the result">⇥</button>
+</div>
+<label class="spd">Speed<input type="range" id="spd" min="-2" max="3" step="0.25" value="0"><span id="spv">1×</span></label>
+<div class="prog"><i id="pg"></i></div>
+</div>
+<div class="key"><span><i style="background:var(--c-sky)"></i>bisection</span><span><i style="background:var(--c-co)"></i>A&amp;B ordinates, secant</span><span><i style="background:var(--c-gold)"></i>rational model</span><span><i style="background:var(--c-pt)"></i>evaluated point</span><span>▲ point outside the view</span></div>
+</div>
+</div></section>
+
+<style>
+.low{padding:34px 0 50px}
+.lg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:28px}
+@media(max-width:920px){.lg{grid-template-columns:minmax(0,1fr)}}
+.low h2{font-size:26px;margin-bottom:6px}
+.low p.s{margin:0 0 12px;color:var(--mut);font-size:15px}
+#conv{display:block;width:100%;height:280px}
+.tbl{max-height:400px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 10px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+th{position:sticky;top:0;background:var(--bg);font-weight:600;color:var(--mut)}
+td:nth-child(2),th:nth-child(2){text-align:left}
+tbody tr{cursor:pointer}tbody tr:hover{background:var(--hl)}
+tr.on{background:var(--hl);box-shadow:inset 3px 0 var(--ink)}
+.m i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px}
+</style>
+<section class="low"><div class="wrap lg">
+<div><h2>Convergence</h2><p class="s">Bracket width and |f(x₃)| per iteration, log scale. Dots are coloured by the step that produced x₃.</p><canvas id="conv"></canvas></div>
+<div><h2>Iteration log</h2><p class="s">Click a row to replay that iteration.</p>
+<div class="tbl"><table><thead><tr><th>#</th><th>Step</th><th>x₃</th><th>f(x₃)</th><th>Width</th><th>Evals</th></tr></thead><tbody id="log"></tbody></table></div></div>
+</div></section>
+
+<style>
+.foot{border-top:1px solid var(--line);padding:18px 0 28px;color:var(--mut);font-size:14px}
+.foot a{color:var(--ink)}
+</style>
+<footer class="foot"><div class="wrap">The algorithm is a line-by-line port of <a href="https://github.com/Proektsoft-EOOD/ModAB-Root-Finding/blob/main/Python/Native/ModAB.py"><code>Python/Native/ModAB.py</code></a> in <a href="https://github.com/Proektsoft-EOOD/ModAB-Root-Finding">ModAB-Root-Finding</a>; the test problems are those of <code>ModAB_test.py</code>. Method: Ganchovski, N.; Smith, O.; Rackauckas, C.; Tomov, L.; Traykov, A. Improvements to the Modified Anderson–Björck (modAB) Root-Finding Algorithm. <i>Algorithms</i> 2026, 19, 332, <a href="https://doi.org/10.3390/a19050332">doi:10.3390/a19050332</a>.</div></footer>
+
+<script>
+{
+// ---- Rational ModAB, ported 1:1 from ModAB.py, emitting animation scenes ----
+const same=(a,b)=>(a<0&&b<0)||(a>0&&b>0);
+const mid=(a,b)=>0.5*a+0.5*b;
+function ssec(x1,y1,x2,y2){
+  let a=Math.abs(y1),b=Math.abs(y2),d=a+b;
+  if(!(d>0))return mid(x1,x2);
+  if(!Number.isFinite(d)){if(!Number.isFinite(a)||!Number.isFinite(b))return mid(x1,x2);a*=.5;b*=.5;d=a+b}
+  const x=(b/d)*x1+(a/d)*x2;return x<x1?x1:x>x2?x2:x;
+}
+const abf=(y3,ym)=>{const m=1-y3/ym;return m>0?m:.5};
+const fx=v=>String(v);
+const fy=v=>{if(!Number.isFinite(v))return String(v);if(v===0)return'0';const a=Math.abs(v);return a>=1e-3&&a<1e5?String(+v.toPrecision(6)):v.toExponential(3)};
+const C={lw:'lw',wh:'wh',sky:'sky',co:'co',gold:'gold',gh:'gh'}; // palette keys, resolved by the page
+
+// y-range from the bracket's endpoint ordinates (not from samples of the whole view)
+function yr(V){let lo=V.lo,hi=V.hi;if(!(hi-lo>0)){const m=Math.max(Math.abs(lo),Math.abs(hi),1e-300);lo=-m;hi=m}const p=(hi-lo)*.15;V.ya=lo-p;V.yb=hi+p;return V}
+function viewFor(fn,a,b){
+  let w=b-a;const c=mid(a,b),mw=3e-14*Math.max(Math.abs(c),1);if(!(w>=mw))w=mw;
+  const xa=c-.8*w,xb=c+.8*w,v=[fn(a),fn(b)].filter(Number.isFinite);
+  if(v.length<2){const s=[];for(let k=1;k<64;k++){const y=fn(a+(b-a)*k/64);if(Number.isFinite(y))s.push(y)}
+    s.sort((p,q)=>p-q);if(s.length)v.push(s[Math.floor(s.length*.1)],s[Math.floor(s.length*.9)])}
+  const lo=Math.min(0,...v),hi=Math.max(0,...v);return yr({xa,xb,lo,hi,l0:lo,h0:hi});
+}
+// Let an evaluated point widen the range by at most half the endpoint span; beyond that it is drawn as an edge marker.
+function extY(V,y){if(!Number.isFinite(y))return;const m=.5*(V.h0-V.l0);y=Math.min(Math.max(y,V.l0-m),V.h0+m);if(y<V.lo)V.lo=y;if(y>V.hi)V.hi=y;yr(V)}
+
+function buildRun(fn,X1,X2,xtol,ytol,maxiter){
+  const S=[],L=[];let n=0,gsid=0,keep=[],it=0;
+  const F=x=>{n++;return fn(x)};
+  let x1=X1,x2=X2;if(x2<x1){const q=x1;x1=x2;x2=q}
+  const epsy=ytol;
+  let y1,y2,f1,f2,side=0,bis=true,threshold,margin=1,rs=0,last=0,xl=NaN,fl=NaN,xr=NaN,fr=NaN;
+  const CF=2,PR=.99,MRS=3;
+  const B=()=>({a:x1,b:x2,fa:f1,fb:f2,ya:y1,yb:y2,ab:!bis,xl,fl,xr,fr});
+  const st=()=>({mode:bis?'Bisection':'A&B',side,margin,thr:threshold,n});
+  let V;
+  const sc=(o,items=[])=>{const sid=gsid++;for(const q of items)q.sid=sid;keep.push(...items);
+    S.push(Object.assign({it,view:V,items:keep.slice(),sid,st:st(),hold:1},o))};
+  const pt=(x,y,c,o={})=>Object.assign({t:'pt',x,y,c},o);
+  const vl=(x,y0,y1,c,dash)=>({t:'vl',x,y0,y1,c,dash});
+  const ln=(x0,y0,x1,y1,c,ext,dash)=>({t:'ln',x0,y0,x1,y1,c,ext,dash});
+  const xm=(x,label,c,row=0)=>({t:'xm',x,label,c,row});
+  const finish=(x,title,html,extra)=>{
+    keep=[];const a=Math.min(x1,x),b=Math.max(x2,x);V=viewFor(fn,a,b);
+    sc({title,html,base:B(),kind:'done',hold:3},[pt(x,fn(x),C.gold,{r:7,label:'root'}),xm(x,'x*',C.gold,0)]);
+    return{S,L,root:x,n,ok:!extra};
+  };
+
+  y1=F(x1);V=viewFor(fn,x1,x2);
+  if(Math.abs(y1)<=epsy){f1=y1;f2=y1;y2=y1;return finish(x1,'f(x₁) is already zero','x₁ is the root.')}
+  y2=F(x2);f1=y1;f2=y2;
+  if(Math.abs(y2)<=epsy)return finish(x2,'f(x₂) is already zero','x₂ is the root.');
+  if(Number.isNaN(y1)||Number.isNaN(y2)||same(y1,y2))return{error:`f(x₁) = ${fy(y1)} and f(x₂) = ${fy(y2)} have the same sign (or are NaN): there is no bracket.`};
+  threshold=x2-x1;
+  sc({title:'Initial bracket',kind:'init',html:`The method needs a sign change: <code>f(x₁) = ${fy(f1)}</code>, <code>f(x₂) = ${fy(f2)}</code>.<br>It starts in <b>bisection</b> mode, with threshold <code>T = x₂ − x₁ = ${fy(threshold)}</code>, margin 1 and no dropped endpoints yet.`});
+
+  const abUpdate=(x3,y3,ay3,switching)=>{
+    const yl=f1,yr=f2;let msg='',corr=null;
+    if(same(f1,y3)){
+      msg+=`<code>f(x₃)</code> has the sign of <code>f(x₁)</code> → <b>x₁ ← x₃</b>.`;
+      if(side===1){const raw=1-y3/y1,m=abf(y3,y1),old=y2;y2*=m;corr={end:'b',m,raw,old};
+        msg+=`<br>The left end is replaced again (side = +1), so the kept right ordinate is scaled: <code>m = 1 − y₃/y₁ = ${fy(raw)}</code>${raw>0?'':' ≤ 0 → <code>m = 0.5</code>'}; <code>y₂ ← m·y₂ = ${fy(y2)}</code>.`}
+      else if(!switching||ay3<=PR*Math.abs(yl)){side=1;msg+=`<br><code>side ← +1</code>: if the left end is replaced again, the right ordinate gets the A&B factor.`}
+      else msg+=`<br>Plateau: the midpoint reduced |f(x₁)| by less than 1 %, so side is not set and the first A&B step is not rescaled.`;
+      if(x3!==x1){xl=x1;fl=f1}
+      x1=x3;y1=y3;f1=y3;last=1;
+    }else{
+      msg+=`<code>f(x₃)</code> has the sign of <code>f(x₂)</code> → <b>x₂ ← x₃</b>.`;
+      if(side===-1){const raw=1-y3/y2,m=abf(y3,y2),old=y1;y1*=m;corr={end:'a',m,raw,old};
+        msg+=`<br>The right end is replaced again (side = −1), so the kept left ordinate is scaled: <code>m = 1 − y₃/y₂ = ${fy(raw)}</code>${raw>0?'':' ≤ 0 → <code>m = 0.5</code>'}; <code>y₁ ← m·y₁ = ${fy(y1)}</code>.`}
+      else if(!switching||ay3<=PR*Math.abs(yr)){side=-1;msg+=`<br><code>side ← −1</code>: if the right end is replaced again, the left ordinate gets the A&B factor.`}
+      else msg+=`<br>Plateau: the midpoint reduced |f(x₂)| by less than 1 %, so side is not set and the first A&B step is not rescaled.`;
+      if(x3!==x2){xr=x2;fr=f2}
+      x2=x3;y2=y3;f2=y3;last=-1;
+    }
+    let fb,fell=false;const w=x2-x1;
+    if(w>threshold){const ymin=Math.min(Math.abs(yl),Math.abs(yr));
+      if(42*ay3<ymin)fb=`Width ${fy(w)} > threshold ${fy(threshold)}, but |f(x₃)| dropped more than 42× → stay in A&B.`;
+      else if(rs<MRS&&4*ay3<ymin){rs++;fb=`Width ${fy(w)} > threshold ${fy(threshold)}, but |f(x₃)| dropped more than 4× → stay in A&B (${rs} of ${MRS} such steps).`}
+      else{bis=true;side=0;margin*=.5;rs=0;fell=true;fb=`Width ${fy(w)} > threshold ${fy(threshold)} and the residual did not drop enough → <b>fall back to bisection</b>, margin ← ${margin}.`}
+    }else{rs=0;fb=`Width ${fy(w)} ≤ threshold ${fy(threshold)} ✓`}
+    return{msg,corr,fb,fell};
+  };
+
+  for(it=1;it<=maxiter;it++){
+    keep=[];const dx=x2-x1;V=viewFor(fn,x1,x2);const b0=B();
+    let x3,epsx,meth,kind,y3;
+    if(bis){
+      x3=mid(x1,x2);epsx=xtol*Math.max(Math.abs(x3),1);meth='Bisection';kind='bis';
+      sc({title:`Bisection: the midpoint`,base:b0,html:`<code>x₃ = (x₁ + x₂)/2 = ${fx(x3)}</code><br>Bracket width <code>${fy(dx)}</code>.`},[vl(x3,null,null,C.sky,1),xm(x3,'x₃',C.sky,0)]);
+      if(dx<=epsx)return finish(x3,'Converged: bracket width ≤ xtol',`The width ${fy(dx)} is below <code>xtol·max(|x₃|,1) = ${fy(epsx)}</code>.<br><b>x* = ${fx(x3)}</b><br>${n} function evaluations, ${it-1} iterations.`);
+      const ym=(f1+f2)*.5,dy=f2-f1;
+      sc({title:'Chord ordinate at the midpoint',base:b0,html:`If f were linear on the bracket, f(x₃) would equal the chord value <code>yₘ = (f₁ + f₂)/2 = ${fy(ym)}</code>.`},[ln(x1,f1,x2,f2,C.sky,false,1),pt(x3,ym,C.sky,{hollow:1,label:'yₘ'})]);
+      y3=F(x3);extY(V,y3);
+      sc({title:'Evaluate f at the midpoint',base:b0,html:`<code>y₃ = f(x₃) = ${fy(y3)}</code><br>Function evaluations so far: ${n}.`},[vl(x3,0,y3,C.sky),pt(x3,y3,C.sky,{label:'f(x₃)'})]);
+      let switching=false;
+      if(Number.isFinite(dy)){
+        const r=1-Math.abs(ym/dy),k=r*r,tol=(k*Math.abs(ym)+k*Math.abs(y3))*margin,d=Math.abs(ym-y3),pass=d<tol;
+        sc({title:'Linearity test',base:b0,hold:1.5,html:`Symmetry factor <code>r = 1 − |yₘ/(f₂ − f₁)| = ${fy(r)}</code>, <code>k = r² = ${fy(k)}</code>.<br>Band half-height <code>k(|yₘ| + |y₃|)·margin = ${fy(tol)}</code>; deviation <code>|yₘ − y₃| = ${fy(d)}</code>.<br>${pass?'<b>Inside the band</b>: f is close enough to linear → <b>switch to A&B</b>. A&B starts from the true residuals, <code>T ← 2·width</code>.':'Outside the band → stay in bisection.'}`},
+          [{t:'band',x0:x1,x1:x2,yc:ym,h:tol,c:pass?C.lw:C.co}]);
+        if(pass){bis=false;switching=true;threshold=CF*dx;y1=f1;y2=f2;meth='Bisection → A&B'}
+      }
+      const ay3=Math.abs(y3);
+      if(!(ay3>epsy)){if(ay3<=epsy)return finish(x3,'Converged: f(x₃) = 0',`<b>x* = ${fx(x3)}</b><br>${n} function evaluations.`);return Object.assign(finish(x3,'Stopped: f(x₃) is NaN','A NaN residual has no sign.',1),{ok:false})}
+      if(bis){
+        let msg;
+        if(same(f1,y3)){xl=x1;fl=f1;x1=x3;f1=y3;last=1;msg='<code>f(x₃)</code> has the sign of <code>f(x₁)</code> → <b>x₁ ← x₃</b>. The old x₁ is kept as the dropped left point x_l.'}
+        else{xr=x2;fr=f2;x2=x3;f2=y3;last=-1;msg='<code>f(x₃)</code> has the sign of <code>f(x₂)</code> → <b>x₂ ← x₃</b>. The old x₂ is kept as the dropped right point x_r.'}
+        sc({title:'Update the bracket',base:Object.assign({},b0,{to:B()}),kind:'upd',html:msg+`<br>New width <code>${fy(x2-x1)}</code> (halved).`});
+      }else{
+        const from=B();from.ab=false;const u=abUpdate(x3,y3,ay3,true);
+        sc({title:'Update the bracket (A&B rule)',base:Object.assign(from,{to:B()}),kind:'upd',hold:1.5,html:u.msg+'<br>'+u.fb},u.corr?[{t:'tag',end:u.corr.end,label:`×${fy(u.corr.m)}`,c:C.co}]:[]);
+      }
+    }else{
+      kind='ab';
+      const corrA=y1!==f1,corrB=y2!==f2;
+      sc({title:'A&B: the corrected ordinates',base:b0,html:`True residuals <code>f₁ = ${fy(f1)}</code>, <code>f₂ = ${fy(f2)}</code>.<br>A&B ordinates <code>y₁ = ${fy(y1)}</code>${corrA?` (×${fy(y1/f1)})`:''}, <code>y₂ = ${fy(y2)}</code>${corrB?` (×${fy(y2/f2)})`:''}.<br>${corrA||corrB?'The scaled ordinate (coral bar) pulls the next point towards the stuck endpoint.':'No correction yet: the ordinates equal the residuals.'}`});
+      const xs=ssec(x1,y1,x2,y2);
+      sc({title:'A&B secant',base:b0,html:`The secant through <code>(x₁, y₁)</code> and <code>(x₂, y₂)</code> crosses zero at<br><code>xₛ = ${fx(xs)}</code>.`},[ln(x1,y1,x2,y2,C.co,true),xm(xs,'xₛ',C.co,1)]);
+      const df=f2-f1,pl=df*(x1-xl)-(f1-fl)*dx,pr=(fr-f2)*dx-df*(xr-x2);
+      const inflect=(pl<0&&0<pr)||(pr<0&&0<pl);
+      const sg=v=>Number.isNaN(v)?'n/a':v>0?'+':v<0?'−':'0';
+      sc({title:'Curvature test',base:b0,html:`Second divided differences (scaled): left <code>p_l = ${sg(pl)}</code> through (x_l, x₁, x₂), right <code>p_r = ${sg(pr)}</code> through (x₁, x₂, x_r).<br>${inflect?'Opposite signs: the curvature changes sign inside the bracket → use the plain A&B secant.':Number.isNaN(pl)||Number.isNaN(pr)?'A dropped endpoint is missing, so the test cannot fail; the rational step is tried.':'Same signs: no inflection → try the rational correction.'}`},
+        [Number.isFinite(xl)?pt(xl,fl,C.gh,{hollow:1,r:6,label:'x_l'}):null,Number.isFinite(xr)?pt(xr,fr,C.gh,{hollow:1,r:6,label:'x_r'}):null].filter(Boolean));
+      if(inflect){x3=xs;meth='A&B secant (inflection)'}
+      else{
+        const xp=last===1?xl:xr,fp=last===1?fl:fr;
+        let t=NaN,q1,c,qp,u,den;
+        if(y2!==0){const k=1/y2;if(Number.isFinite(k)){q1=y1*k;qp=fp*k;c=1-q1;u=xp-x1;den=dx*(qp-q1)-u*qp*c;if(den!==0)t=dx*u*q1*(qp-1)/den}}
+        if(Number.isFinite(t)){
+          const traw=t,r=x1+traw;
+          const L1=-traw/y1,L2=(dx-traw)/y2,P=(L2-L1)/dx,Q=L1;
+          const gx1=x1,g=x=>{const s=x-gx1;return(s-traw)/(P*s+Q)};
+          sc({title:'Rational correction',base:b0,html:`The model <code>g(x) = (x − r)/(p·x + q)</code> passes through <code>(x₁, y₁)</code>, <code>(x₂, y₂)</code> and the endpoint dropped last, <code>(${last===1?'x_l':'x_r'}, f) = (${fy(xp)}, ${fy(fp)})</code>. It follows the curvature (and poles) that the secant misses.<br>Its root: <code>r = ${fx(r)}</code>.`},
+            [{t:'crv',fn:g,c:C.gold},pt(xp,fp,C.gold,{hollow:1,r:6,label:last===1?'x_l':'x_r'}),xm(r,'r',C.gold,2)]);
+          const a=Math.abs(q1),lim=.7*(a<1?dx*a:dx),dev=t*c+dx*q1,d7=lim/c;let clamped=false;
+          if(Math.abs(dev)>lim){t=(Math.sign(dev)*lim-dx*q1)/c;clamped=true}
+          t+=x1;x3=t<x2?t:x2;
+          sc({title:'Safeguard window',base:b0,hold:1.3,html:`The step must stay within <code>0.7·d</code> of xₛ, where d is the distance from xₛ to the nearer endpoint: window <code>xₛ ± ${fy(d7)}</code>.<br>${clamped?`r lies outside → <b>clamped</b> to the window edge, <code>x₃ = ${fx(x3)}</code>.`:`r lies inside → <code>x₃ = r</code>.`}${x3===x2&&t>=x2?'<br>The step rounds onto x₂, whose residual is already stored.':''}`},
+            [{t:'win',x0:x1-dx*q1/c-d7,x1:x1-dx*q1/c+d7,c:C.gold},clamped?{t:'mv',x0:r,x1:x3,c:C.gold}:null,xm(x3,'x₃',C.wh,0)].filter(Boolean));
+          meth=clamped?'Rational (clamped)':'Rational';
+        }else{x3=xs;meth='A&B secant';
+          sc({title:'Rational step unavailable',base:b0,html:'The model has no usable root here (no dropped endpoint yet, or a degenerate fit) → use the A&B secant point <code>x₃ = xₛ</code>.'},[])}
+      }
+      epsx=xtol*Math.max(Math.abs(x3),1);
+      const h=.5*epsx;let cl=null;
+      if(last===1){if(x3-x1<h&&x1+h<x2){cl=x3;x3=x1+h}}
+      else if(x2-x3<h&&x2-h>x1){cl=x3;x3=x2-h}
+      if(cl!==null){meth+=' + closing';
+        sc({title:'Closing step',base:b0,html:`A&B is converging from one side: x₃ fell within <code>xtol/2 = ${fy(h)}</code> of the endpoint just evaluated, so the bracket would not shrink.<br>x₃ is pushed <code>xtol/2</code> towards the far side so that it crosses the root: <code>x₃ = ${fx(x3)}</code>.`},[{t:'mv',x0:cl,x1:x3,c:C.wh}])}
+      if(dx<=epsx)return finish(x3,'Converged: bracket width ≤ xtol',`The width ${fy(dx)} is below <code>xtol·max(|x₃|,1) = ${fy(epsx)}</code>.<br><b>x* = ${fx(x3)}</b><br>${n} function evaluations, ${it-1} iterations.`);
+      let reuse=false;
+      if(x3===x1){y3=f1;reuse=true}else if(x3===x2){y3=f2;reuse=true}else y3=F(x3);
+      extY(V,y3);
+      threshold*=.5;
+      sc({title:'Evaluate f(x₃)',base:b0,html:reuse?`x₃ coincides with an endpoint, so its stored residual is reused: <code>y₃ = ${fy(y3)}</code> (no evaluation).`:`<code>y₃ = f(x₃) = ${fy(y3)}</code><br>Function evaluations so far: ${n}. Threshold halved: <code>T = ${fy(threshold)}</code>.`},
+        [vl(x3,0,y3,C.wh),pt(x3,y3,C.wh,{label:'f(x₃)'})]);
+      const ay3=Math.abs(y3);
+      if(!(ay3>epsy)){if(ay3<=epsy)return finish(x3,'Converged: f(x₃) = 0',`<b>x* = ${fx(x3)}</b><br>${n} function evaluations.`);return Object.assign(finish(x3,'Stopped: f(x₃) is NaN','A NaN residual has no sign.',1),{ok:false})}
+      const from=B();const u=abUpdate(x3,y3,ay3,false);
+      sc({title:'Update the bracket and correct',base:Object.assign(from,{to:B()}),kind:'upd',hold:1.6,html:u.msg+'<br>'+u.fb},u.corr?[{t:'tag',end:u.corr.end,label:`×${fy(u.corr.m)}`,c:C.co}]:[]);
+      if(u.fell)sc({title:'Fallback to bisection',base:B(),hold:1.3,html:`A&B did not shrink the bracket fast enough. The next step is a bisection, side is reset, and the switching test gets stricter: margin = ${margin}.`});
+    }
+    L.push({it,meth,kind,x3,y3,w:x2-x1,n,si:S.length-1});
+  }
+  return Object.assign(finish(mid(x1,x2),'Stopped: maxiter reached','The iteration limit was reached before convergence.',1),{ok:false});
+}
+if(typeof module!=='undefined')module.exports={buildRun};
+
+
+const $=id=>document.getElementById(id);
+const PROBS=[
+['f01','x^3 - 1','0.5','1.5'],
+['f02','x^2*(x^2/3 + sqrt(2)*sin(x)) - sqrt(3)/18','0.1','1'],
+['f03','11*x^11 - 1','0.1','1'],
+['f04','x^3 + 1','-1.8','0'],
+['f05','x^3 - 2*x - 5','2','3'],
+['f06','2*x*exp(-5) + 1 - 2*exp(-5*x)','0','1'],
+['f07','2*x*exp(-10) + 1 - 2*exp(-10*x)','0','1'],
+['f08','2*x*exp(-20) + 1 - 2*exp(-20*x)','0','1'],
+['f09','(1 + (1 - 5)^2)*x^2 - (1 - 5*x)^2','0','1'],
+['f10','(1 + (1 - 10)^2)*x^2 - (1 - 10*x)^2','0','1'],
+['f11','(1 + (1 - 20)^2)*x^2 - (1 - 20*x)^2','0','1'],
+['f12','x^2 - (1 - x)^5','0','1'],
+['f13','x^2 - (1 - x)^10','0','1'],
+['f14','x^2 - (1 - x)^20','0','1'],
+['f15','(1 + (1 - 5)^4)*x - (1 - 5*x)^4','0','1'],
+['f16','(1 + (1 - 10)^4)*x - (1 - 10*x)^4','0','1'],
+['f17','(1 + (1 - 20)^4)*x - (1 - 20*x)^4','0','1'],
+['f18','exp(-5*x)*(x - 1) + x^5','0','1'],
+['f19','exp(-10*x)*(x - 1) + x^10','0','1'],
+['f20','exp(-20*x)*(x - 1) + x^20','0','1'],
+['f21','x^2 + sin(x/5) - 1/4','0','1'],
+['f22','x^2 + sin(x/10) - 1/4','0','1'],
+['f23','x^2 + sin(x/20) - 1/4','0','1'],
+['f24','(x + 2)*(x + 1)*(x - 3)^3','2.6','4.6'],
+['f25','(x - 4)^5*ln(x)','3.6','5.6'],
+['f26','(sin(x) - x/4)^3','2','4'],
+['f27','(81 - (x + 1.11111)*(108 - (x + 1.11111)*(54 - (x + 1.11111)*(12 - (x + 1.11111)))))*sign(3 - (x + 1.11111))','1','3'],
+['f28','sin((x - 7.143)^3)','7','8'],
+['f29','exp((x - 3)^5) - 1','2.6','4.6'],
+['f30','exp((x - 3)^5) - exp(x - 1)','4','5'],
+['f31','pi - 1/x','0.05','5'],
+['f32','4 - tan(x)','0','1.5'],
+['f33','cos(x) - x^3','0','4'],
+['f34','cos(x) - x','-11','9'],
+['f35','sqrt(abs(x - 2/3))*if(x <= 2/3, 1, -1) - 0.1','-11','9'],
+['f36','abs(x - 2/3)^0.2*if(x <= 2/3, 1, -1)','-11','9'],
+['f37','(x - 7/9)^3 + (x - 7/9)*1e-3','-11','9'],
+['f38','if(x <= 1/3, -0.5, 0.5)','-11','9'],
+['f39','if(x <= 1/3, -1e-3, 1 - 1e-3)','-11','9'],
+['f40','if(x == 0, 0, 1/(x - 2/3))','-11','9'],
+['f41','2*x*exp(-5) - 2*exp(-5*x) + 1','0','10'],
+['f42','(x^2 - x - 6)*(x^2 - 3*x + 2)','0','pi'],
+['f43','x^3','-1','1.5'],
+['f44','x^5','-1','1.5'],
+['f45','x^7','-1','1.5'],
+['f46','(exp(-5*x) - x - 0.5)/x^5','0.09','0.7'],
+['f47','1/sqrt(x) - 2*ln(5e3*sqrt(x)) + 0.8','0.0005','0.5'],
+['f48','1/sqrt(x) - 2*ln(5e7*sqrt(x)) + 0.8','0.0005','0.5'],
+['f49','if(x <= 0, -x^3 - x - 1, x^(1/3) - x - 1)','-1','1'],
+['f50','x^3 - 2*x - x + 3','-3','2'],
+['f51','ln(x)','0.5','5'],
+['f52','(10 - x)*exp(-10*x) - x^10 + 1','0.5','8'],
+['f53','exp(sin(x)) - x - 1','1','4'],
+['f54','2*sin(x) - 1','0.1','pi/3'],
+['f55','(x - 1)*exp(-x)','0','1.5'],
+['f56','(x - 1)^3 - 1','1.5','3'],
+['f57','exp(x^2 + 7*x - 30) - 1','2.6','3.5'],
+['f58','atan(x) - 1','1','8'],
+['f59','exp(x) - 2*x - 1','0.2','3'],
+['f60','exp(-x) - x - sin(x)','0','2'],
+['f61','x^2 - sin(x)^2 - 1','-1','2'],
+['f62','sin(x) - x/2','pi/2','pi'],
+['f63','x*exp(x) - 1','-1','1'],
+['f64','tan(x - 1/10)','-1','1'],
+['f65','sin(x) + 0.5','-1','1'],
+['f66','4*x^5 + x*x + 1','-1','1'],
+['f67','x + x^10 - 1','-1','1'],
+['f68','pi^x - e','-1','1'],
+['f69','ln(abs(x - 10/9))','-1','1'],
+['f70','1/3 + sign(x)*abs(x)^(1/3) + x^3','-1','1'],
+['f71','(x + 2/3)/(x + 101/100)','-1','1'],
+['f72','(x*1e6 - 1)^3','-1','1'],
+['f73','exp(x)*(x*1e6 - 1)^3','-1','1'],
+['f74','(x - 1/3)^2*atan(x - 1/3)','-1','1'],
+['f75','sign(3*x - 1)*(1 - sqrt(1 - (3*x - 1)^2/81))','-1','1'],
+['f76','if(x > (1 - 1e6)/1e6, (1 + 1e6)/1e6, -1)','-1','1'],
+['f77','if(x != 1/21, 1/(21*x - 1), 0)','-1','1'],
+['f78','x*x/4 + ceil(x/2) - 0.5','-1','1'],
+['f79','ceil(10*x - 1) + 0.5','-1','1'],
+['f80','x + sin(x*1e6)/10 + 1e-3','-1','1'],
+['f81','if(x > -1, 1 + sin(1/(x + 1)), -1)','-1','1'],
+['f82','202*x - 2*floor((2*x + 1e-2)/2e-2) - 0.1','-1','1'],
+['f83','(202*x - 2*floor((2*x + 1e-2)/2e-2) - 0.1)^3','-1','1'],
+['f84','(x - 1)*(x - 2)*(x - 3)*(x - 4)*(x - 5) - 0.05','0.5','5.5'],
+['f85','sin(x) - 0.5*x - 0.3','-10','10'],
+['f86','exp(x) - 1 - x - x*x/2 - 0.005','-2','2'],
+['f87','1/(x - 0.5) - 2 - 0.05','0.6','2'],
+['f88','ln(x) - x + 2 - 0.05','0.1','3'],
+['f89','sin(20*x) + 0.1*x - 0.1','-4','5'],
+['f90','x^3 - 2*x^2 + x - 0.025','-1','2'],
+['f91','x*sin(1/x) - 0.1 - 0.01','0.01','1'],
+['f92','x^3 - 0.001','-10','10'],
+['f93','x^5 - 0.001','-10','10'],
+['f94','x^7 - 0.001','-10','10'],
+['f95','x^9 - 0.001','-10','10'],
+['f96','x^11 - 0.001','-10','10'],
+['f97','x^13 - 0.001','-10','10'],
+['f98','x^15 - 0.001','-10','10'],
+['f99','x^17 - 0.001','-10','10'],
+['f100','if(x == 0, -inf, cbrt((4*x - 3)/x))','0','e'],
+['f101','if(x < 0, -x*x, 7*x*x)','-pi','1']
+];
+const GROUPS=[['Galdino; Stage; Swift & Lindfield',0,62],['Oliveira & Takahashi',62,83],['SciML benchmarks; Tomov',83,101]];
+
+function compile(src){
+  const s=src.trim();if(!s)throw Error('Enter a function of x.');
+  const re=/\s*(?:(\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?)|([A-Za-z_]\w*)|(\*\*|<=|>=|==|!=|[-+*/^(),<>]))/y;
+  const tk=[];let pos=0;
+  while(pos<s.length){re.lastIndex=pos;const m=re.exec(s);if(!m)throw Error('Unexpected "'+s.slice(pos).trim()[0]+'"');pos=re.lastIndex;
+    tk.push(m[1]!=null?{n:+m[1]}:m[2]!=null?{id:m[2]}:{op:m[3]==='**'?'^':m[3]})}
+  const M=Math,FN={sin:M.sin,cos:M.cos,tan:M.tan,asin:M.asin,acos:M.acos,atan:M.atan,sinh:M.sinh,cosh:M.cosh,tanh:M.tanh,asinh:M.asinh,acosh:M.acosh,atanh:M.atanh,exp:M.exp,ln:M.log,log:M.log,log10:M.log10,log2:M.log2,sqrt:M.sqrt,cbrt:M.cbrt,abs:M.abs,sign:M.sign,floor:M.floor,ceil:M.ceil,min:M.min,max:M.max,pow:M.pow,atan2:M.atan2,hypot:M.hypot};
+  const CON={pi:M.PI,e:M.E,inf:Infinity};let i=0;
+  const op=o=>tk[i]&&tk[i].op===o?(i++,true):false;
+  const CMP={'<':(a,b)=>a<b,'<=':(a,b)=>a<=b,'>':(a,b)=>a>b,'>=':(a,b)=>a>=b,'==':(a,b)=>a===b,'!=':(a,b)=>a!==b};
+  const cmp=()=>{const a=expr();const t=tk[i];if(t&&t.op in CMP){i++;const b=expr(),g=CMP[t.op];return x=>g(a(x),b(x))?1:0}return a};
+  const expr=()=>{let a=term();for(;;){if(op('+')){const l=a,r=term();a=x=>l(x)+r(x)}else if(op('-')){const l=a,r=term();a=x=>l(x)-r(x)}else return a}};
+  const term=()=>{let a=un();for(;;){if(op('*')){const l=a,r=un();a=x=>l(x)*r(x)}else if(op('/')){const l=a,r=un();a=x=>l(x)/r(x)}else return a}};
+  const un=()=>{if(op('-')){const r=un();return x=>-r(x)}if(op('+'))return un();return pw()};
+  const pw=()=>{const b=prim();if(op('^')){const e=un();return x=>M.pow(b(x),e(x))}return b};
+  const prim=()=>{const t=tk[i++];if(!t)throw Error('The expression ends too early.');
+    if(t.n!==undefined){const v=t.n;return()=>v}
+    if(t.id){if(op('(')){
+        if(t.id==='if'){const c=cmp();if(!op(','))throw Error('if needs three arguments: if(condition, a, b).');const a=cmp();if(!op(','))throw Error('if needs three arguments: if(condition, a, b).');const b=cmp();if(!op(')'))throw Error('Missing ")".');return x=>c(x)?a(x):b(x)}
+        const f=FN[t.id];if(!f)throw Error('Unknown function "'+t.id+'".');const as=[cmp()];while(op(','))as.push(cmp());if(!op(')'))throw Error('Missing ")".');
+        if(as.length===1){const a=as[0];return x=>f(a(x))}const[a,b]=as;return x=>f(a(x),b(x))}
+      if(t.id==='x')return x=>x;if(t.id in CON){const v=CON[t.id];return()=>v}throw Error('Unknown name "'+t.id+'". Use x as the variable.')}
+    if(t.op==='('){const a=cmp();if(!op(')'))throw Error('Missing ")".');return a}
+    throw Error('Unexpected "'+t.op+'".')};
+  const f=cmp();if(i<tk.length){const t=tk[i];throw Error('Unexpected "'+(t.op??t.id??t.n)+'".')}return f;
+}
+
+// ---------- playback state ----------
+let R=null,S=[],fn=null,idx=0,t=0,playing=false,stopAtEnd=false,speed=1,lastTs=0,shown=-1;
+const DC=1000,DD=1100,DH=900;
+const sameV=(a,b)=>a.xa===b.xa&&a.xb===b.xb&&a.ya===b.ya&&a.yb===b.yb;
+const durs=i=>{const s=S[i];return{cam:i>0&&!sameV(S[i-1].view,s.view)?DC:0,draw:DD,hold:DH*s.hold}};
+const tot=d=>d.cam+d.draw+d.hold;
+const clamp=v=>v<0?0:v>1?1:v;
+const ease=p=>p<.5?4*p*p*p:1-((-2*p+2)**3)/2;
+const back=p=>{if(p>=1)return 1;const c=1.9;return 1+(c+1)*(p-1)**3+c*(p-1)**2};
+function lerpV(A,B,s){
+  const f=(a0,a1,b0,b1)=>{const wA=a1-a0,wB=b1-b0,cA=mid(a0,a1),cB=mid(b0,b1);
+    const w=wA*Math.pow(wB/wA,s),k=Math.abs(wA-wB)<1e-300*Math.abs(wA)||wA===wB?s:(wA-w)/(wA-wB),c=cA+(cB-cA)*k;return[c-w/2,c+w/2]};
+  const[xa,xb]=f(A.xa,A.xb,B.xa,B.xb),[ya,yb]=f(A.ya,A.yb,B.ya,B.yb);return{xa,xb,ya,yb};
+}
+
+// ---------- theme palette (resolved from CSS so light and dark both work) ----------
+const PK={curve:'--c-curve',lw:'--c-curve',wh:'--c-pt',sky:'--c-sky',co:'--c-co',bar:'--c-bar',gold:'--c-gold',gh:'--c-gh',halo:'--c-halo',grid:'--c-grid',axis:'--c-axis',tick:'--c-tick',shade:'--c-shade',edge:'--c-edge',plot:'--plot'};
+const PAL={},probe=document.createElement('span');probe.style.display='none';document.body.appendChild(probe);
+function pal(){for(const k in PK){probe.style.color='var('+PK[k]+')';PAL[k]=getComputedStyle(probe).color}}
+const K=c=>PAL[c]||c;pal();
+const retheme=()=>{pal();render();drawConv()};
+new MutationObserver(retheme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','class','style']});
+try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',retheme)}catch(e){}
+
+// ---------- plot ----------
+const cv=$('plot'),ctx=cv.getContext('2d');let W=0,H=0,dpr=1;const PL={l:0,t:0,r:0,b:0};let cam={xa:0,xb:1,ya:-1,yb:1};
+function size(){dpr=window.devicePixelRatio||1;W=cv.clientWidth;H=cv.clientHeight;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);PL.l=0;PL.t=40;PL.r=W;PL.b=H-30;}
+const X=x=>PL.l+(x-cam.xa)/(cam.xb-cam.xa)*(PL.r-PL.l);
+const Y=y=>{const v=PL.b-(y-cam.ya)/(cam.yb-cam.ya)*(PL.b-PL.t);return v>1e5?1e5:v<-1e5?-1e5:v};
+const FONT='12.5px "Hanken Grotesk",system-ui,sans-serif';
+function seg(x0,y0,x1,y1,c,w,dash){c=K(c);ctx.beginPath();ctx.setLineDash(dash?[5,5]:[]);ctx.strokeStyle=c;ctx.lineWidth=w||1.6;ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke();ctx.setLineDash([])}
+function dot(x,y,r,c,hol){c=K(c);if(r<=0)return;ctx.beginPath();ctx.arc(x,y,r,0,7);if(hol){ctx.fillStyle=K('plot');ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=c;ctx.stroke()}else{ctx.fillStyle=c;ctx.fill();ctx.lineWidth=1.5;ctx.strokeStyle=K('plot');ctx.stroke()}}
+function lab(s,x,y,c,dx=8,dy=-9,al='left'){c=K(c);ctx.font=FONT;ctx.textAlign=al;ctx.textBaseline='middle';ctx.lineWidth=3.5;ctx.strokeStyle=K('halo');ctx.strokeText(s,x+dx,y+dy);ctx.fillStyle=c;ctx.fillText(s,x+dx,y+dy)}
+const axisY=()=>{const y=Y(0);return y<PL.t+4?PL.t+4:y>PL.b-4?PL.b-4:y};
+
+function ticks(a,b,n){const span=b-a,s0=span/n,mag=10**Math.floor(Math.log10(s0)),r=s0/mag,step=(r<1.5?1:r<3.5?2:r<7.5?5:10)*mag;
+  const c=mid(a,b),off=span<1e-4*Math.abs(c);const ref=off?Math.round(c/(step*10))*(step*10):0;
+  const out=[];const k0=Math.ceil((a-ref)/step),k1=Math.floor((b-ref)/step);for(let k=k0;k<=k1&&out.length<40;k++)out.push(k*step);return{ref,step,off,out}}
+const tfmt=(v,step)=>{if(v===0)return'0';const d=-Math.floor(Math.log10(step)+1e-9);return d<=6&&Math.abs(v)<1e6?v.toFixed(Math.max(0,d)):v.toExponential(Math.max(0,Math.round(Math.log10(Math.abs(v)/step))>3?3:1))};
+
+function drawAxes(){
+  ctx.font=FONT;const T=ticks(cam.xa,cam.xb,Math.max(3,Math.floor(W/120)));
+  for(const v of T.out){const x=X(T.ref+v);seg(x,PL.t,x,PL.b,K('grid'),1);
+    ctx.fillStyle=K('tick');ctx.textAlign='center';ctx.textBaseline='top';ctx.fillText((T.off&&v>0?'+':'')+tfmt(v,T.step),x,PL.b+8)}
+  if(T.off){lab('x = '+fx(T.ref)+' + offset',PL.r-8,PL.b-12,K('tick'),0,0,'right')}
+  const U=ticks(cam.ya,cam.yb,4);
+  for(const v of U.out){const y=Y(U.ref+v);if(Math.abs(U.ref+v)<U.step*1e-6)continue;seg(PL.l,y,PL.r,y,K('grid'),1);
+    lab((U.off&&v>0?'+':'')+tfmt(v,U.step),PL.l+6,y,K('tick'),0,-8)}
+  if(cam.ya<0&&cam.yb>0)seg(PL.l,Y(0),PL.r,Y(0),K('axis'),1.2);
+}
+function drawF(){
+  ctx.beginPath();ctx.strokeStyle=K('curve');ctx.lineWidth=2.2;let pen=false,py=0;
+  const N=Math.ceil((PL.r-PL.l)/1.5);
+  for(let k=0;k<=N;k++){const x=cam.xa+(cam.xb-cam.xa)*k/N,v=fn(x);if(!Number.isFinite(v)){pen=false;continue}
+    const sx=X(x),sy=Y(v);if(pen&&Math.abs(sy-py)>4*H)pen=false;if(pen)ctx.lineTo(sx,sy);else ctx.moveTo(sx,sy);pen=true;py=sy}
+  ctx.stroke();
+}
+function offEdge(x,y,label,c){ // marker on the plot edge for a point outside the view
+  c=K(c);const sx=X(x),sy=Y(y),L=sx<PL.l,R=sx>PL.r,T=sy<PL.t,B=sy>PL.b;if(!(L||R||T||B))return false;
+  const cx=Math.min(Math.max(sx,PL.l+12),PL.r-12),cy=Math.min(Math.max(sy,PL.t+12),PL.b-12);
+  ctx.fillStyle=c;ctx.beginPath();
+  if(L){ctx.moveTo(PL.l+3,cy);ctx.lineTo(PL.l+13,cy-6);ctx.lineTo(PL.l+13,cy+6)}
+  else if(R){ctx.moveTo(PL.r-3,cy);ctx.lineTo(PL.r-13,cy-6);ctx.lineTo(PL.r-13,cy+6)}
+  else if(T){ctx.moveTo(cx,PL.t+2);ctx.lineTo(cx-6,PL.t+12);ctx.lineTo(cx+6,PL.t+12)}
+  else{ctx.moveTo(cx,PL.b-2);ctx.lineTo(cx-6,PL.b-12);ctx.lineTo(cx+6,PL.b-12)}
+  ctx.fill();
+  if(label){if(L)lab(label,PL.l+15,cy,c,2,0);else if(R)lab(label,PL.r-15,cy,c,-2,0,'right');else lab(label,cx,T?PL.t+12:PL.b-12,c,9,0)}
+  return true;
+}
+function drawBase(b,p){
+  if(!b)return;const T=b.to,L=(u,v)=>T?u+(v-u)*p:u;
+  const a=L(b.a,T&&T.a),bb=L(b.b,T&&T.b),fa=L(b.fa,T&&T.fa),fb=L(b.fb,T&&T.fb),ya=L(b.ya,T&&T.ya),yb=L(b.yb,T&&T.yb);
+  const ab=T?(p<.5?b.ab:T.ab)||b.ab:b.ab,G=T&&p>.5?T:b;
+  const xa=X(a),xb=X(bb);
+  ctx.fillStyle=K('shade');ctx.fillRect(xa,PL.t,Math.max(1,xb-xa),PL.b-PL.t);
+  seg(xa,PL.t,xa,PL.b,K('edge'),1,1);seg(xb,PL.t,xb,PL.b,K('edge'),1,1);
+  lab('x₁',xa,PL.t+12,C.lw,-6,0,'right');lab('x₂',xb,PL.t+12,C.lw,6,0,'left');
+  if(ab){
+    for(const[x,g,f,nm,sd]of[[G.xl,G.fl,'x_l'],[G.xr,G.fr,'x_r']].map(q=>q)){} // (kept simple below)
+    for(const[x,f,nm]of[[G.xl,G.fl,'x_l'],[G.xr,G.fr,'x_r']]){if(!Number.isFinite(x))continue;if(!offEdge(x,f,nm,C.gh)){dot(X(x),Y(f),4.5,C.gh,1);lab(nm,X(x),Y(f),C.gh)}}
+    const y0=axisY();
+    for(const[x,y,f,nm,s]of[[a,ya,fa,'y₁',-1],[bb,yb,fb,'y₂',1]]){
+      if(Math.abs(y-f)>1e-12*Math.abs(f)){seg(X(x),y0,X(x),Y(y),K('bar'),5);dot(X(x),Y(y),5,C.co);lab(nm,X(x),Y(y),C.co,s*9,0,s<0?'right':'left')}
+    }
+  }
+  dot(xa,Y(fa),5.5,C.wh);dot(xb,Y(fb),5.5,C.wh);
+}
+function drawItem(it,p,base){
+  switch(it.t){
+  case'pt':{const r=(it.r||5.5)*back(p);if(offEdge(it.x,it.y,it.label||'',it.c))break;dot(X(it.x),Y(it.y),r,it.c,it.hollow);if(it.label&&p>.35)lab(it.label,X(it.x),Y(it.y),it.c);break}
+  case'vl':{const y0=it.y0==null?PL.b:Y(it.y0),y1=it.y1==null?PL.t:Y(it.y1);seg(X(it.x),y0,X(it.x),y0+(y1-y0)*p,it.c,1.6,it.dash);break}
+  case'ln':{const x0=X(it.x0),y0=Y(it.y0),x1=X(it.x1),y1=Y(it.y1);let s0=0,s1=1;
+    if(it.ext&&x1!==x0){const sa=(PL.l-x0)/(x1-x0),sb=(PL.r-x0)/(x1-x0);s0=Math.min(sa,sb);s1=Math.max(sa,sb)}
+    const s=s0+(s1-s0)*p;seg(x0+(x1-x0)*s0,y0+(y1-y0)*s0,x0+(x1-x0)*s,y0+(y1-y0)*s,it.c,2,it.dash);break}
+  case'band':{const xa=X(it.x0),xb=X(it.x1),ya=Y(it.yc+it.h*p),yb=Y(it.yc-it.h*p);ctx.globalAlpha=.22;ctx.fillStyle=K(it.c);ctx.fillRect(xa,ya,xb-xa,Math.max(1.5,yb-ya));ctx.globalAlpha=1;
+    seg(xa,ya,xb,ya,it.c,1,1);seg(xa,yb,xb,yb,it.c,1,1);if(p>.6)lab('linearity band',xb,ya,it.c,6,0);break}
+  case'win':{const xa=X(it.x0),xb=X(it.x1);ctx.globalAlpha=.16*p;ctx.fillStyle=K(it.c);ctx.fillRect(xa,PL.t,Math.max(1.5,xb-xa),PL.b-PL.t);ctx.globalAlpha=1;
+    if(p>.5){seg(xa,PL.t,xa,PL.b,it.c,1,1);seg(xb,PL.t,xb,PL.b,it.c,1,1);lab('safeguard window',mid(xa,xb),PL.t+30,it.c,0,0,'center')}break}
+  case'crv':{ctx.save();ctx.beginPath();ctx.rect(PL.l,PL.t,(PL.r-PL.l)*p,PL.b-PL.t);ctx.clip();ctx.beginPath();ctx.strokeStyle=K(it.c);ctx.lineWidth=2;ctx.setLineDash([7,4]);
+    let pen=false,py=0;const N=Math.ceil((PL.r-PL.l)/2);
+    for(let k=0;k<=N;k++){const x=cam.xa+(cam.xb-cam.xa)*k/N,v=it.fn(x);if(!Number.isFinite(v)){pen=false;continue}const sx=X(x),sy=Y(v);if(pen&&Math.abs(sy-py)>2*H)pen=false;if(pen)ctx.lineTo(sx,sy);else ctx.moveTo(sx,sy);pen=true;py=sy}
+    ctx.stroke();ctx.restore();if(p>.9){const xl=PL.l+(PL.r-PL.l)*.08,v=it.fn(cam.xa+(cam.xb-cam.xa)*.08);if(Number.isFinite(v)&&Y(v)>PL.t&&Y(v)<PL.b)lab('g(x)',xl,Y(v),it.c,0,-12)}break}
+  case'mv':{const q=ease(p),x=it.x0+(it.x1-it.x0)*q,y0=axisY();seg(X(it.x0),y0,X(x),y0,it.c,2.5,1);dot(X(it.x0),y0,3.5,it.c,1);dot(X(x),y0,5,it.c);break}
+  case'xm':{const x=X(it.x);if(x<PL.l-2||x>PL.r+2)break;const y0=axisY();ctx.globalAlpha=Math.min(1,p*1.6);seg(x,y0-7,x,y0+7,it.c,2);
+    const ly=y0+16+it.row*16,up=ly>PL.b-6;lab(it.label,x,up?y0-18-it.row*16:ly,it.c,0,0,'center');ctx.globalAlpha=1;break}
+  case'tag':{if(!base)break;const T=base.to||base,x=it.end==='a'?T.a:T.b,y=it.end==='a'?T.ya:T.yb;ctx.globalAlpha=clamp(p*2-1);
+    lab(it.label,X(x),Y(y),it.c,it.end==='a'?-12:12,16,it.end==='a'?'right':'left');ctx.globalAlpha=1;break}
+  }
+}
+function render(){
+  if(!S.length||!W)return;const s=S[idx],d=durs(idx);
+  cam=d.cam?lerpV(S[idx-1].view,s.view,ease(clamp(t/d.cam))):s.view;
+  const p=ease(clamp((t-d.cam)/d.draw));
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
+  drawAxes();ctx.save();ctx.beginPath();ctx.rect(PL.l,PL.t-30,PL.r-PL.l,PL.b-PL.t+30);ctx.clip();
+  const bp=s.base&&s.base.to?p:1;
+  drawBase(s.base,bp);drawF();
+  if(s.base)dot(X(s.base.to&&bp>.5?s.base.to.a:s.base.a),-99,0);
+  // redraw endpoints above the curve
+  if(s.base){const T=s.base.to,L=(u,v)=>T?u+(v-u)*bp:u;dot(X(L(s.base.a,T&&T.a)),Y(L(s.base.fa,T&&T.fa)),5.5,C.wh);dot(X(L(s.base.b,T&&T.b)),Y(L(s.base.fb,T&&T.fb)),5.5,C.wh)}
+  for(const it of s.items)drawItem(it,it.sid===s.sid?p:1,s.base);
+  ctx.restore();
+  $('pg').style.width=((idx+clamp(t/tot(d)))/S.length*100)+'%';
+}
+
+// ---------- scene panel, log, convergence ----------
+const MC={bis:C.sky,ab:C.gold};
+const mcol=r=>r.meth.startsWith('Rational')?C.gold:r.meth.startsWith('A&B')?C.co:C.sky;
+function showScene(){
+  if(shown===idx)return;shown=idx;const s=S[idx];
+  $('sti').textContent=s.title;$('stx').innerHTML=s.html;
+  const st=s.st,side=st.side===1?'+1':st.side===-1?'−1':'0';
+  $('stg').innerHTML=[['Mode',st.mode],['Side',side],['Margin',String(st.margin)],['Evals',String(st.n)]].map(([a,b])=>`<div><small>${a}</small>${b}</div>`).join('');
+  $('bm').textContent=s.kind==='done'?'Result':s.kind==='init'?'Start':`Iteration ${s.it} · ${s.st.mode}`;
+  $('bn').textContent=`f evaluations: ${s.st.n}`;
+  for(const tr of $('log').children)tr.classList.toggle('on',+tr.dataset.it===s.it&&s.kind!=='done');
+  const on=$('log').querySelector('tr.on');if(on&&playing){const box=on.closest('.tbl');const top=on.offsetTop-box.clientHeight/2;box.scrollTo({top,behavior:'smooth'})}
+  drawConv();
+}
+function fillLog(){
+  $('log').innerHTML=R.L.map(r=>`<tr data-it="${r.it}"><td>${r.it}</td><td class="m"><i style="background:${mcol(r)}"></i>${r.meth.replace('&','&amp;')}</td><td>${fx(r.x3)}</td><td>${fy(r.y3)}</td><td>${fy(r.w)}</td><td>${r.n}</td></tr>`).join('');
+}
+const cc=$('conv'),cx=cc.getContext('2d');
+function drawConv(){
+  const w=cc.clientWidth,h=cc.clientHeight,dp=window.devicePixelRatio||1;if(!w||!R)return;cc.width=w*dp;cc.height=h*dp;cx.setTransform(dp,0,0,dp,0,0);cx.clearRect(0,0,w,h);
+  const ink=getComputedStyle(document.body).color,mut=getComputedStyle($('log').closest('.low').querySelector('p.s')).color;
+  const L=R.L,lg=v=>Math.log10(Math.max(Math.abs(v),1e-320));if(!L.length)return;
+  let lo=Infinity,hi=-Infinity;for(const r of L)for(const v of[lg(r.w),lg(r.y3)]){if(v<lo)lo=v;if(v>hi)hi=v}
+  lo=Math.floor(lo)-.5;hi=Math.ceil(hi)+.5;const N=Math.max(L.length,2);
+  const ml=46,mr=14,mt=12,mb=30,PX=i=>ml+(i-1)/(N-1)*(w-ml-mr),PY=v=>mt+(hi-v)/(hi-lo)*(h-mt-mb);
+  cx.font='12.5px "Hanken Grotesk",system-ui,sans-serif';cx.fillStyle=mut;cx.strokeStyle='rgba(128,128,128,.22)';cx.lineWidth=1;
+  const ys=Math.max(1,Math.ceil((hi-lo)/6/2)*2);
+  for(let v=Math.ceil(lo/ys)*ys;v<=hi;v+=ys){cx.beginPath();cx.moveTo(ml,PY(v));cx.lineTo(w-mr,PY(v));cx.stroke();cx.textAlign='right';cx.textBaseline='middle';cx.fillText('1e'+v,ml-6,PY(v))}
+  const xs=Math.max(1,Math.ceil(N/10));cx.textAlign='center';cx.textBaseline='top';for(let i=1;i<=N;i+=xs)cx.fillText(i,PX(i),h-mb+8);
+  const cur=S[idx],vis=L.filter(r=>r.si<=idx||cur.kind==='done');
+  cx.strokeStyle=ink;cx.lineWidth=2;cx.beginPath();vis.forEach((r,k)=>{const X=PX(r.it),Y=PY(lg(r.w));k?cx.lineTo(X,Y):cx.moveTo(X,Y)});cx.stroke();
+  for(const r of vis){cx.beginPath();cx.arc(PX(r.it),PY(lg(r.w)),2.5,0,7);cx.fillStyle=ink;cx.fill()}
+  cx.strokeStyle='rgba(128,128,128,.5)';cx.setLineDash([3,4]);cx.beginPath();vis.forEach((r,k)=>{const X=PX(r.it),Y=PY(lg(r.y3));k?cx.lineTo(X,Y):cx.moveTo(X,Y)});cx.stroke();cx.setLineDash([]);
+  for(const r of vis){const c=mcol(r);cx.beginPath();cx.arc(PX(r.it),PY(lg(r.y3)),5.5,0,7);cx.fillStyle=K(c);cx.fill()}
+  if(vis.length){const r=vis[vis.length-1];cx.fillStyle=ink;cx.textAlign='right';cx.textBaseline='bottom';
+    const a=PY(lg(r.w)),b=PY(lg(r.y3));cx.fillText('width',PX(r.it)-8,a-(a>b?-18:4));cx.fillText('|f(x₃)|',PX(r.it)-8,b-(b>=a?-18:4))}
+}
+
+// ---------- control ----------
+function setPlay(v){playing=v;$('bPlay').textContent=v?'Pause':(idx===S.length-1&&t>=tot(durs(idx))?'Replay':'Play')}
+function go(i,tt=0){idx=Math.max(0,Math.min(S.length-1,i));t=tt;showScene()}
+$('bPlay').onclick=()=>{if(!S.length)return;if(playing){setPlay(false);return}
+  if(idx===S.length-1&&t>=tot(durs(idx)))go(0);stopAtEnd=false;setPlay(true)};
+$('bStep').onclick=()=>{if(!S.length)return;if(t>=tot(durs(idx))){if(idx===S.length-1)return;go(idx+1)}stopAtEnd=true;setPlay(true)};
+$('bBack').onclick=()=>{if(!S.length)return;stopAtEnd=false;setPlay(false);go(idx-1,1e9);t=tot(durs(idx));render()};
+$('bRe').onclick=()=>{if(!S.length)return;go(0);stopAtEnd=false;setPlay(true)};
+$('bEnd').onclick=()=>{if(!S.length)return;setPlay(false);go(S.length-1);t=tot(durs(idx));setPlay(false);render()};
+$('log').onclick=e=>{const tr=e.target.closest('tr');if(!tr)return;const k=S.findIndex(s=>s.it===+tr.dataset.it);if(k>=0){go(k);stopAtEnd=false;setPlay(true)}};
+$('spd').oninput=e=>{speed=2**+e.target.value;$('spv').textContent=(speed<1?speed.toFixed(2).replace(/0$/,''):+speed.toFixed(2))+'×'};
+addEventListener('keydown',e=>{if(e.target.closest('input,select,textarea'))return;if(e.key===' '){e.preventDefault();$('bPlay').click()}else if(e.key==='ArrowRight')$('bStep').click();else if(e.key==='ArrowLeft')$('bBack').click()});
+
+function frame(ts){
+  const dt=lastTs?Math.min(100,ts-lastTs):0;lastTs=ts;
+  if(playing&&S.length){t+=dt*speed;const T=tot(durs(idx));
+    if(t>=T){if(stopAtEnd){t=T;stopAtEnd=false;setPlay(false)}else if(idx<S.length-1){go(idx+1,t-T)}else{t=T;setPlay(false)}}}
+  render();requestAnimationFrame(frame);
+}
+
+function run(){
+  $('err').textContent='';
+  let f,a,b,xt;
+  try{f=compile($('fx').value)}catch(e){$('err').textContent='f(x): '+e.message;return}
+  try{a=compile($('a').value)(0);b=compile($('b').value)(0);xt=compile($('xt').value)(0)}catch(e){$('err').textContent='Interval: '+e.message;return}
+  if(!Number.isFinite(a)||!Number.isFinite(b)||a===b){$('err').textContent='x₁ and x₂ must be two different finite numbers.';return}
+  if(!(xt>0))xt=1e-14;
+  const g=x=>{const v=f(x);return typeof v==='number'?v:NaN};
+  const r=buildRun(g,a,b,xt,0,200);
+  if(r.error){$('err').textContent=r.error;return}
+  const k=PROBS.findIndex(q=>q[1]===$('fx').value.trim()&&q[2]===$('a').value.trim()&&q[3]===$('b').value.trim());$('pre').value=k>=0?String(k):'';
+  try{localStorage.setItem('modab-anim',JSON.stringify({f:$('fx').value,a:$('a').value,b:$('b').value,x:$('xt').value}))}catch(e){}
+  R=r;S=r.S;fn=g;shown=-1;fillLog();go(0);stopAtEnd=false;setPlay(true);
+  if(!r.ok)$('err').textContent='The run did not converge; the animation shows where it stopped.';
+}
+$('pre').innerHTML='<option value="" disabled>Choose a test problem</option>'+GROUPS.map(([g,a,b])=>`<optgroup label="${g}">`+PROBS.slice(a,b).map((p,k)=>`<option value="${a+k}">${p[0]}: ${p[1].length>38?p[1].slice(0,36)+'…':p[1]}</option>`).join('')+'</optgroup>').join('');
+$('pre').onchange=e=>{const p=PROBS[+e.target.value];$('fx').value=p[1];$('a').value=p[2];$('b').value=p[3];run()};
+$('frm').onsubmit=e=>{e.preventDefault();run()};
+let saved=null;try{saved=JSON.parse(localStorage.getItem('modab-anim'))}catch(e){}
+const pick=k=>{$('pre').value=String(k);$('fx').value=PROBS[k][1];$('a').value=PROBS[k][2];$('b').value=PROBS[k][3]};
+if(saved&&saved.f){$('fx').value=saved.f;$('a').value=saved.a;$('b').value=saved.b;$('xt').value=saved.x||'1e-14';const k=PROBS.findIndex(q=>q[1]===saved.f&&q[2]===saved.a&&q[3]===saved.b);$('pre').value=k>=0?String(k):''}
+else pick(0);
+const ro=new ResizeObserver(()=>{size();render();drawConv()});ro.observe(cv);ro.observe(cc);
+size();run();requestAnimationFrame(frame);
+}
+</script>
+</body></html>

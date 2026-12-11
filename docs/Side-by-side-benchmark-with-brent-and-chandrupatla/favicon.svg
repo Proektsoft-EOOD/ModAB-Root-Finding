@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <style>
+    .bg { fill: #ffffff }
+    .axis { stroke: #c7cfd8 }
+    .curve { stroke: #17202a }
+    .mark { fill: #0f7a63 }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0f141a } .axis { stroke: #2c3844 } .curve { stroke: #e2e8ee }
+    }
+  </style>
+  <rect class="bg" width="64" height="64" rx="12"/>
+  <path class="axis" d="M8 38h48" stroke-width="3" stroke-linecap="round"/>
+  <path class="curve" d="M9 54C20 52 26 44 32 38s12-18 23-28" fill="none" stroke-width="5" stroke-linecap="round"/>
+  <circle class="mark" cx="32" cy="38" r="7"/>
+</svg>

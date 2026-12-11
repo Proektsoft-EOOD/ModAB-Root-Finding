@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rational ModAB — interactive block scheme</title>
+<meta name="description" content="Interactive block scheme of the Rational ModAB (RModAB) bracketing root-finding algorithm. Six blocks unfold into detailed flowcharts of the C# implementation.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Rational ModAB — interactive block scheme">
+<meta property="og:description" content="Interactive block scheme of the Rational ModAB (RModAB) bracketing root-finding algorithm. Six blocks unfold into detailed flowcharts of the C# implementation.">
+<meta property="og:image" content="og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
+<style>
+/* VOICE: a precise engineering figure, calm and legible.
+   IDEA: a printed algorithm block scheme whose blocks fold open like a technical manual's insets.
+   PICTURE: the flowchart itself, centred on a white sheet.
+   COLOUR and TYPE: white sheet, blue bisection, green A&B, amber safeguards; Inter.
+   LAYOUT: thin toolbar, then the sheet; the sheet scrolls sideways when unfolded wide. */
+:root{color-scheme:light dark;--bg:light-dark(#f3f4f6,#16191d);--ink:light-dark(#1f2430,#e6e8eb);--bar:light-dark(#ffffff,#21252b);--line:light-dark(#e1e4e8,#343a42);--btn:light-dark(#ffffff,#2b3038);--btnline:light-dark(#c9ced6,#4a515c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,'Segoe UI','Helvetica Neue',Arial,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.bar{position:sticky;top:0;z-index:2;background:var(--bar);border-bottom:1px solid var(--line);padding:8px max(2vw,12px);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bar button{font:inherit;font-size:14px;min-height:40px;padding:6px 14px;border:1px solid var(--btnline);background:var(--btn);color:var(--ink);border-radius:6px;cursor:pointer}
+.bar button:hover{filter:brightness(.96)}
+.bar button:focus-visible{outline:2px solid #3b6fd8;outline-offset:2px}
+.bar button[aria-pressed=true]{background:light-dark(#e8f0fe,#22324d);border-color:#3b6fd8}
+.hint{font-size:13px;opacity:.75;margin-left:auto}
+.wrap{padding:16px max(2vw,12px) 40px;overflow-x:auto}
+.sheet{background:#fff;border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,.12);width:max-content;max-width:100%;margin:0 auto}
+.sheet.actual{max-width:none}
+#svg{display:block;height:auto}
+.sheet:not(.actual) #svg{max-width:100%}
+#svg .fold,#svg .hdr{cursor:pointer;outline:none}
+#svg .fold:hover .shape{stroke-width:2.6}
+#svg .fold:focus-visible .shape{stroke:#111;stroke-width:3}
+#svg .hdr:hover .hb{filter:brightness(.95)}
+#svg .hdr:focus-visible .hb{stroke:#111;stroke-width:2}
+#svg .fresh{animation:fadein .22s ease-out}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+@media(max-width:600px){.hint{margin-left:0;width:100%}}
+</style>
+<div class="bar">
+  <button id="bExp">Unfold all</button>
+  <button id="bCol">Fold all</button>
+  <button id="bFit" aria-pressed="true">Fit width</button>
+  <button id="bDl">Download SVG</button>
+  <span class="hint">Click a block marked ⊕ to unfold it. Click a frame's title bar to fold it back.</span>
+</div>
+<div class="wrap"><div class="sheet" id="sheet"><svg id="svg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Rational ModAB block scheme"></svg></div></div>
+
+<style>
+.foot{padding:0 max(2vw,12px) 40px;font-size:13px;opacity:.8;text-align:center}
+.foot a{color:inherit}
+</style>
+<footer class="foot">Drawn from <a href="https://github.com/Proektsoft-EOOD/ModAB-Root-Finding/blob/main/C%23/Root/Solvers/RModAB.cs">C#/Root/Solvers/RModAB.cs</a> in <a href="https://github.com/Proektsoft-EOOD/ModAB-Root-Finding">ModAB-Root-Finding</a>.
+The modAB method: Ganchovski, N.; Smith, O.; Rackauckas, C.; Tomov, L.; Traykov, A. <i>Algorithms</i> 2026, 19, 332, <a href="https://doi.org/10.3390/a19050332">doi:10.3390/a19050332</a>.</footer>
+
+<script>
+{
+const FONT = "Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif";
+const NOTE = 13, TITLE = 19.5, LH = 18, TLH = 27;
+const HG = 64, VG = 44, FP = 18, HEAD = 40;
+const CAT = {
+  gen:  {f:'#ffffff', s:'#5b6472', h:'#e9ecf0', b:'#fafbfc'},
+  bis:  {f:'#e8f0fe', s:'#3b6fd8', h:'#d6e4fd', b:'#f6f9ff'},
+  ab:   {f:'#e6f5ec', s:'#2e8b57', h:'#cfeadb', b:'#f5fbf7'},
+  safe: {f:'#fff3df', s:'#c98112', h:'#fde4b8', b:'#fffaf1'},
+  loop: {f:'#f1ecfb', s:'#7a5bc4'},
+  term: {f:'#eceff3', s:'#5b6472'},
+  ret:  {f:'#f3f4f6', s:'#8a93a0'}
+};
+
+// ---------- diagram data (after C#/Root/Solvers/RModAB.cs, commit 2bce648) ----------
+const n = (id, t, r, c, lines, cat = 'gen', o = {}) => ({id, t, r, c, lines, cat, ...o});
+const blk = (id, shape, r, c, cat, title, notes, child, o = {}) => ({id, t:'block', shape, r, c, cat, title, notes, child, ...o});
+const e = (a, as, b, bs, label = null, route = null) => ({a, as, b, bs, label, route});
+
+const CCS = {entry:'c_w', exits:{e:'c_d', s:'c_d'}, nodes:[
+  n('c_w','proc',0,0,['dy = y_2 − y_1,    w = x_2 − x_1'],'ab'),
+  n('c_p','proc',1,0,['p_l = dy·(x_1 − x_l) − (y_1 − y_l)·w','p_r = (y_r − y_2)·w − dy·(x_r − x_2)'],'ab'),
+  n('c_d','dec',2,0,['p_l and p_r of opposite signs ?','(false if x_l or x_r is NaN)'],'ab')],
+ edges:[e('c_w','s','c_p','n'), e('c_p','s','c_d','n')]};
+
+const RAT = {entry:'r_p', exits:{s:'r_j'}, nodes:[
+  n('r_p','proc',0,0,['(x_p, y_p) = (x_l, y_l) if lastMoved = LEFT,','otherwise (x_r, y_r)      (dropped endpoint)'],'ab'),
+  n('r_k','proc',1,0,['k = 1/f_2'],'ab'),
+  n('r_d1','dec',2,0,['k finite ?'],'ab'),
+  n('r_q','proc',3,0,['q_1 = f_1·k,    q_p = y_p·k,    c = 1 − q_1','w = x_2 − x_1,    u = x_p − x_1','t = w·u·q_1(q_p − 1) / [w(q_p − q_1) − u·q_p·c]'],'ab'),
+  n('r_d2','dec',4,0,['t finite ?'],'ab'),
+  n('r_cl','proc',5,0,['Clamp within 0.7·d of the A&B secant point','lim = 0.7·w·min(|q_1|, 1),    dev = t·c + w·q_1','if |dev| > lim:    t = (sign(dev)·lim − w·q_1) / c'],'ab',{bold:1}),
+  n('r_x','proc',6,0,['x_3 = min(x_1 + t, x_2)'],'ab'),
+  n('r_sec','proc',6,1,['x_3 = SafeSecant(x_1, f_1, x_2, f_2)'],'ab'),
+  n('r_j','join',7,0,[])],
+ edges:[e('r_p','s','r_k','n'), e('r_k','s','r_d1','n'), e('r_d1','s','r_q','n','yes'), e('r_d1','e','r_sec','n','no'),
+  e('r_q','s','r_d2','n'), e('r_d2','s','r_cl','n','yes'), e('r_d2','e','r_sec','n','no'),
+  e('r_cl','s','r_x','n'), e('r_x','s','r_j','n'), e('r_sec','s','r_j','n')]};
+
+const SEC = {entry:'s_1', exits:{s:'s_1'}, nodes:[
+  n('s_1','proc',0,0,['s = |f_1| + |f_2|','x_3 = (|f_2|/s)·x_1 + (|f_1|/s)·x_2','if s is 0 or NaN, or |f_1| or |f_2| is infinite:   midpoint','if s overflows:   halve |f_1| and |f_2| first','result clamped to [x_1, x_2]'],'ab',{align:'start'})],
+ edges:[]};
+
+const CLOSE = {entry:'k_e', exits:{s:'k_j'}, nodes:[
+  n('k_e','proc',0,0,['eps = aTol + rTol·|x_3|,    h = eps/2'],'safe'),
+  n('k_L','dec',1,0,['lastMoved = LEFT ?'],'safe'),
+  n('k_A','dec',2,0,['x_3 − x_1 < h and','x_1 + h < x_2 ?'],'safe'),
+  n('k_pA','proc',2,1,['x_3 = x_1 + h'],'safe'),
+  n('k_B','dec',2,2,['x_2 − x_3 < h and','x_2 − h > x_1 ?'],'safe'),
+  n('k_pB','proc',3,2,['x_3 = x_2 − h'],'safe'),
+  n('k_j','join',4,0,[])],
+ edges:[e('k_e','s','k_L','n'), e('k_L','s','k_A','n','yes'), e('k_L','e','k_B','n','no'),
+  e('k_A','e','k_pA','w','yes'), e('k_A','s','k_j','n','no'), e('k_pA','s','k_j','n'),
+  e('k_B','s','k_pB','n','yes'), e('k_B','e','k_j','n','no','bus'), e('k_pB','s','k_j','n')]};
+
+const INTERP = {entry:'i_mode', exits:{s:'i_j'}, nodes:[
+  n('i_mode','dec',0,0,['Anderson–Björck mode','(isAB) ?']),
+  n('i_mid','proc',1,0,['x_3 = SafeMidpoint(p_1, p_2)','= 0.5·x_1 + 0.5·x_2','eps = aTol + rTol·|x_3|'],'bis'),
+  blk('i_ccs','dec',1,1,'ab','CurvatureChangesSign',['curvature changes sign','within the bracket ?'],CCS),
+  blk('i_rat','proc',2,1,'ab','RationalStep',['3-point rational model through','p_1, p_2 and the dropped endpoint'],RAT),
+  blk('i_sec','proc',2,2,'ab','SafeSecant',['x_3 = (|f_2|·x_1 + |f_1|·x_2) / (|f_1| + |f_2|)'],SEC),
+  blk('i_close','proc',3,1,'safe','Closing step',['keep x_3 at least eps/2 away','from the endpoint moved last'],CLOSE),
+  n('i_j','join',4,0,[])],
+ edges:[e('i_mode','s','i_mid','n','no'), e('i_mode','e','i_ccs','n','yes'), e('i_ccs','e','i_sec','n','yes'),
+  e('i_ccs','s','i_rat','n','no'), e('i_rat','s','i_close','n'), e('i_sec','s','i_close','n'),
+  e('i_mid','s','i_j','n'), e('i_close','s','i_j','n')]};
+
+const CONV = {entry:'v_d1', exits:{e:'v_j', s:'v_d3'}, nodes:[
+  n('v_d1','dec',0,0,['dx ≤ eps ?']),
+  n('v_y','proc',1,0,['y_3 = y_1 if x_3 = x_1,    y_2 if x_3 = x_2,','otherwise y_3 = F(x_3)']),
+  n('v_d2','dec',2,0,['y_3 = 0 ?']),
+  n('v_j','join',2,1,[]),
+  n('v_d3','dec',3,0,['y_3 is NaN ?']),
+  n('v_nan','ret',3,1,['return NaN','(Invalid)'],'ret')],
+ edges:[e('v_d1','e','v_j','n','yes'), e('v_d1','s','v_y','n','no'), e('v_y','s','v_d2','n'),
+  e('v_d2','e','v_j','w','yes'), e('v_d2','s','v_d3','n','no'), e('v_d3','e','v_nan','w','yes')]};
+
+const SWITCH = {entry:'w_0', exits:{e:'w_s', s:'w_d'}, nodes:[
+  n('w_0','proc',0,0,['switching = false','(reset on every iteration)']),
+  n('w_1','proc',1,0,['dy = y_2 − y_1,    y_m = (y_1 + y_2)/2','r = 1 − |y_m / dy|,    k = r^2'],'bis'),
+  n('w_d','dec',2,0,['dy finite and |y_m − y_3| <','2^{−fallbacks}·(k·|y_m| + k·|y_3|) ?'],'bis'),
+  n('w_s','proc',2,1,['Switch to A&B','isAB = true,    switching = true','fallbackThreshold = 2·dx','f_1 = y_1,    f_2 = y_2'],'safe',{bold:1})],
+ edges:[e('w_0','s','w_1','n'), e('w_1','s','w_d','n'), e('w_d','e','w_s','w','yes')]};
+
+const side = (L, o, mine, other, rel) => ({entry:`${L}_d1`, exits:{s:`${L}_up`}, nodes:[
+  n(`${L}_d1`,'dec',0,0,[`sideMoved = ${mine} ?`],'ab'),
+  n(`${L}_d2`,'dec',0,1,['not switching or',`|y_3| ≤ 0.99·|Y_${o}| ?`],'ab'),
+  n(`${L}_sc`,'proc',1,0,[`A&B scaling:   f_${rel} = m·f_${rel}`,`m = GetABFactor(y_3, f_${o})`,`= 1 − y_3/f_${o},   or 0.5 if that is ≤ 0`],'ab',{align:'start'}),
+  n(`${L}_set`,'proc',1,1,[`sideMoved = ${mine}`],'ab'),
+  n(`${L}_d3`,'dec',2,0,[`x_3 ≠ x_${o} ?`],'ab'),
+  n(`${L}_drop`,'proc',2,1,[`(x_${other}, y_${other}) = (x_${o}, y_${o})`,'(drop the old endpoint)'],'ab'),
+  n(`${L}_up`,'proc',3,0,[`p_${o} = p_3,    f_${o} = y_3`,`lastMoved = ${mine}`],'ab')],
+ edges:[e(`${L}_d1`,'s',`${L}_sc`,'n','yes'), e(`${L}_d1`,'e',`${L}_d2`,'w','no'), e(`${L}_d2`,'s',`${L}_set`,'n','yes'),
+  e(`${L}_d2`,'e',`${L}_d3`,'n','no','sideR'), e(`${L}_sc`,'s',`${L}_d3`,'n'), e(`${L}_set`,'s',`${L}_d3`,'n'),
+  e(`${L}_d3`,'e',`${L}_drop`,'w','yes'), e(`${L}_d3`,'s',`${L}_up`,'n','no'), e(`${L}_drop`,'s',`${L}_up`,'n')]});
+
+const ABSTEP = {entry:'a_0', exits:{s:'a_j'}, nodes:[
+  n('a_0','proc',0,0,['p_3 = (x_3, y_3),    Y_1 = y_1,    Y_2 = y_2','(true residuals before the update)'],'ab',{span:1}),
+  n('a_d','dec',1,0,['sign(y_3) = sign(Y_1) ?'],'ab',{span:1}),
+  blk('a_L','proc',2,0,'ab','Left endpoint moves',['A&B-scale f_2 if the left side moved last;','p_1 = p_3,    f_1 = y_3'],side('l',1,'LEFT','l',2)),
+  blk('a_R','proc',2,1,'ab','Right endpoint moves',['A&B-scale f_1 if the right side moved last;','p_2 = p_3,    f_2 = y_3'],side('q',2,'RIGHT','r',1)),
+  n('a_j','join',3,0,[],'ab',{span:1})],
+ edges:[e('a_0','s','a_d','n'), e('a_d','w','a_L','n','yes'), e('a_d','e','a_R','n','no'),
+  e('a_L','s','a_j','n'), e('a_R','s','a_j','n')]};
+
+const BISSTEP = {entry:'b_d', exits:{s:'b_j'}, nodes:[
+  n('b_d','dec',0,0,['sign(y_3) = sign(y_1) ?'],'bis'),
+  n('b_L','proc',1,0,['(x_l, y_l) = (x_1, y_1)','p_1 = (x_3, y_3),    lastMoved = LEFT'],'bis'),
+  n('b_R','proc',1,1,['(x_r, y_r) = (x_2, y_2)','p_2 = (x_3, y_3),    lastMoved = RIGHT'],'bis'),
+  n('b_j','join',2,0,[])],
+ edges:[e('b_d','s','b_L','n','yes'), e('b_d','e','b_R','n','no'), e('b_L','s','b_j','n'), e('b_R','s','b_j','n')]};
+
+const FALLBACK = {entry:'f_dx', exits:{s:'f_h'}, nodes:[
+  n('f_dx','proc',0,0,['dx = x_2 − x_1'],'safe'),
+  n('f_d1','dec',1,0,['dx > fallbackThreshold ?'],'safe'),
+  n('f_r0','proc',1,1,['residualSteps = 0'],'safe'),
+  n('f_ym','proc',2,0,['y_{min} = min(|Y_1|, |Y_2|)'],'safe'),
+  n('f_d2','dec',3,0,['42·|y_3| < y_{min} ?'],'safe'),
+  n('f_d3','dec',4,0,['residualSteps < 3 and','4·|y_3| < y_{min} ?'],'safe'),
+  n('f_r1','proc',4,1,['++residualSteps'],'safe'),
+  n('f_fb','proc',5,0,['Fall back to bisection','isAB = false,    sideMoved = 0','++fallbacks,    residualSteps = 0'],'safe',{bold:1}),
+  n('f_j','join',6,0,[]),
+  n('f_h','proc',7,0,['fallbackThreshold = fallbackThreshold/2'],'safe')],
+ edges:[e('f_dx','s','f_d1','n'), e('f_d1','e','f_r0','w','no'), e('f_d1','s','f_ym','n','yes'), e('f_ym','s','f_d2','n'),
+  e('f_d2','e','f_j','n','yes: fast residual decrease','bus'), e('f_d2','s','f_d3','n','no'), e('f_d3','e','f_r1','w','yes'),
+  e('f_d3','s','f_fb','n','no'), e('f_r0','e','f_j','n',null,'bus'), e('f_r1','e','f_j','n',null,'bus'),
+  e('f_fb','s','f_j','n'), e('f_j','s','f_h','n')]};
+
+const TOP = {nodes:[
+  n('start','term',0,0,['Start:  bracket [x_1, x_2],  bisection mode'],'term'),
+  n('loop','loop',1,0,['for i = 1 … MaxIterations'],'loop'),
+  n('rmax','ret',1,1,['return NaN','(MaxIterationsExceeded)'],'ret'),
+  blk('B1','proc',2,0,'gen','1. Interpolation',['bisection:  midpoint of [x_1, x_2]','A&B:  rational step or A&B secant + closing step'],INTERP),
+  blk('B2','dec',3,0,'gen','2. Convergence check',['dx ≤ eps  or  F(x_3) = 0 ?'],CONV),
+  n('rx','ret',3,1,['return x_3'],'ret'),
+  n('mode','dec',4,0,['Anderson–Björck mode','(isAB) ?']),
+  blk('B3','dec',5,0,'bis','3. Switching check',['F(x_3) close to the chord','through the endpoints ?'],SWITCH),
+  blk('B4','proc',5,1,'ab','4. A&B step',['replace the endpoint with the sign of F(x_3),','scale the stale ordinate by the A&B factor'],ABSTEP),
+  blk('B5','proc',6,0,'bis','5. Bisection step',['replace the endpoint with the sign of F(x_3)'],BISSTEP),
+  blk('B6','proc',6,1,'safe','6. Fallback check',['if the bracket shrinks too slowly,','return to bisection'],FALLBACK),
+  n('next','loop',7,0,['next i'],'loop')],
+ edges:[e('start','s','loop','n'), e('loop','e','rmax','w','done'), e('loop','s','B1','n'), e('B1','s','B2','n'),
+  e('B2','e','rx','w','yes'), e('B2','s','mode','n','no'), e('mode','e','B4','n','yes'), e('mode','s','B3','n','no'),
+  e('B3','e','B4','w','yes'), e('B3','s','B5','n','no'), e('B4','s','B6','n'), e('B6','s','next','n'),
+  e('B5','s','next','n'), e('next','w','loop','w',null,'loopL')]};
+
+// ---------- text ----------
+const ctx = document.createElement('canvas').getContext('2d');
+const TOK = /(_\{[^}]*\}|_[A-Za-z0-9]|\^\{[^}]*\}|\^[A-Za-z0-9])/;
+const esc = s => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const parts = s => s.split(TOK).filter(Boolean).map(t =>
+  (t[0] === '_' || t[0] === '^') && t.length > 1 ? {k:t[0], s:t[1] === '{' ? t.slice(2, -1) : t.slice(1)} : {k:'', s:t});
+function measure(s, size, weight) {
+  let w = 0;
+  for (const p of parts(s)) {
+    ctx.font = `${weight} ${p.k ? size * 0.75 : size}px ${FONT}`;
+    w += ctx.measureText(p.s).width;
+  }
+  return w;
+}
+function rich(s, size) {
+  return parts(s).map(p => {
+    if (!p.k) return esc(p.s);
+    const d = p.k === '_' ? size * 0.3 : -size * 0.45;
+    return `<tspan dy="${d.toFixed(1)}" font-size="${(size * 0.75).toFixed(1)}">${esc(p.s)}</tspan><tspan dy="${(-d).toFixed(1)}">​</tspan>`;
+  }).join('');
+}
+// items: [{s, size, weight, lh}]
+function textItems(nd) {
+  if (nd.t === 'block') return [{s:nd.title, size:TITLE, weight:700, lh:TLH, badge:1}, ...nd.notes.map(s => ({s, size:NOTE, weight:400, lh:LH}))];
+  return nd.lines.map((s, i) => ({s, size:NOTE, weight:nd.bold && i === 0 ? 600 : 400, lh:LH}));
+}
+function drawText(items, cx, cy, align, xl) {
+  const th = items.reduce((a, it) => a + it.lh, 0);
+  let y = cy - th / 2, out = '';
+  for (const it of items) {
+    const base = y + it.lh / 2 + it.size * 0.35;
+    const x = align === 'start' ? xl : cx - (it.badge ? 13 : 0);
+    out += `<text xml:space="preserve" x="${x.toFixed(1)}" y="${base.toFixed(1)}" text-anchor="${align}" font-size="${it.size}" font-weight="${it.weight}">${rich(it.s, it.size)}</text>`;
+    if (it.badge) {
+      const bx = x + measure(it.s, it.size, it.weight) / 2 + 16, by = base - it.size * 0.33;
+      out += `<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="9" fill="#fff" stroke="#3d4450" stroke-width="1.3"/>` +
+             `<path d="M${bx - 4.5},${by} h9 M${bx},${by - 4.5} v9" stroke="#3d4450" stroke-width="1.6"/>`;
+    }
+    y += it.lh;
+  }
+  return out;
+}
+
+// ---------- layout ----------
+let open = new Set();
+try { open = new Set(JSON.parse(localStorage.getItem('rmodab-open') || '[]')); } catch (_) {}
+function save() { try { localStorage.setItem('rmodab-open', JSON.stringify([...open])); } catch (_) {} }
+
+function sizeNode(nd) {
+  nd.open = nd.t === 'block' && open.has(nd.id);
+  if (nd.open) {
+    nd.L = layout(nd.child);
+    const tw = measure(nd.title, TITLE, 700) + 90;
+    nd.w = Math.max(nd.L.W + 2 * FP, tw);
+    nd.h = HEAD + 16 + nd.L.H + FP;
+    return;
+  }
+  if (nd.t === 'join') { nd.w = nd.h = 0; return; }
+  const items = textItems(nd);
+  const tw = Math.max(...items.map(it => measure(it.s, it.size, it.weight) + (it.badge ? 30 : 0)));
+  const th = items.reduce((a, it) => a + it.lh, 0);
+  const shape = nd.t === 'block' ? nd.shape : nd.t;
+  if (shape === 'dec') { nd.w = Math.max(1.5 * tw + 50, 150); nd.h = Math.max(2 * th + 26, 60); }
+  else if (shape === 'loop') { nd.w = tw + 60; nd.h = Math.max(th + 22, 44); }
+  else if (shape === 'term' || shape === 'ret') { nd.w = tw + 44; nd.h = Math.max(th + 14, 34); }
+  else { nd.w = tw + 34; nd.h = Math.max(th + 18, 36); }
+}
+
+function layout(D) {
+  D.by = {};
+  for (const nd of D.nodes) { sizeNode(nd); D.by[nd.id] = nd; }
+  const R = Math.max(...D.nodes.map(d => d.r)) + 1;
+  const C = Math.max(...D.nodes.map(d => d.c + (d.span || 0))) + 1;
+  const cw = Array(C).fill(0), rh = Array(R).fill(0);
+  for (const nd of D.nodes) { if (!nd.span) cw[nd.c] = Math.max(cw[nd.c], nd.w); rh[nd.r] = Math.max(rh[nd.r], nd.h); }
+  for (const nd of D.nodes) if (nd.span) {
+    let tot = HG * nd.span; for (let c = nd.c; c <= nd.c + nd.span; c++) tot += cw[c];
+    if (nd.w > tot) { const add = (nd.w - tot) / (nd.span + 1); for (let c = nd.c; c <= nd.c + nd.span; c++) cw[c] += add; }
+  }
+  const padL = D.edges.some(x => x.route === 'loopL') ? 44 : 0;
+  const padR = D.edges.some(x => x.route === 'bus') ? 40 : D.edges.some(x => x.route === 'sideR') ? 36 : 0;
+  const cl = [], cx = []; let x = padL;
+  for (let c = 0; c < C; c++) { cl[c] = x; cx[c] = x + cw[c] / 2; x += cw[c] + HG; }
+  const ry = []; let y = 0;
+  for (let r = 0; r < R; r++) { ry[r] = y + rh[r] / 2; y += rh[r] + VG; }
+  for (const nd of D.nodes) {
+    nd.cx = nd.span ? (cl[nd.c] + cl[nd.c + nd.span] + cw[nd.c + nd.span]) / 2 : cx[nd.c];
+    nd.cy = ry[nd.r];
+  }
+  return {W: x - HG + padR, H: y - VG};
+}
+
+// ---------- geometry ----------
+function frame(nd, ox, oy) {
+  const x0 = ox + nd.cx - nd.w / 2, y0 = oy + nd.cy - nd.h / 2;
+  return {x0, y0, cox: x0 + (nd.w - nd.L.W) / 2, coy: y0 + HEAD + 16};
+}
+function anchor(D, nd, sd, ox, oy) {
+  if (nd.open && ((sd === 'n' || sd === 'w') || nd.child.exits[sd])) {
+    const f = frame(nd, ox, oy), C = nd.child;
+    if (sd === 'n') { const p = anchor(C, C.by[C.entry], 'n', f.cox, f.coy); return [p[0], f.y0]; }
+    if (sd === 'w') { const p = anchor(C, C.by[C.entry], 'w', f.cox, f.coy); return [f.x0, p[1]]; }
+    if (sd === 's') { const p = anchor(C, C.by[C.exits.s], 's', f.cox, f.coy); return [p[0], f.y0 + nd.h]; }
+    if (sd === 'e') { const p = anchor(C, C.by[C.exits.e], 'e', f.cox, f.coy); return [f.x0 + nd.w, p[1]]; }
+  }
+  const x = ox + nd.cx, y = oy + nd.cy;
+  return sd === 'n' ? [x, y - nd.h / 2] : sd === 's' ? [x, y + nd.h / 2] : sd === 'e' ? [x + nd.w / 2, y] : [x - nd.w / 2, y];
+}
+function route(A, as, B, bs, type, ox, W) {
+  if (type === 'loopL') { const x = ox + 14; return [A, [x, A[1]], [x, B[1]], B]; }
+  if (type === 'bus' || type === 'sideR') {
+    const x = type === 'bus' ? ox + W - 14 : A[0] + 24;
+    return [A, [x, A[1]], [x, B[1] - 18], [B[0], B[1] - 18], B];
+  }
+  const h = s => s === 'e' || s === 'w';
+  if (as === 's' && bs === 'n') return Math.abs(A[0] - B[0]) < .5 ? [A, B] : [A, [A[0], B[1] - 18], [B[0], B[1] - 18], B];
+  if (h(as) && h(bs)) { if (Math.abs(A[1] - B[1]) < .5) return [A, B]; const xm = (A[0] + B[0]) / 2; return [A, [xm, A[1]], [xm, B[1]], B]; }
+  if (h(as)) return [A, [B[0], A[1]], B];
+  return [A, [A[0], B[1]], B];
+}
+const path = (pts, arrow) => `<path d="M${pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' L')}" fill="none" stroke="#3d4450" stroke-width="1.3"${arrow ? ' marker-end="url(#ah)"' : ''}/>`;
+function label(A, as, s) {
+  const [x, y, anc] = as === 'e' ? [A[0] + 7, A[1] - 7, 'start'] : as === 'w' ? [A[0] - 7, A[1] - 7, 'end'] : [A[0] + 7, A[1] + 15, 'start'];
+  return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anc}" font-size="12" font-style="italic" fill="#3d4450">${esc(s)}</text>`;
+}
+
+// ---------- render ----------
+let fresh = null;
+function renderDiagram(D, L, ox, oy) {
+  let out = '';
+  const ins = {}, outs = {};
+  for (const ed of D.edges) {
+    const a = D.by[ed.a], b = D.by[ed.b];
+    (outs[a.id] ||= new Set()).add(ed.as); (ins[b.id] ||= new Set()).add(ed.bs);
+    const A = anchor(D, a, ed.as, ox, oy), B = anchor(D, b, ed.bs, ox, oy);
+    out += path(route(A, ed.as, B, ed.bs, ed.route, ox, L.W), b.t !== 'join' && !b.open);
+    if (ed.label) out += label(A, ed.as, ed.label);
+  }
+  for (const nd of D.nodes) {
+    if (nd.t === 'join') { out += `<circle cx="${ox + nd.cx}" cy="${oy + nd.cy}" r="3.2" fill="#3d4450"/>`; continue; }
+    out += nd.open ? renderFrame(nd, ox, oy, ins[nd.id] || new Set(), outs[nd.id] || new Set()) : renderNode(nd, ox, oy);
+  }
+  return out;
+}
+function shapeSvg(shape, x, y, w, h, c, sw) {
+  const cx = x + w / 2, cy = y + h / 2, a = `fill="${c.f}" stroke="${c.s}" stroke-width="${sw}" class="shape"`;
+  if (shape === 'dec') return `<polygon points="${cx},${y} ${x + w},${cy} ${cx},${y + h} ${x},${cy}" ${a}/>`;
+  if (shape === 'loop') return `<polygon points="${x + 14},${y} ${x + w - 14},${y} ${x + w},${cy} ${x + w - 14},${y + h} ${x + 14},${y + h} ${x},${cy}" ${a}/>`;
+  if (shape === 'term' || shape === 'ret') return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}" ${a}/>`;
+  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" ${a}/>`;
+}
+function renderNode(nd, ox, oy) {
+  const x = ox + nd.cx - nd.w / 2, y = oy + nd.cy - nd.h / 2, c = CAT[nd.cat];
+  const shape = nd.t === 'block' ? nd.shape : nd.t;
+  const body = shapeSvg(shape, x, y, nd.w, nd.h, c, nd.t === 'block' ? 1.8 : 1.4) +
+    drawText(textItems(nd), ox + nd.cx, oy + nd.cy, nd.align || 'middle', x + 16);
+  if (nd.t !== 'block') return body;
+  return `<g class="fold${fresh === nd.id ? ' fresh' : ''}" data-id="${nd.id}" tabindex="0" role="button" aria-expanded="false" aria-label="Unfold ${esc(nd.title)}">${body}</g>`;
+}
+function renderFrame(nd, ox, oy, ins, outs) {
+  const f = frame(nd, ox, oy), c = CAT[nd.cat], C = nd.child;
+  let out = `<g${fresh === nd.id ? ' class="fresh"' : ''}><rect x="${f.x0}" y="${f.y0}" width="${nd.w}" height="${nd.h}" rx="8" fill="${c.b}" stroke="${c.s}" stroke-width="1.6"/>`;
+  for (const sd of ins) {
+    if (sd !== 'n' && sd !== 'w') continue;
+    const p = anchor(C, C.by[C.entry], sd, f.cox, f.coy);
+    out += path(sd === 'n' ? [[p[0], f.y0], p] : [[f.x0, p[1]], p], C.by[C.entry].t !== 'join' && !C.by[C.entry].open);
+  }
+  for (const sd of outs) {
+    if (sd !== 's' && sd !== 'e') continue;
+    const p = anchor(C, C.by[C.exits[sd]], sd, f.cox, f.coy);
+    out += path(sd === 's' ? [p, [p[0], f.y0 + nd.h]] : [p, [f.x0 + nd.w, p[1]]], false);
+  }
+  out += renderDiagram(C, nd.L, f.cox, f.coy);
+  const bx = f.x0 + nd.w - 24, by = f.y0 + HEAD / 2;
+  out += `<g class="hdr" data-id="${nd.id}" tabindex="0" role="button" aria-expanded="true" aria-label="Fold ${esc(nd.title)}">` +
+    `<path class="hb" d="M${f.x0},${f.y0 + 8} a8,8 0 0 1 8,-8 h${nd.w - 16} a8,8 0 0 1 8,8 v${HEAD - 8} h${-nd.w} z" fill="${c.h}" stroke="${c.s}" stroke-width="1.6"/>` +
+    `<text x="${f.x0 + 14}" y="${by + TITLE * 0.35}" font-size="${TITLE}" font-weight="700">${rich(nd.title, TITLE)}</text>` +
+    `<circle cx="${bx}" cy="${by}" r="10" fill="#fff" stroke="#3d4450" stroke-width="1.3"/><path d="M${bx - 5},${by} h10" stroke="#3d4450" stroke-width="1.8"/></g></g>`;
+  return out;
+}
+
+const svg = document.getElementById('svg'), sheet = document.getElementById('sheet');
+const MX = 30, MY = 152;
+function render() {
+  const L = layout(TOP);
+  const W = Math.max(L.W + 2 * MX, 900), H = L.H + MY + 34;
+  const ox = (W - L.W) / 2;
+  let legend = '';
+  [['bis','Bisection phase'],['ab','A&B / rational phase'],['safe','Safeguards'],['loop','Main loop']].forEach(([k, t], i) => {
+    const x = MX + i * 175;
+    legend += `<rect x="${x}" y="104" width="22" height="14" rx="2" fill="${CAT[k].f}" stroke="${CAT[k].s}" stroke-width="1.3"/><text x="${x + 30}" y="115.5" font-size="12">${esc(t)}</text>`;
+  });
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.setAttribute('width', W); svg.setAttribute('height', H);
+  svg.setAttribute('font-family', FONT); svg.setAttribute('fill', '#1f2430');
+  svg.innerHTML = `<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#3d4450"/></marker></defs>` +
+    `<rect width="${W}" height="${H}" fill="#fff"/>` +
+    `<text x="${MX}" y="42" font-size="22" font-weight="700">Rational ModAB (RModAB) — block scheme</text>` +
+    `<text xml:space="preserve" x="${MX}" y="66" font-size="13" fill="#5b6472">${rich('After C#/Root/Solvers/RModAB.cs (commit 2bce648).', 13)}</text>` +
+    `<text xml:space="preserve" x="${MX}" y="86" font-size="13" fill="#5b6472">${rich('p_1 = (x_1, y_1), p_2 = (x_2, y_2): bracket nodes with true residuals;   f_1, f_2: A&B-scaled ordinates;   LEFT = −1, RIGHT = 1.', 13)}</text>` +
+    legend + renderDiagram(TOP, L, ox, MY);
+  fresh = null;
+}
+
+function allBlocks(D, acc = []) { for (const nd of D.nodes) if (nd.t === 'block') { acc.push(nd.id); allBlocks(nd.child, acc); } return acc; }
+const wrap = document.querySelector('.wrap');
+function toggle(id) {
+  const el = svg.querySelector(`[data-id="${id}"]`);
+  const r0 = el ? el.getBoundingClientRect() : null;
+  if (open.has(id)) open.delete(id); else { open.add(id); fresh = id; }
+  save(); render();
+  const el2 = svg.querySelector(`[data-id="${id}"]`);
+  if (r0 && el2) {
+    const r1 = el2.getBoundingClientRect();
+    window.scrollBy(0, r1.top - r0.top);
+    wrap.scrollLeft += r1.left - r0.left;
+    el2.focus({preventScroll: true});
+  }
+}
+svg.addEventListener('click', ev => { const g = ev.target.closest('[data-id]'); if (g) toggle(g.dataset.id); });
+svg.addEventListener('keydown', ev => {
+  if (ev.key !== 'Enter' && ev.key !== ' ') return;
+  const g = ev.target.closest('[data-id]'); if (g) { ev.preventDefault(); toggle(g.dataset.id); }
+});
+document.getElementById('bExp').onclick = () => { open = new Set(allBlocks(TOP)); save(); render(); };
+document.getElementById('bCol').onclick = () => { open = new Set(); save(); render(); };
+const bFit = document.getElementById('bFit');
+bFit.onclick = () => {
+  const on = bFit.getAttribute('aria-pressed') !== 'true';
+  bFit.setAttribute('aria-pressed', on); sheet.classList.toggle('actual', !on);
+};
+document.getElementById('bDl').onclick = () => {
+  const s = '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(svg);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([s], {type: 'image/svg+xml'}));
+  a.download = 'RModAB_block_scheme.svg';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+window.__rm = {foldAll: () => { open = new Set(); render(); }, unfoldAll: () => { open = new Set(allBlocks(TOP)); render(); }};
+
+render();
+if (document.fonts) document.fonts.load(`700 ${TITLE}px Inter`).then(() => document.fonts.ready).then(render).catch(() => {});
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,1402 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rational ModAB, Brent and Chandrupatla, step by step</title>
+<meta name="description" content="Interactive, step-by-step comparison of three bracketing root-finding methods: Rational ModAB, Brent and Chandrupatla, animated over a 101-problem benchmark set.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Rational ModAB, Brent and Chandrupatla, step by step">
+<meta property="og:description" content="Interactive, step-by-step comparison of three bracketing root-finding methods: Rational ModAB, Brent and Chandrupatla, animated over a 101-problem benchmark set.">
+<meta property="og:image" content="og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  --bg: #F3F5F7; --surface: #FFFFFF; --ink: #17202A; --muted: #5A6674;
+  --line: #D3DAE2; --grid: #E8EDF2; --field: #F8FAFB;
+  --rmodab: #0F7A63; --brent: #2F5FA8; --chandr: #B06D0B; --x3: #C4372E; --ym: #7B4DB6;
+  --warn-bg: #FBECEA; --ok-bg: #E4F3EE;
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0F141A; --surface: #172029; --ink: #E2E8EE; --muted: #97A3B0;
+    --line: #2C3844; --grid: #212B35; --field: #111920;
+    --rmodab: #3DBE9C; --brent: #6E9BE6; --chandr: #E3A33D; --x3: #F0625A; --ym: #B28CF0;
+    --warn-bg: #3A1F1D; --ok-bg: #16322A;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0F141A; --surface: #172029; --ink: #E2E8EE; --muted: #97A3B0;
+  --line: #2C3844; --grid: #212B35; --field: #111920;
+  --rmodab: #3DBE9C; --brent: #6E9BE6; --chandr: #E3A33D; --x3: #F0625A; --ym: #B28CF0;
+  --warn-bg: #3A1F1D; --ok-bg: #16322A;
+}
+*, *::before, *::after { box-sizing: inherit; }
+html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.25 var(--sans); }
+main { max-width: 1680px; margin: 0 auto; padding: 8px clamp(12px, 3vw, 44px) 12px; }
+
+header h1 { font-size: 1.25rem; font-weight: 600; margin: 0; line-height: 1.2; letter-spacing: -0.01em; }
+header p { margin: 0; color: var(--muted); font-size: 0.86rem; max-width: 80ch; }
+
+.bar { display: flex; flex-wrap: wrap; align-items: end; gap: 6px 10px; margin: 6px 0 4px; }
+.field { display: flex; flex-direction: column; gap: 3px; font-size: 0.78rem; color: var(--muted); }
+.field input, .field select {
+  font: 13px var(--mono); color: var(--ink); background: var(--field);
+  border: 1px solid var(--line); border-radius: 5px; padding: 4px 6px; min-width: 0;
+}
+.field.fx { flex: 1 1 240px; max-width: 330px; }
+.field.num input { width: 5.625em; }
+button {
+  font: 500 14px var(--sans); color: var(--ink); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 5px; padding: 4px 10px; cursor: pointer;
+}
+button:hover { border-color: var(--muted); }
+button.primary { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+:focus-visible { outline: 2px solid var(--bisect); outline-offset: 2px; }
+details { font-size: 0.82rem; color: var(--muted); }
+details summary { cursor: pointer; padding: 2px 0; }
+details .bar { margin: 4px 0 0; }
+
+.transport { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px;
+  padding: 4px 0 6px; border-bottom: 1px solid var(--line); margin-bottom: 6px; }
+.transport .group { display: flex; gap: 6px; align-items: center; }
+.transport label { font-size: 0.85rem; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+.transport input[type=range] { width: 140px; }
+#frameInfo { font: 13px var(--mono); color: var(--muted); margin-left: auto; }
+#error { color: var(--x3); font-size: 0.9rem; margin: 0; }
+#error:empty { display: none; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 0.8rem; color: var(--muted); margin-bottom: 6px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend svg { width: 18px; height: 14px; overflow: visible; }
+
+.panels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: clamp(8px, 1.4vw, 20px); row-gap: 0; }
+@media (max-width: 760px) {
+  .panels { grid-template-columns: repeat(3, minmax(250px, 1fr)); overflow-x: auto;
+    scroll-snap-type: x mandatory; padding-bottom: 6px; }
+  .panel { scroll-snap-align: start; }
+}
+.panel { background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--c);
+  border-radius: 6px; padding: 4px clamp(8px, 1vw, 14px) 8px; min-width: 0; container-type: inline-size; }
+@container (max-width: 380px) {
+  .mode { min-height: 2.5em; }
+  .panel h2 small { flex-basis: 100%; }
+  .readout dl { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .readout dd { margin-bottom: 3px; }
+}
+.panel h2 { font-size: 1rem; font-weight: 600; margin: 0; line-height: 1.2; column-gap: 8px; row-gap: 0; color: var(--c); display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.panel h2 small { font-weight: 400; color: var(--muted); font-size: 0.8rem; align-self: center; }
+.mode { font-size: 0.8rem; color: var(--muted); margin: 0 0 3px; }
+.mode b { color: var(--ink); font-weight: 500; }
+canvas.plot { width: 100%; height: clamp(210px, 24vw, 330px); display: block; }
+
+.readout { font-size: clamp(0.72rem, 0.65rem + 0.25vw, 0.82rem); margin-top: 4px; line-height: 1.25; }
+.readout dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0 10px; margin: 0; }
+.readout dt { color: var(--muted); }
+.readout dd { margin: 0; font-family: var(--mono); font-size: 0.96em; overflow-wrap: anywhere; }
+.note { margin-top: 4px; padding: 3px 6px; border-radius: 4px; font-size: 0.96em; }
+.note.ok { background: var(--ok-bg); }
+.note.warn { background: var(--warn-bg); }
+.note.plain { background: var(--grid); }
+
+.conv { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 4px clamp(8px, 1vw, 14px) 8px; margin-top: 8px; }
+.conv h2 { font-size: 1rem; font-weight: 600; margin: 0; line-height: 1.2; }
+.conv p { margin: 0 0 3px; font-size: 0.8rem; color: var(--muted); }
+canvas#conv { width: 100%; height: clamp(170px, 18vw, 240px); display: block; cursor: pointer; }
+.site-footer { margin-top: 14px; padding: 10px clamp(8px, 1vw, 14px) 12px;
+  border-top: 1px solid var(--line); color: var(--muted); font-size: 0.8rem; line-height: 1.4; }
+.site-footer p { margin: 0 0 4px; max-width: 95ch; }
+.site-footer a { color: inherit; }
+.site-footer code { font-family: var(--mono); font-size: 0.95em; }
+</style>
+</head>
+<body>
+<style>
+.fine { font-size: 0.78rem; color: var(--muted); margin: 4px 0 0; line-height: 1.3; }
+</style>
+<main>
+  <header>
+    <h1>Rational ModAB, Brent and Chandrupatla, step by step</h1>
+  </header>
+
+  <div class="bar">
+    <label class="field fx">f(x), solved for f(x) = y
+      <input id="fx" spellcheck="false" autocomplete="off">
+    </label>
+    <label class="field num">a <input id="a" inputmode="decimal"></label>
+    <label class="field num">b <input id="b" inputmode="decimal"></label>
+    <label class="field num">Max iterations <input id="maxit" type="number" min="1" max="10000" step="1" value="200"></label>
+    <label class="field">Example
+      <select id="preset"></select>
+    </label>
+    <button class="primary" id="run">Solve and animate</button>
+  </div>
+  <details>
+    <summary>Target value and tolerances</summary>
+    <div class="bar">
+      <label class="field num">y (target) <input id="yt" value="0"></label>
+      <label class="field num">tolerance <input id="xtol" value="1e-14"></label>
+      <label class="field num">y tolerance <input id="ytol" value="0"></label>
+    </div>
+    <p class="fine">The tolerance is passed to every method as both its absolute and its relative tolerance, as the repository's own benchmark does. Each method then applies its own stopping rule: ModAB stops when x2 − x1 ≤ tol·max(|x3|, 1); Brent when |(c − b)/2| ≤ (tol + tol·|b|)/2; Chandrupatla when (2·tol·|xm| + tol)/|b − c| &gt; 0.5. The y tolerance is ModAB's only; Brent and Chandrupatla stop on an exact zero.</p>
+  </details>
+  <div id="error" role="alert"></div>
+
+  <div class="transport">
+    <div class="group">
+      <button id="restart" title="Back to the first step (Home)">Restart</button>
+      <button id="back" title="Previous step (←)">Previous</button>
+      <button id="play" class="primary" title="Play or pause (space)">Pause</button>
+      <button id="fwd" title="Next step (→)">Next</button>
+    </div>
+    <label>Step every <input type="range" id="speed" min="300" max="6000" step="100" value="1500"> <span id="speedVal">1.5 s</span></label>
+    <label><input type="checkbox" id="zoom" checked> Zoom to the bracket (Z)</label>
+    <span id="frameInfo"></span>
+  </div>
+
+  <div class="legend" aria-label="Plot legend">
+    <span><svg viewBox="0 0 18 14"><circle cx="9" cy="7" r="4.5" fill="var(--muted)"/></svg>bracket ends (p1/p2, b/c, a/b)</span>
+    <span><svg viewBox="0 0 18 14"><rect x="4" y="2" width="10" height="10" fill="none" stroke="var(--x3)" stroke-width="1.6"/></svg>working ordinates (A&amp;B corrected)</span>
+    <span><svg viewBox="0 0 18 14"><circle cx="9" cy="7" r="4" fill="none" stroke="var(--muted)" stroke-width="1.6"/></svg>third point (dropped end, or c)</span>
+    <span><svg viewBox="0 0 18 14"><path d="M1 12 Q9 1 17 6" fill="none" stroke="var(--ym)" stroke-width="1.6" stroke-dasharray="4 3"/></svg>interpolating model</span>
+    <span><svg viewBox="0 0 18 14"><line x1="9" y1="0" x2="9" y2="14" stroke="var(--brent)" stroke-width="1.5" stroke-dasharray="2 2"/></svg>candidate point</span>
+    <span><svg viewBox="0 0 18 14"><rect x="2" y="3" width="14" height="8" fill="var(--ym)" opacity="0.25"/></svg>allowed band</span>
+    <span><svg viewBox="0 0 18 14"><path d="M9 1 L10.8 5.2 L15.4 5.6 L11.9 8.6 L13 13 L9 10.7 L5 13 L6.1 8.6 L2.6 5.6 L7.2 5.2 Z" fill="var(--x3)"/></svg>new point</span>
+    <span><svg viewBox="0 0 18 14"><rect x="0" y="9" width="18" height="4" fill="var(--muted)"/></svg>next bracket</span>
+  </div>
+
+  <div class="panels">
+    <section class="panel" style="--c: var(--rmodab)" data-key="rmodab">
+      <h2>Rational ModAB <small class="sum"></small></h2>
+      <div class="mode"></div>
+      <canvas class="plot" aria-label="Rational ModAB iteration plot"></canvas>
+      <div class="readout"></div>
+    </section>
+    <section class="panel" style="--c: var(--brent)" data-key="brent">
+      <h2>Brent <small class="sum"></small></h2>
+      <div class="mode"></div>
+      <canvas class="plot" aria-label="Brent iteration plot"></canvas>
+      <div class="readout"></div>
+    </section>
+    <section class="panel" style="--c: var(--chandr)" data-key="chandr">
+      <h2>Chandrupatla <small class="sum"></small></h2>
+      <div class="mode"></div>
+      <canvas class="plot" aria-label="Chandrupatla iteration plot"></canvas>
+      <div class="readout"></div>
+    </section>
+  </div>
+
+  <section class="conv">
+    <h2>Convergence</h2>
+    <p>Solid: width of the current bracket; the last dot is the convergence check. Dotted: |f(x3)|, with exact zeros drawn at 10⁻¹⁸. Dashed verticals: ModAB switches to A&amp;B (green) or falls back to bisection (red). Click to jump to an iteration.</p>
+    <canvas id="conv" aria-label="Convergence plot"></canvas>
+  </section>
+  <footer class="site-footer">
+    <p><b>Rational ModAB</b> follows <code>Python/Native/ModAB.py</code> in the
+      <a href="https://github.com/Proektsoft-EOOD/ModAB-Root-Finding">ModAB-Root-Finding</a> repository.
+      <b>Brent</b> follows <code>C#/Root/Solvers/Brent.cs</code> there, the Numerical Recipes <i>zbrent</i>
+      form of Brent (1971). <b>Chandrupatla</b> is the published 1997 algorithm.
+      The method is described in Ganchovski, Smith, Rackauckas, Tomov and Traykov,
+      <a href="https://doi.org/10.3390/a19050332"><i>Algorithms</i> 2026, 19, 332</a>.</p>
+    <p>Each method keeps its own convergence test, driven by the single tolerance above.
+      The 101 benchmark problems come from Galdino; Stage; Swift and Lindfield;
+      Oliveira and Takahashi; and the SciML suite.</p>
+  </footer>
+</main>
+
+<script>
+// ---------------------------------------------------------------- CORE-BEGIN
+// Small expression compiler (Python-like syntax: ** or ^ for powers, math functions).
+const FUNCS = {
+  sin: Math.sin, cos: Math.cos, tan: Math.tan, asin: Math.asin, acos: Math.acos, atan: Math.atan,
+  atan2: Math.atan2, sinh: Math.sinh, cosh: Math.cosh, tanh: Math.tanh, asinh: Math.asinh,
+  acosh: Math.acosh, atanh: Math.atanh, exp: Math.exp, expm1: Math.expm1, log: Math.log,
+  ln: Math.log, log10: Math.log10, log2: Math.log2, log1p: Math.log1p, sqrt: Math.sqrt,
+  cbrt: Math.cbrt, abs: Math.abs, fabs: Math.abs, sign: Math.sign, floor: Math.floor,
+  ceil: Math.ceil, pow: Math.pow, min: Math.min, max: Math.max, hypot: Math.hypot,
+  copysign: (a, b) => Math.abs(a) * ((b < 0 || Object.is(b, -0)) ? -1 : 1),
+};
+const CONSTS = { pi: Math.PI, e: Math.E, tau: 2 * Math.PI };
+
+function compileExpr(src) {
+  const toks = [];
+  const re = /\s*(?:(\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?)|([A-Za-z_]\w*)|(\*\*|<=|>=|==|!=|[-+*/^(),<>]))\s*/y;
+  src = src.trim().replace(/\bmath\./g, "");
+  let i = 0;
+  while (i < src.length) {
+    re.lastIndex = i;
+    const m = re.exec(src);
+    if (!m) throw new Error(`Unexpected “${src[i]}” at position ${i + 1} of f(x).`);
+    i = re.lastIndex;
+    if (m[1] !== undefined) toks.push({ t: "num", v: parseFloat(m[1]) });
+    else if (m[2] !== undefined) toks.push({ t: "id", v: m[2] });
+    else toks.push({ t: "op", v: m[3] === "^" ? "**" : m[3] });
+  }
+  let p = 0;
+  const peek = () => toks[p];
+  const isOp = (v) => toks[p] && toks[p].t === "op" && toks[p].v === v;
+  const expect = (v) => { if (!isOp(v)) throw new Error(`Expected “${v}” in f(x).`); p++; };
+  const isKw = (v) => toks[p] && toks[p].t === "id" && toks[p].v === v;
+  const CMP = { "<": (a, b) => a < b, "<=": (a, b) => a <= b, ">": (a, b) => a > b,
+    ">=": (a, b) => a >= b, "==": (a, b) => a === b, "!=": (a, b) => a !== b };
+
+  // Python precedence: conditional < or < and < not < comparison < arithmetic
+  function top() {
+    const a = orExpr();
+    if (isKw("if")) {
+      p++;
+      const c = orExpr();
+      if (!isKw("else")) throw new Error("Expected “else” in a conditional expression.");
+      p++;
+      const b = top();
+      return (x) => (c(x) ? a(x) : b(x));
+    }
+    return a;
+  }
+  function orExpr() {
+    let l = andExpr();
+    while (isKw("or")) { p++; const r = andExpr(), a = l; l = (x) => a(x) || r(x); }
+    return l;
+  }
+  function andExpr() {
+    let l = notExpr();
+    while (isKw("and")) { p++; const r = notExpr(), a = l; l = (x) => a(x) && r(x); }
+    return l;
+  }
+  function notExpr() {
+    if (isKw("not")) { p++; const u = notExpr(); return (x) => !u(x); }
+    return comparison();
+  }
+  function comparison() {
+    const first = expr(), ops = [], rs = [];
+    while (toks[p] && toks[p].t === "op" && toks[p].v in CMP) { ops.push(CMP[toks[p++].v]); rs.push(expr()); }
+    if (!ops.length) return first;
+    return (x) => {
+      let l = first(x);
+      for (let i = 0; i < ops.length; i++) { const r = rs[i](x); if (!ops[i](l, r)) return false; l = r; }
+      return true;
+    };
+  }
+
+  function expr() {
+    let l = term();
+    while (isOp("+") || isOp("-")) {
+      const o = toks[p++].v, r = term(), a = l;
+      l = o === "+" ? (x) => a(x) + r(x) : (x) => a(x) - r(x);
+    }
+    return l;
+  }
+  function term() {
+    let l = unary();
+    while (isOp("*") || isOp("/")) {
+      const o = toks[p++].v, r = unary(), a = l;
+      l = o === "*" ? (x) => a(x) * r(x) : (x) => a(x) / r(x);
+    }
+    return l;
+  }
+  function unary() {
+    if (isOp("-")) { p++; const u = unary(); return (x) => -u(x); }
+    if (isOp("+")) { p++; return unary(); }
+    return power();
+  }
+  function power() {
+    const b = atom();
+    if (isOp("**")) { p++; const e = unary(); return (x) => Math.pow(b(x), e(x)); }
+    return b;
+  }
+  function atom() {
+    const t = peek();
+    if (!t) throw new Error("f(x) ends unexpectedly.");
+    if (t.t === "num") { p++; const v = t.v; return () => v; }
+    if (t.t === "id") {
+      p++;
+      if (t.v === "x") return (x) => x;
+      if (isOp("(")) {
+        const fn = FUNCS[t.v];
+        if (!fn) throw new Error(`Unknown function “${t.v}”.`);
+        p++;
+        const args = [];
+        if (!isOp(")")) { args.push(top()); while (isOp(",")) { p++; args.push(top()); } }
+        expect(")");
+        if (args.length === 1) { const a0 = args[0]; return (x) => fn(a0(x)); }
+        if (args.length === 2) { const a0 = args[0], a1 = args[1]; return (x) => fn(a0(x), a1(x)); }
+        return (x) => fn(...args.map((a) => a(x)));
+      }
+      if (t.v in CONSTS) { const v = CONSTS[t.v]; return () => v; }
+      throw new Error(`Unknown name “${t.v}”. Use x as the variable.`);
+    }
+    if (isOp("(")) { p++; const e = top(); expect(")"); return e; }
+    throw new Error(`Unexpected “${t.v}” in f(x).`);
+  }
+  if (!toks.length) throw new Error("Enter a function of x.");
+  const f = top();
+  if (p < toks.length) throw new Error(`Unexpected “${toks[p].v}” in f(x).`);
+  return (x) => +f(x);
+}
+
+// ============================ shared safeguards ============================
+const sameSign = (x, y) => (x < 0 && y < 0) || (x > 0 && y > 0);
+const safeMidpoint = (x1, x2) => 0.5 * x1 + 0.5 * x2;
+function safeSecant(x1, y1, x2, y2) {
+  let a = Math.abs(y1), b = Math.abs(y2), den = a + b;
+  if (!(den > 0)) return safeMidpoint(x1, x2);
+  if (den === Infinity) {
+    if (a === Infinity || b === Infinity) return safeMidpoint(x1, x2);
+    a *= 0.5; b *= 0.5; den = a + b;
+  }
+  const x = (b / den) * x1 + (a / den) * x2;
+  return x < x1 ? x1 : (x > x2 ? x2 : x);
+}
+const abFactor = (y3, yMoved) => { const m = 1 - y3 / yMoved; return m > 0 ? m : 0.5; };
+const NAN = NaN, INF = Infinity;
+const copysign = (m, s) => (s < 0 || Object.is(s, -0)) ? -Math.abs(m) : Math.abs(m);
+
+// ====================== Rational ModAB (Python/Native/ModAB.py) ======================
+function traceRModAB(f, a, b, y = 0, xtol = 1e-14, ytol = 0, maxiter = 200) {
+  let n = 0;
+  const F = (x) => { n++; return f(x) - y; };
+  let x1 = Math.min(a, b), x2 = Math.max(a, b);
+  const steps = [];
+  const epsy = ytol * Math.max(Math.abs(y), 1);
+
+  let y1 = F(x1);
+  if (Math.abs(y1) <= epsy) return { steps, res: { root: x1, status: "f(a) = y", nfev: n, iters: 0 } };
+  let y2 = F(x2);
+  if (Math.abs(y2) <= epsy) return { steps, res: { root: x2, status: "f(b) = y", nfev: n, iters: 0 } };
+  if (Number.isNaN(y1) || Number.isNaN(y2)) return { steps, res: { root: NAN, status: "f is NaN at an end point", nfev: n, iters: 0 } };
+  if (sameSign(y1, y2)) return { steps, res: { root: NAN, status: "no sign change", nfev: n, iters: 0 } };
+
+  let f1 = y1, f2 = y2, side = 0, bisection = true;
+  let threshold = x2 - x1;
+  const C = 2, PLATEAU_RATIO = 0.99, FAST = 42, SLOW = 4, MAX_RESIDUAL_STEPS = 3;
+  let margin = 1.0, last = 0, residualSteps = 0;
+  let xl = NAN, fl = NAN, xr = NAN, fr = NAN;
+
+  for (let it = 1; it <= maxiter; it++) {
+    const dx = x2 - x1;
+    let x3, epsx, s = { it, x1, x2, f1, f2, y1: bisection ? f1 : y1, y2: bisection ? f2 : y2,
+      width: dx, margin, sideIn: side, thrIn: threshold, lastIn: last,
+      xl, fl, xr, fr, mode: bisection ? "bisection" : "secant",
+      sw: null, ym: null, m: null, scaled: null, clamped: null, fallback: false,
+      switching: false, plateau: null, shrink: null, keep: false, tier: null,
+      resIn: residualSteps,
+      xs: null, xp: null, fp: null, curveSign: false, ratClamp: false, closing: false,
+      lim: null, dev: null, pl: null, pr: null, tRaw: null, model: null };
+
+    if (bisection) {
+      x3 = safeMidpoint(x1, x2);
+      epsx = xtol * Math.max(Math.abs(x3), 1);
+      s.xmid = x3;
+    } else {
+      const df = f2 - f1;
+      const pl = df * (x1 - xl) - (f1 - fl) * dx;
+      const pr = (fr - f2) * dx - df * (xr - x2);
+      s.pl = pl; s.pr = pr;
+      const xsec = safeSecant(x1, y1, x2, y2);
+      s.xs = xsec;
+      if ((pl < 0 && 0 < pr) || (pr < 0 && 0 < pl)) {
+        x3 = xsec; s.curveSign = true;
+      } else {
+        const xp = last === 1 ? xl : xr, fp = last === 1 ? fl : fr;
+        s.xp = xp; s.fp = fp;
+        x3 = x2;
+        if (y2 !== 0) {
+          const k = 1 / y2, q1 = y1 * k, qp = fp * k, c = 1 - q1, u = xp - x1;
+          const num = dx * u * q1 * (qp - 1), den = dx * (qp - q1) - u * qp * c;
+          let t;
+          if (den !== 0) t = num / den;
+          else if (num !== 0) t = copysign(INF, num) * copysign(1, den);
+          else t = NAN;
+          s.tRaw = t;
+          const aq = Math.abs(q1);
+          const lim = 0.7 * (aq < 1 ? dx * aq : dx);
+          const dev = t * c + dx * q1;
+          s.lim = lim; s.dev = dev;
+          if (Math.abs(dev) > lim) { t = (copysign(lim, dev) - dx * q1) / c; s.ratClamp = true; }
+          t += x1;
+          if (t < x2) x3 = t;
+          s.model = [q1, qp, c, u];
+        }
+      }
+      epsx = xtol * Math.max(Math.abs(x3), 1);
+      const h = 0.5 * epsx, before = x3;
+      if (last === 1) { if (x3 - x1 < h && x1 + h < x2) x3 = x1 + h; }
+      else if (x2 - x3 < h && x2 - h > x1) x3 = x2 - h;
+      if (x3 !== before) s.closing = true;
+      s.xrat = before;
+    }
+    s.epsx = epsx;
+
+    if (dx <= epsx) {
+      Object.assign(s, { final: true, xconv: true, x3, y3: null, nfev: n, nx1: x1, nx2: x2,
+        sideOut: side, thrOut: threshold });
+      steps.push(s);
+      return { steps, res: { root: x3, status: "x-converged", nfev: n, iters: it - 1 } };
+    }
+
+    let switching = false, y3;
+    if (bisection) {
+      y3 = F(x3);
+      const dy = f2 - f1;
+      if (isFinite(dy)) {
+        const ym = (f1 + f2) * 0.5, r = 1 - Math.abs(ym / dy), k = r * r;
+        const lhs = Math.abs(ym - y3), rhs = (k * Math.abs(ym) + k * Math.abs(y3)) * margin;
+        Object.assign(s, { ym, dy, r, k, lhs, rhs, sw: lhs < rhs });
+        if (lhs < rhs) { bisection = false; switching = true; threshold = C * dx; y1 = f1; y2 = f2; }
+      }
+    } else {
+      if (x3 === x1) { y3 = f1; s.clamped = "x1"; }
+      else if (x3 === x2) { y3 = f2; s.clamped = "x2"; }
+      else y3 = F(x3);
+      threshold *= 0.5;
+    }
+    s.switching = switching;
+    Object.assign(s, { x3, y3, nfev: n });
+
+    const ay3 = Math.abs(y3);
+    if (!(ay3 > epsy)) {
+      const conv = ay3 <= epsy;
+      Object.assign(s, { final: true, yconv: conv, invalid: !conv, nx1: conv ? x3 : x1,
+        nx2: conv ? x3 : x2, sideOut: side, thrOut: threshold });
+      steps.push(s);
+      return { steps, res: { root: conv ? x3 : NAN, status: conv ? "y-converged" : "f(x3) is NaN", nfev: n, iters: it } };
+    }
+
+    if (bisection) {
+      if (sameSign(f1, y3)) { xl = x1; fl = f1; x1 = x3; f1 = y3; last = 1; }
+      else { xr = x2; fr = f2; x2 = x3; f2 = y3; last = -1; }
+    } else {
+      const yl = f1, yr = f2;
+      if (sameSign(f1, y3)) {
+        if (side === 1) { s.m = 1 - y3 / y1; s.scaled = s.m > 0 ? "y2*" : "y2* (halved)"; y2 *= abFactor(y3, y1); }
+        else { s.plateau = [ay3, PLATEAU_RATIO * Math.abs(yl)]; if (!switching || ay3 <= PLATEAU_RATIO * Math.abs(yl)) side = 1; }
+        if (x3 !== x1) { xl = x1; fl = f1; }
+        x1 = x3; y1 = y3; f1 = y3; last = 1;
+      } else {
+        if (side === -1) { s.m = 1 - y3 / y2; s.scaled = s.m > 0 ? "y1*" : "y1* (halved)"; y1 *= abFactor(y3, y2); }
+        else { s.plateau = [ay3, PLATEAU_RATIO * Math.abs(yr)]; if (!switching || ay3 <= PLATEAU_RATIO * Math.abs(yr)) side = -1; }
+        if (x3 !== x2) { xr = x2; fr = f2; }
+        x2 = x3; y2 = y3; f2 = y3; last = -1;
+      }
+      // Width test failed? Keep A&B while the residual is still falling fast enough:
+      // more than 42x (uncapped), or more than 4x for at most MAX_RESIDUAL_STEPS in a row.
+      if (x2 - x1 > threshold) {
+        const best = Math.min(Math.abs(yl), Math.abs(yr));
+        s.shrink = [ay3, best];
+        if (FAST * ay3 < best) { s.keep = true; s.tier = "fast"; }
+        else if (residualSteps < MAX_RESIDUAL_STEPS && SLOW * ay3 < best) {
+          ++residualSteps; s.keep = true; s.tier = "slow";
+        } else {
+          // reached here with 4x still holding only when the cap is spent
+          s.tier = SLOW * ay3 < best ? "capped" : "stalled";
+          bisection = true; side = 0; margin *= 0.5; residualSteps = 0;
+          s.fallback = true;
+        }
+      } else residualSteps = 0;
+    }
+    Object.assign(s, { nx1: x1, nx2: x2, sideOut: side, thrOut: threshold, marginOut: margin,
+      lastOut: last, resOut: residualSteps });
+    steps.push(s);
+  }
+  return { steps, res: { root: NAN, status: "max iterations reached", nfev: n, iters: maxiter } };
+}
+
+// ====================== Brent (port of C#/Root/Solvers/Brent.cs) ======================
+// R. P. Brent, Comput. J. 14 (1971) 422-425; the Numerical Recipes zbrent form.
+function traceBrent(f, a, b, y = 0, aTol = 1e-14, rTol = 1e-14, maxiter = 200) {
+  let n = 0;
+  const F = (x) => { n++; return f(x) - y; };
+  let X1 = Math.min(a, b), X2 = Math.max(a, b);
+  const steps = [];
+  let p1 = { X: X1, Y: F(X1) }, p2 = { X: X2, Y: F(X2) };
+  if (Number.isNaN(p1.Y) || Number.isNaN(p2.Y))
+    return { steps, res: { root: NAN, status: "f is NaN at an end point", nfev: n, iters: 0 } };
+  if (sameSign(p1.Y, p2.Y))
+    return { steps, res: { root: NAN, status: "no sign change", nfev: n, iters: 0 } };
+  let p3 = { X: p2.X, Y: p2.Y };
+  let d = 0, e = 0;
+
+  for (let it = 1; it <= maxiter; it++) {
+    const s = { it, renamed: false, swapped: false, kind: null, clampReason: null,
+      pBefore: { a: p1.X, b: p2.X, c: p3.X }, ya: p1.Y, yb: p2.Y, yc: p3.Y,
+      eIn: e, dIn: d, minStep: false };
+    if (sameSign(p2.Y, p3.Y)) { p3 = { X: p1.X, Y: p1.Y }; e = d = p2.X - p1.X; s.renamed = true; }
+    if (Math.abs(p3.Y) < Math.abs(p2.Y)) {
+      p1 = { X: p2.X, Y: p2.Y }; p2 = { X: p3.X, Y: p3.Y }; p3 = { X: p1.X, Y: p1.Y };
+      s.swapped = true;
+    }
+    const xm = (p3.X - p2.X) / 2;
+    const xTol = (aTol + rTol * Math.abs(p2.X)) / 2;
+    Object.assign(s, { a: p1.X, b: p2.X, c: p3.X, fa: p1.Y, fb: p2.Y, fc: p3.Y,
+      xm, xTol, x1: Math.min(p2.X, p3.X), x2: Math.max(p2.X, p3.X),
+      f1: p2.X <= p3.X ? p2.Y : p3.Y, f2: p2.X <= p3.X ? p3.Y : p2.Y,
+      width: Math.abs(p3.X - p2.X), nfev: n, e, bisectX: p2.X + xm });
+
+    if (p2.Y === 0 || Math.abs(xm) <= xTol) {
+      Object.assign(s, { final: true, xconv: true, x3: p2.X, y3: null,
+        nx1: s.x1, nx2: s.x2, kind: p2.Y === 0 ? "zero" : "converged" });
+      steps.push(s);
+      return { steps, res: { root: p2.X, status: p2.Y === 0 ? "f(b) = 0" : "x-converged", nfev: n, iters: it - 1 } };
+    }
+    if (Math.abs(e) >= xTol && Math.abs(p1.Y) > Math.abs(p2.Y)) {
+      const sr = p2.Y / p1.Y;
+      let p, q, r;
+      if (p1.X === p3.X) { p = 2 * xm * sr; q = 1 - sr; s.kind = "secant"; }
+      else {
+        q = p1.Y / p3.Y; r = p2.Y / p3.Y;
+        p = sr * (2 * xm * q * (q - r) - (p2.X - p1.X) * (r - 1));
+        q = (q - 1) * (r - 1) * (sr - 1);
+        s.kind = "iqi";
+      }
+      if (p > 0) q = -q;
+      p = Math.abs(p);
+      const min1 = 3 * xm * q - Math.abs(xTol * q), min2 = Math.abs(e * q);
+      s.accept = [2 * p, Math.min(min1, min2)];
+      if (2 * p < (min1 < min2 ? min1 : min2)) { e = d; d = p / q; }
+      else { d = xm; e = d; s.kind += "-rejected"; s.clampReason = "the step failed the bounds test"; }
+    } else {
+      d = xm; e = d; s.kind = "bisection";
+      s.clampReason = Math.abs(e) < xTol ? "the previous step was below the tolerance"
+                                         : "|f(a)| is not greater than |f(b)|";
+    }
+    p1 = { X: p2.X, Y: p2.Y };
+    let nx;
+    if (Math.abs(d) > xTol) nx = p2.X + d;
+    else { nx = p2.X + Math.abs(xTol) * Math.sign(xm); s.minStep = true; }
+    p2 = { X: nx, Y: F(nx) };
+    Object.assign(s, { x3: nx, y3: p2.Y, d, dOut: d, eOut: e,
+      nx1: Math.min(p2.X, p3.X), nx2: Math.max(p2.X, p3.X) });
+    if (Number.isNaN(p2.Y)) {
+      Object.assign(s, { final: true, invalid: true });
+      steps.push(s);
+      return { steps, res: { root: NAN, status: "f(x3) is NaN", nfev: n, iters: it } };
+    }
+    steps.push(s);
+  }
+  return { steps, res: { root: NAN, status: "max iterations reached", nfev: n, iters: maxiter } };
+}
+
+// ====================== Chandrupatla (1997) ======================
+// T. R. Chandrupatla, "A new hybrid quadratic/bisection algorithm for finding
+// the zero of a nonlinear function without using derivatives",
+// Advances in Engineering Software 28 (1997) 145-149.
+function traceChandrupatla(f, a0, b0, y = 0, aTol = 1e-14, rTol = 1e-14, maxiter = 200) {
+  let n = 0;
+  const F = (x) => { n++; return f(x) - y; };
+  const steps = [];
+  let b = Math.min(a0, b0), a = Math.max(a0, b0), c = a;
+  let fb = F(b), fa = F(a), fc = fa;
+  if (Number.isNaN(fa) || Number.isNaN(fb))
+    return { steps, res: { root: NAN, status: "f is NaN at an end point", nfev: n, iters: 0 } };
+  if (sameSign(fa, fb))
+    return { steps, res: { root: NAN, status: "no sign change", nfev: n, iters: 0 } };
+  if (fb === 0) return { steps, res: { root: b, status: "f(a) = y", nfev: n, iters: 0 } };
+  if (fa === 0) return { steps, res: { root: a, status: "f(b) = y", nfev: n, iters: 0 } };
+  let t = 0.5;
+
+  for (let it = 1; it <= maxiter; it++) {
+    const xt = a + t * (b - a);
+    const s = { it, a, b, c, fa, fb, fc, t, xt,
+      x1: Math.min(a, b), x2: Math.max(a, b),
+      f1: a <= b ? fa : fb, f2: a <= b ? fb : fa,
+      width: Math.abs(b - a), nfev: n, kind: null, xi: null, phi: null,
+      lo: null, hi: null, tRaw: null, tClamp: false, tol: null, tl: null };
+    const ft = F(xt);
+    Object.assign(s, { x3: xt, y3: ft, nfev: n });
+    if (Number.isNaN(ft)) {
+      Object.assign(s, { final: true, invalid: true, nx1: s.x1, nx2: s.x2 });
+      steps.push(s);
+      return { steps, res: { root: NAN, status: "f(x3) is NaN", nfev: n, iters: it } };
+    }
+    if (sameSign(ft, fa)) { c = a; fc = fa; s.drop = "a"; }
+    else { c = b; fc = fb; b = a; fb = fa; s.drop = "b"; }
+    a = xt; fa = ft;
+
+    let xm, fm;
+    if (Math.abs(fb) < Math.abs(fa)) { xm = b; fm = fb; } else { xm = a; fm = fa; }
+    const tol = 2 * rTol * Math.abs(xm) + aTol;
+    const tl = tol / Math.abs(b - c);
+    Object.assign(s, { xm, fm, tol, tl,
+      nx1: Math.min(a, b), nx2: Math.max(a, b) });
+
+    if (tl > 0.5 || fm === 0) {
+      Object.assign(s, { final: true, xconv: fm !== 0, yconv: fm === 0, best: xm });
+      steps.push(s);
+      return { steps, res: { root: xm, status: fm === 0 ? "y-converged" : "x-converged", nfev: n, iters: it } };
+    }
+    const xi = (a - b) / (c - b), phi = (fa - fb) / (fc - fb);
+    const lo = 1 - Math.sqrt(1 - xi), hi = Math.sqrt(xi);
+    Object.assign(s, { xi, phi, lo, hi });
+    if (lo < phi && phi < hi) {
+      t = (fa / (fb - fa)) * (fc / (fb - fc))
+        + ((c - a) / (b - a)) * (fa / (fc - fa)) * (fb / (fc - fb));
+      s.kind = "iqi";
+    } else { t = 0.5; s.kind = "bisection"; }
+    s.tRaw = t;
+    if (!(t > tl)) { t = tl; s.tClamp = true; }
+    else if (!(t < 1 - tl)) { t = 1 - tl; s.tClamp = true; }
+    s.tOut = t;
+    steps.push(s);
+  }
+  return { steps, res: { root: NAN, status: "max iterations reached", nfev: n, iters: maxiter } };
+}
+
+// ---------------------------------------------------------------- CORE-END
+const SUITE = [{"group": "Galdino, regula falsi family", "items": [["f01", "x**3 - 1", "0", "1.5"], ["f02", "x**2 * (x**2 / 3 + sqrt(2) * sin(x)) - sqrt(3) / 18", "0.1", "1"], ["f03", "11 * x**11 - 1", "0.1", "1"], ["f04", "x**3 + 1", "-1.8", "0"], ["f05", "x**3 - 2 * x - 5", "2", "3"], ["f06", "2 * x * exp(-5) + 1 - 2 * exp(-5 * x)", "0", "1"], ["f07", "2 * x * exp(-10) + 1 - 2 * exp(-10 * x)", "0", "1"], ["f08", "2 * x * exp(-20) + 1 - 2 * exp(-20 * x)", "0", "1"], ["f09", "(1 + (1 - 5)**2) * x**2 - (1 - 5 * x)**2", "0", "1"], ["f10", "(1 + (1 - 10)**2) * x**2 - (1 - 10 * x)**2", "0", "1"], ["f11", "(1 + (1 - 20)**2) * x**2 - (1 - 20 * x)**2", "0", "1"], ["f12", "x**2 - (1 - x)**5", "0", "1"], ["f13", "x**2 - (1 - x)**10", "0", "1"], ["f14", "x**2 - (1 - x)**20", "0", "1"], ["f15", "(1 + (1 - 5)**4) * x - (1 - 5 * x)**4", "0", "1"], ["f16", "(1 + (1 - 10)**4) * x - (1 - 10 * x)**4", "0", "1"], ["f17", "(1 + (1 - 20)**4) * x - (1 - 20 * x)**4", "0", "1"], ["f18", "exp(-5 * x) * (x - 1) + x**5", "0", "1"], ["f19", "exp(-10 * x) * (x - 1) + x**10", "0", "1"], ["f20", "exp(-20 * x) * (x - 1) + x**20", "0", "1"], ["f21", "x**2 + sin(x / 5) - 1 / 4", "0", "1"], ["f22", "x**2 + sin(x / 10) - 1 / 4", "0", "1"], ["f23", "x**2 + sin(x / 20) - 1 / 4", "0", "1"], ["f24", "(x + 2) * (x + 1) * (x - 3)**3", "2.6", "4.6"], ["f25", "(x - 4)**5 * log(x)", "3.6", "5.6"], ["f26", "(sin(x) - x / 4)**3", "2", "4"], ["f27", "(81 - (x + 1.11111) * (108 - (x + 1.11111) * (54 - (x + 1.11111) * (12 - (x + 1.11111))))) * (1 if (x + 1.11111) < 3 else (-1 if (x + 1.11111) > 3 else 0))", "1", "3"], ["f28", "sin((x - 7.143)**3)", "7", "8"], ["f29", "exp((x - 3)**5) - 1", "2.6", "4.6"], ["f30", "exp((x - 3)**5) - exp(x - 1)", "4", "5"], ["f31", "pi - 1 / x", "0.05", "5"], ["f32", "4 - tan(x)", "0", "1.5"], ["f33", "cos(x) - x**3", "0", "4"]]}, {"group": "Stage, comments on Brent's method", "items": [["f34", "cos(x) - x", "-11", "9"], ["f35", "sqrt(abs(x - 2 / 3)) * (1 if x <= 2 / 3 else -1) - 0.1", "-11", "9"], ["f36", "abs(x - 2 / 3)**0.2 * (1 if x <= 2 / 3 else -1)", "-11", "9"], ["f37", "(x - 7 / 9)**3 + (x - 7 / 9) * 1e-3", "-11", "9"], ["f38", "-0.5 if x <= 1 / 3 else 0.5", "-11", "9"], ["f39", "-1e-3 if x <= 1 / 3 else 1 - 1e-3", "-11", "9"], ["f40", "0 if x == 0 else 1 / (x - 2 / 3)", "-11", "9"]]}, {"group": "Swift and Lindfield, continuation vs Brent", "items": [["f41", "2 * x * exp(-5) - 2 * exp(-5 * x) + 1", "0", "10"], ["f42", "(x**2 - x - 6) * (x**2 - 3 * x + 2)", "0", "pi"], ["f43", "x**3", "-1", "1.5"], ["f44", "x**5", "-1", "1.5"], ["f45", "x**7", "-1", "1.5"], ["f46", "(exp(-5 * x) - x - 0.5) / x**5", "0.09", "0.7"], ["f47", "1 / sqrt(x) - 2 * log(5e3 * sqrt(x)) + 0.8", "0.0005", "0.5"], ["f48", "1 / sqrt(x) - 2 * log(5e7 * sqrt(x)) + 0.8", "0.0005", "0.5"], ["f49", "(-x**3 - x - 1) if x <= 0 else (x**(1 / 3) - x - 1)", "-1", "1"], ["f50", "x**3 - 2 * x - x + 3", "-3", "2"], ["f51", "log(x)", "0.5", "5"], ["f52", "(10 - x) * exp(-10 * x) - x**10 + 1", "0.5", "8"], ["f53", "exp(sin(x)) - x - 1", "1.0", "4"], ["f54", "2 * sin(x) - 1", "0.1", "pi / 3"], ["f55", "(x - 1) * exp(-x)", "0.0", "1.5"], ["f56", "(x - 1)**3 - 1", "1.5", "3"], ["f57", "exp(x**2 + 7 * x - 30) - 1", "2.6", "3.5"], ["f58", "atan(x) - 1", "1.0", "8"], ["f59", "exp(x) - 2 * x - 1", "0.2", "3"], ["f60", "exp(-x) - x - sin(x)", "0.0", "2"], ["f61", "x**2 - sin(x)**2 - 1", "-1", "2"], ["f62", "sin(x) - x / 2", "pi / 2", "pi"]]}, {"group": "Oliveira and Takahashi, ITP benchmark", "items": [["f63", "x * exp(x) - 1", "-1", "1"], ["f64", "tan(x - 1 / 10)", "-1", "1"], ["f65", "sin(x) + 0.5", "-1", "1"], ["f66", "4 * x**5 + x * x + 1", "-1", "1"], ["f67", "x + x**10 - 1", "-1", "1"], ["f68", "pi**x - e", "-1", "1"], ["f69", "log(abs(x - 10 / 9))", "-1", "1"], ["f70", "1 / 3 + (1 if x > 0 else (-1 if x < 0 else 0)) * abs(x)**(1 / 3) + x**3", "-1", "1"], ["f71", "(x + 2 / 3) / (x + 101 / 100)", "-1", "1"], ["f72", "(x * 1e6 - 1)**3", "-1", "1"], ["f73", "exp(x) * (x * 1e6 - 1)**3", "-1", "1"], ["f74", "(x - 1 / 3)**2 * atan(x - 1 / 3)", "-1", "1"], ["f75", "(1 if 3 * x - 1 > 0 else (-1 if 3 * x - 1 < 0 else 0)) * (1 - sqrt(1 - (3 * x - 1)**2 / 81))", "-1", "1"], ["f76", "(1 + 1e6) / 1e6 if x > (1 - 1e6) / 1e6 else -1", "-1", "1"], ["f77", "1 / (21 * x - 1) if x != 1 / 21 else 0", "-1", "1"], ["f78", "x * x / 4 + ceil(x / 2) - 0.5", "-1", "1"], ["f79", "ceil(10 * x - 1) + 0.5", "-1", "1"], ["f80", "x + sin(x * 1e6) / 10 + 1e-3", "-1", "1"], ["f81", "1 + sin(1 / (x + 1)) if x > -1 else -1", "-1", "1"], ["f82", "202 * x - 2 * floor((2 * x + 1e-2) / 2e-2) - 0.1", "-1", "1"], ["f83", "(202 * x - 2 * floor((2 * x + 1e-2) / 2e-2) - 0.1)**3", "-1", "1"]]}, {"group": "SciML benchmark suite", "items": [["f84", "(x - 1) * (x - 2) * (x - 3) * (x - 4) * (x - 5) - 0.05", "0.5", "5.5"], ["f85", "sin(x) - 0.5 * x - 0.3", "-10.0", "10.0"], ["f86", "exp(x) - 1 - x - x * x / 2 - 0.005", "-2.0", "2.0"], ["f87", "1 / (x - 0.5) - 2 - 0.05", "0.6", "2.0"], ["f88", "log(x) - x + 2 - 0.05", "0.1", "3.0"], ["f89", "sin(20 * x) + 0.1 * x - 0.1", "-4.0", "5.0"], ["f90", "x**3 - 2 * x**2 + x - 0.025", "-1.0", "2.0"], ["f91", "x * sin(1 / x) - 0.1 - 0.01", "0.01", "1.0"], ["f92", "x**3 - 0.001", "-10", "10"]]}, {"group": "Near-symmetric monomials, a vertical tangent and a counterexample (f93–f101)", "items": [["f93", "x**5 - 0.001", "-10", "10"], ["f94", "x**7 - 0.001", "-10", "10"], ["f95", "x**9 - 0.001", "-10", "10"], ["f96", "x**11 - 0.001", "-10", "10"], ["f97", "x**13 - 0.001", "-10", "10"], ["f98", "x**15 - 0.001", "-10", "10"], ["f99", "x**17 - 0.001", "-10", "10"], ["f100", "cbrt((4*x - 3)/x)", "0", "e"], ["f101", "-x * x if x < 0 else 7 * x * x", "-pi", "1"]]}];
+const METHODS = [["rmodab", "Rational ModAB"], ["brent", "Brent"], ["chandr", "Chandrupatla"]];
+
+const $ = (id) => document.getElementById(id);
+const panels = {};
+document.querySelectorAll(".panel").forEach((el) => {
+  panels[el.dataset.key] = { el, canvas: el.querySelector("canvas"), readout: el.querySelector(".readout"),
+    mode: el.querySelector(".mode"), sum: el.querySelector(".sum") };
+});
+
+const state = { F: null, Y: 0, full: [0, 1], traces: null, i: 0, n: 0, playing: true,
+  zoom: true, speed: 1500, timer: null };
+
+// ------------------------------------------------------------ formatting
+function fmt(v, p = 6) {
+  if (v === null || v === undefined) return "–";
+  if (!isFinite(v)) return String(v);
+  if (v === 0) return "0";
+  const a = Math.abs(v);
+  if (a < 1e-4 || a >= 1e7) {
+    let [m, e] = v.toExponential(p - 1).split("e");
+    if (m.includes(".")) m = m.replace(/\.?0+$/, "");
+    return `${m}e${e.replace("+", "")}`;
+  }
+  let s = v.toPrecision(p);
+  if (s.includes("e")) return s;
+  if (s.includes(".")) s = s.replace(/\.?0+$/, "");
+  return s;
+}
+const full = (v) => fmt(v, 16);
+// Bracket end points: 14 significant digits; engineering format below 1e-4, decimal otherwise.
+function bracketText(x1, x2) {
+  return `[${fmtEng(x1, 14)}, ${fmtEng(x2, 14)}]`;
+}
+function fmtEng(v, p = 8) {
+  if (v === null || v === undefined) return "–";
+  if (!isFinite(v)) return String(v);
+  if (v === 0) return "0";
+  const a = Math.abs(v);
+  if (a >= 1e-4) {   // decimal, never an exponent
+    return Number(v.toPrecision(p)).toLocaleString("en-US", { useGrouping: false, maximumFractionDigits: 20 });
+  }
+  let e = Math.floor(Math.log10(a));
+  let e3 = Math.floor(e / 3) * 3;
+  let m = v / Math.pow(10, e3);
+  let ms = m.toPrecision(p);
+  if (Math.abs(parseFloat(ms)) >= 1000) { e3 += 3; ms = (v / Math.pow(10, e3)).toPrecision(p); }
+  if (ms.includes(".")) ms = ms.replace(/\.?0+$/, "");
+  return `${ms}e${e3}`;
+}
+const SUP = { "-": "⁻", 0: "⁰", 1: "¹", 2: "²", 3: "³", 4: "⁴", 5: "⁵", 6: "⁶", 7: "⁷", 8: "⁸", 9: "⁹" };
+const pow10 = (k) => "10" + String(k).split("").map((c) => SUP[c]).join("");
+
+function colors() {
+  const cs = getComputedStyle(document.documentElement);
+  const g = (n) => cs.getPropertyValue(n).trim();
+  return { ink: g("--ink"), muted: g("--muted"), line: g("--line"), grid: g("--grid"), surface: g("--surface"),
+    rmodab: g("--rmodab"), brent: g("--brent"), chandr: g("--chandr"), x3: g("--x3"), ym: g("--ym"), sans: g("--sans") };
+}
+function rgba(hex, a) {
+  const h = hex.replace("#", "");
+  const n = parseInt(h.length === 3 ? h.split("").map((c) => c + c).join("") : h, 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
+function prep(cv) {
+  const dpr = window.devicePixelRatio || 1;
+  const W = cv.clientWidth, H = cv.clientHeight;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) {
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  }
+  const ctx = cv.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  return { ctx, W, H };
+}
+function niceTicks(lo, hi, count = 5) {
+  const span = hi - lo;
+  if (!(span > 0)) return [lo];
+  const raw = span / count, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const r = raw / mag, step = (r < 1.5 ? 1 : r < 3 ? 2 : r < 7 ? 5 : 10) * mag;
+  const out = [];
+  for (let t = Math.ceil(lo / step) * step; t <= hi + step * 1e-9; t += step) {
+    out.push(Math.abs(t) < step * 1e-9 ? 0 : t);
+    if (out.length > 50) break;
+  }
+  return out;
+}
+
+// ------------------------------------------------------------ drawing
+function star(ctx, x, y, R, r) {
+  ctx.beginPath();
+  for (let k = 0; k < 10; k++) {
+    const ang = -Math.PI / 2 + (k * Math.PI) / 5, rad = k % 2 ? r : R;
+    ctx.lineTo(x + rad * Math.cos(ang), y + rad * Math.sin(ang));
+  }
+  ctx.closePath();
+}
+function label(ctx, text, x, y, color, align = "left") {
+  ctx.fillStyle = color; ctx.textAlign = align; ctx.fillText(text, x, y);
+}
+
+// ------------------------------------------------------------ interpolating models
+// Linear-fractional model y = (x - r)/(p*x + q) through three points, solved by Cramer.
+function rationalModel(P) {
+  const [[xa, ya], [xb, yb], [xc, yc]] = P;
+  const M = [[xa * ya, ya, 1], [xb * yb, yb, 1], [xc * yc, yc, 1]];
+  const v = [xa, xb, xc];
+  const det3 = (m) => m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1])
+                    - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
+                    + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+  const D = det3(M);
+  if (!isFinite(D) || D === 0) return null;
+  const col = (j) => { const m = M.map((r) => r.slice()); for (let i = 0; i < 3; i++) m[i][j] = v[i]; return det3(m); };
+  const p = col(0) / D, q = col(1) / D, r = col(2) / D;
+  if (![p, q, r].every(isFinite)) return null;
+  return { kind: "x", at: (x) => { const d = p * x + q; return d === 0 ? NaN : (x - r) / d; } };
+}
+// Inverse quadratic x = Q(y) through three points, as a function of y.
+function iqiModel(P) {
+  const [[xa, ya], [xb, yb], [xc, yc]] = P;
+  if (ya === yb || yb === yc || ya === yc) return null;
+  if (![xa, xb, xc, ya, yb, yc].every(isFinite)) return null;
+  return { kind: "y", at: (y) =>
+    xa * ((y - yb) * (y - yc)) / ((ya - yb) * (ya - yc)) +
+    xb * ((y - ya) * (y - yc)) / ((yb - ya) * (yb - yc)) +
+    xc * ((y - ya) * (y - yb)) / ((yc - ya) * (yc - yb)) };
+}
+
+// ------------------------------------------------------------ per-method marks
+// vlines: dotted verticals with a label. pts: extra circles. band: shaded x range.
+function buildMarks(key, s, C) {
+  const v = [], pts = [];
+  let band = null, model = null, chord = null, ends = ["p1", "p2"];
+  if (key === "rmodab") {
+    if (s.mode === "bisection") {
+      v.push([s.xmid, "mid", C.brent]);
+      chord = [s.x1, s.f1, s.x2, s.f2, C.ym];
+      if (s.ym !== null && s.ym !== undefined) pts.push([s.xmid, s.ym, "ym", C.ym, "x"]);
+    } else {
+      if (s.xs !== null) v.push([s.xs, "A&B sec", C.chandr]);
+      chord = [s.x1, s.y1, s.x2, s.y2, C.chandr];
+      if (s.xp !== null && isFinite(s.xp)) {
+        pts.push([s.xp, s.fp, "dropped", C.muted, "o"]);
+        model = rationalModel([[s.x1, s.y1], [s.x2, s.y2], [s.xp, s.fp]]);
+      }
+      if (s.lim !== null && s.xs !== null) {
+        const q1 = s.model ? s.model[0] : null, c = s.model ? s.model[2] : null;
+        if (c) { const d = s.lim / Math.abs(c); band = [s.xs - d, s.xs + d, C.ym]; }
+      }
+      if (s.xrat !== undefined && s.xrat !== s.x3) v.push([s.xrat, "rational", C.ym]);
+    }
+  } else if (key === "brent") {
+    v.push([s.bisectX, "bisection", C.brent]);
+    if (s.a !== s.b && s.a !== s.c) pts.push([s.a, s.fa, "a", C.muted, "o"]);
+    ends = s.b <= s.c ? ["b", "c"] : ["c", "b"];
+    if (s.kind && s.kind.startsWith("iqi")) model = iqiModel([[s.a, s.fa], [s.b, s.fb], [s.c, s.fc]]);
+    else if (s.kind && s.kind.startsWith("secant")) chord = [s.a, s.fa, s.b, s.fb, C.ym];
+  } else {
+    v.push([0.5 * (s.a + s.b), "t = 0.5", C.brent]);
+    if (s.c !== s.a && s.c !== s.b) pts.push([s.c, s.fc, "c", C.muted, "o"]);
+    if (s.kind === "iqi") model = iqiModel([[s.a, s.fa], [s.b, s.fb], [s.c, s.fc]]);
+    if (s.tl !== null && isFinite(s.tl) && s.tl > 0.02 && s.tl < 0.5)
+      band = [s.a + s.tl * (s.b - s.a), s.a + (1 - s.tl) * (s.b - s.a), C.ym];
+    ends = s.a <= s.b ? ["a", "b"] : ["b", "a"];
+  }
+  return { v, pts, band, model, chord, ends };
+}
+
+// ------------------------------------------------------------ panel
+function drawPanel(key, s) {
+  const P = panels[key], C = colors();
+  const { ctx, W, H } = prep(P.canvas);
+  const narrow = W < 380, fs = narrow ? 10 : 11;
+  const L = 5, R = 5, T = 5, B = 5, pw = W - L - R, ph = H - T - B;
+  const nxt = Math.max(2, Math.min(5, Math.floor(pw / 70)));
+  const col = C[key];
+
+  let lo, hi;
+  if (state.zoom) {
+    const c = 0.5 * (s.x1 + s.x2);
+    const w = Math.max(s.x2 - s.x1, 1e-12 * Math.max(1, Math.abs(c)));
+    lo = c - 0.62 * w; hi = c + 0.62 * w;
+  } else [lo, hi] = state.full;
+
+  const N = Math.max(200, Math.round(pw * 1.5)), xs = [], ys = [];
+  for (let i = 0; i <= N; i++) { const x = lo + ((hi - lo) * i) / N; xs.push(x); ys.push(state.F(x) - state.Y); }
+
+  const M = buildMarks(key, s, C);
+  const extra = [s.f1, s.f2, 0];
+  if (s.y3 !== null && s.y3 !== undefined) extra.push(s.y3);
+  if (key === "rmodab" && s.mode === "secant") extra.push(s.y1, s.y2);
+  // Only points actually inside the view may stretch the y-range: the dropped end
+  // point, and Brent's a and c, often sit far outside it.
+  for (const p of M.pts) if (isFinite(p[1]) && p[0] >= lo && p[0] <= hi) extra.push(p[1]);
+  if (!state.zoom) extra.push(state.fa, state.fb);
+  let kmin = Infinity, kmax = -Infinity;
+  for (const v of extra) if (isFinite(v)) { if (v < kmin) kmin = v; if (v > kmax) kmax = v; }
+  if (!(kmax > kmin)) { const d = Math.max(Math.abs(kmax), 1); kmin -= d; kmax += d; }
+  const kspan = kmax - kmin;
+  let ymin = kmin, ymax = kmax;
+  for (let i = 0; i <= N; i++) {
+    const v = ys[i];
+    if (!isFinite(v)) continue;
+    const lim = (xs[i] >= s.x1 && xs[i] <= s.x2 ? 0.75 : 0.2) * kspan;
+    if (v < ymin) ymin = Math.max(v, Math.min(ymin, kmin - lim));
+    if (v > ymax) ymax = Math.min(v, Math.max(ymax, kmax + lim));
+  }
+  const span = ymax - ymin, usable = Math.max(ph - 34, 40);
+  // headroom in pixels: a marker plus its label at the top, labels and the bracket bar at the bottom
+  ymax += span * 18 / usable; ymin -= span * 30 / usable;
+  const X = (x) => L + ((x - lo) / (hi - lo)) * pw;
+  const Yp = (v) => T + ((ymax - v) / (ymax - ymin)) * ph;
+
+  ctx.font = `${fs}px ${C.sans}`;
+  ctx.lineWidth = 1;
+  const tickLabels = [];
+  for (const t of niceTicks(ymin, ymax, Math.max(3, Math.min(5, Math.floor(ph / 45))))) {
+    const yy = Yp(t);
+    ctx.strokeStyle = C.grid; ctx.beginPath(); ctx.moveTo(L, yy); ctx.lineTo(L + pw, yy); ctx.stroke();
+    if (yy > T + 8 && yy < T + ph - 24) tickLabels.push([fmt(t, 4), L + 4, yy, "left", "middle"]);
+  }
+  const cx = 0.5 * (lo + hi), offset = hi - lo < 1e-3 * Math.abs(cx);
+  const xt = offset ? niceTicks(lo - cx, hi - cx, Math.max(2, nxt - 1)).map((d) => [cx + d, (d > 0 ? "+" : "") + fmt(d, 3)])
+                    : niceTicks(lo, hi, nxt).map((t) => [t, fmt(t, 7)]);
+  for (const [t, lab] of xt) {
+    const xx = X(t);
+    ctx.strokeStyle = C.grid; ctx.beginPath(); ctx.moveTo(xx, T); ctx.lineTo(xx, T + ph); ctx.stroke();
+    if (xx > L + 40 && xx < L + pw - 16) tickLabels.push([lab, xx, T + ph - 10, "center", "bottom"]);
+  }
+  if (offset) tickLabels.push([`x offset from ${full(cx)}`, L + pw - 4, T + ph - 26, "right", "bottom"]);
+  ctx.strokeStyle = C.line; ctx.strokeRect(L + 0.5, T + 0.5, pw, ph);
+
+  ctx.save();
+  ctx.beginPath(); ctx.rect(L, T, pw, ph); ctx.clip();
+
+  ctx.fillStyle = rgba(col, 0.10);
+  ctx.fillRect(X(s.x1), T, X(s.x2) - X(s.x1), ph);
+  if (M.band && isFinite(M.band[0]) && isFinite(M.band[1])) {
+    ctx.fillStyle = rgba(M.band[2], 0.18);
+    ctx.fillRect(X(M.band[0]), T, Math.max(X(M.band[1]) - X(M.band[0]), 1), ph);
+  }
+  ctx.strokeStyle = C.muted; ctx.globalAlpha = 0.6;
+  ctx.beginPath(); ctx.moveTo(L, Yp(0)); ctx.lineTo(L + pw, Yp(0)); ctx.stroke();
+  ctx.globalAlpha = 1;
+
+  if (!s.xconv) {
+    ctx.setLineDash([2, 3]); ctx.lineWidth = 1.3;
+    for (const [vx, lab, c] of M.v) {
+      if (!isFinite(vx)) continue;
+      ctx.strokeStyle = c; ctx.beginPath(); ctx.moveTo(X(vx), T); ctx.lineTo(X(vx), T + ph); ctx.stroke();
+    }
+    ctx.setLineDash([]);
+  }
+
+  ctx.strokeStyle = C.ink; ctx.lineWidth = 1.8; ctx.beginPath();
+  let pen = false;
+  for (let i = 0; i <= N; i++) {
+    if (!isFinite(ys[i])) { pen = false; continue; }
+    const px = X(xs[i]), py = Math.max(-1e4, Math.min(1e4, Yp(ys[i])));
+    if (pen) ctx.lineTo(px, py); else { ctx.moveTo(px, py); pen = true; }
+  }
+  ctx.stroke();
+
+  if (!s.xconv && M.chord) {
+    ctx.strokeStyle = M.chord[4]; ctx.lineWidth = 1.4; ctx.setLineDash([6, 4]);
+    ctx.beginPath(); ctx.moveTo(X(M.chord[0]), Yp(M.chord[1])); ctx.lineTo(X(M.chord[2]), Yp(M.chord[3])); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  if (!s.xconv && M.model) {
+    ctx.strokeStyle = C.ym; ctx.lineWidth = 1.5; ctx.setLineDash([5, 3]);
+    ctx.beginPath(); pen = false;
+    if (M.model.kind === "x") {
+      for (let i = 0; i <= N; i++) {
+        const v = M.model.at(xs[i]);
+        if (!isFinite(v) || v < ymin - span || v > ymax + span) { pen = false; continue; }
+        const px = X(xs[i]), py = Yp(v);
+        if (pen) ctx.lineTo(px, py); else { ctx.moveTo(px, py); pen = true; }
+      }
+    } else {
+      const K = 240;
+      for (let i = 0; i <= K; i++) {
+        const yv = ymin + ((ymax - ymin) * i) / K, xv = M.model.at(yv);
+        if (!isFinite(xv) || xv < lo - (hi - lo) || xv > hi + (hi - lo)) { pen = false; continue; }
+        const px = X(xv), py = Yp(yv);
+        if (pen) ctx.lineTo(px, py); else { ctx.moveTo(px, py); pen = true; }
+      }
+    }
+    ctx.stroke(); ctx.setLineDash([]);
+  }
+
+  ctx.textBaseline = "bottom";
+  for (const [px, py, lab, c, shape] of M.pts) {
+    if (!isFinite(px) || !isFinite(py)) continue;
+    if (shape === "x") {
+      ctx.strokeStyle = c; ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(X(px) - 5, Yp(py) - 5); ctx.lineTo(X(px) + 5, Yp(py) + 5);
+      ctx.moveTo(X(px) + 5, Yp(py) - 5); ctx.lineTo(X(px) - 5, Yp(py) + 5); ctx.stroke();
+    } else {
+      ctx.strokeStyle = c; ctx.lineWidth = 1.8; ctx.fillStyle = C.surface;
+      ctx.beginPath(); ctx.arc(X(px), Yp(py), 4.5, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
+    }
+    label(ctx, lab, X(px) + 7, Yp(py) - 5, c);
+  }
+
+  for (const [i, pt] of [[s.x1, s.f1], [s.x2, s.f2]].entries()) {
+    const xx = pt[0], ff = pt[1];
+    ctx.fillStyle = col; ctx.beginPath(); ctx.arc(X(xx), Yp(ff), 5, 0, 2 * Math.PI); ctx.fill();
+    ctx.strokeStyle = C.surface; ctx.lineWidth = 1.2; ctx.stroke();
+    label(ctx, M.ends[i], X(xx) + (i === 0 ? -7 : 7), Yp(ff) - 6, C.ink, i === 0 ? "right" : "left");
+  }
+  if (key === "rmodab" && s.mode === "secant") {
+    for (const [xx, yy, ff, lab] of [[s.x1, s.y1, s.f1, "y1*"], [s.x2, s.y2, s.f2, "y2*"]]) {
+      if (yy === ff || !isFinite(yy)) continue;
+      ctx.strokeStyle = C.x3; ctx.lineWidth = 1.6; ctx.strokeRect(X(xx) - 5, Yp(yy) - 5, 10, 10);
+      ctx.textBaseline = "top"; label(ctx, lab, X(xx) + 8, Yp(yy) + 3, C.x3); ctx.textBaseline = "bottom";
+    }
+  }
+
+  if (s.xconv) {
+    drawConverged(ctx, s, X, Yp, T, ph, col, C, fs);
+  } else {
+    ctx.fillStyle = C.x3; ctx.strokeStyle = C.surface; ctx.lineWidth = 1;
+    star(ctx, X(s.x3), Yp(s.y3), 9, 4); ctx.fill(); ctx.stroke();
+    ctx.textBaseline = "top";
+    label(ctx, "x3, y3", X(s.x3) + 9, Yp(s.y3) + 4, C.x3);
+    ctx.fillStyle = col;
+    const b1 = X(s.nx1), b2 = X(s.nx2);
+    ctx.fillRect(Math.min(b1, b2), T + ph - 7, Math.max(Math.abs(b2 - b1), 2), 6);
+  }
+
+  const bt = badgeText(key, s);
+  if (bt) {
+    ctx.font = `600 ${fs + 1}px ${C.sans}`;
+    const tw = ctx.measureText(bt[0]).width, bx = L + pw - tw - 20;
+    ctx.fillStyle = rgba(C.surface, 0.9);
+    ctx.fillRect(bx, T + 4, tw + 14, 22);
+    ctx.strokeStyle = bt[1]; ctx.lineWidth = 1;
+    ctx.strokeRect(bx + 0.5, T + 4.5, tw + 13, 21);
+    ctx.textBaseline = "middle";
+    label(ctx, bt[0], bx + 7, T + 15, bt[1]);
+    ctx.font = `${fs}px ${C.sans}`;
+  }
+  drawTickLabels(ctx, tickLabels, C, fs);
+  ctx.restore();
+}
+
+function badgeText(key, s) {
+  const C = colors();
+  if (s.xconv) return null;
+  if (key === "rmodab") {
+    if (s.ym !== null && s.ym !== undefined)
+      return [`k = ${fmt(s.k, 4)}  ${s.sw ? "→ A&B" : "→ bisect"}`, C.ym];
+    if (s.lastK !== null && s.lastK !== undefined)
+      return [`k = ${fmt(s.lastK, 4)} from iteration ${s.lastKit}`, C.muted];
+    return null;
+  }
+  if (key === "brent") {
+    const t = { iqi: "inverse quadratic", secant: "secant", bisection: "bisection",
+      "iqi-rejected": "IQI rejected → bisection", "secant-rejected": "secant rejected → bisection" }[s.kind] || s.kind;
+    return [t, s.kind && s.kind.includes("rejected") ? C.x3 : s.kind === "bisection" ? C.muted : C.ym];
+  }
+  return [s.kind === "iqi" ? "inverse quadratic" : "bisection", s.kind === "iqi" ? C.ym : C.muted];
+}
+
+function drawConverged(ctx, s, X, Yp, T, ph, col, C, fs) {
+  // final bracket, its end points and the returned root; nothing new was evaluated
+  ctx.textBaseline = "bottom";
+  const rx = X(s.x3), ry = Yp(0);
+  ctx.strokeStyle = col; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(rx, T); ctx.lineTo(rx, T + ph); ctx.stroke();
+  ctx.fillStyle = col;
+  ctx.beginPath(); ctx.moveTo(rx, ry - 8); ctx.lineTo(rx + 8, ry); ctx.lineTo(rx, ry + 8); ctx.lineTo(rx - 8, ry); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = C.surface; ctx.lineWidth = 1.2; ctx.stroke();
+  ctx.font = `600 ${fs + 1}px ${C.sans}`;
+  ctx.textBaseline = "top";
+  label(ctx, "root", rx + 10, ry + 6, col);
+  ctx.font = `${fs}px ${C.sans}`;
+}
+
+function drawTickLabels(ctx, items, C, fs) {
+  ctx.font = `${fs}px ${C.sans}`;
+  for (const [txt, x, y, align, base] of items) {
+    const w = ctx.measureText(txt).width;
+    const x0 = align === "left" ? x : align === "right" ? x - w : x - w / 2;
+    const y0 = base === "middle" ? y - fs / 2 - 1 : y - fs - 1;
+    ctx.fillStyle = rgba(C.surface, 0.8);
+    ctx.fillRect(x0 - 2, y0, w + 4, fs + 3);
+    ctx.textAlign = align; ctx.textBaseline = base; ctx.fillStyle = C.muted;
+    ctx.fillText(txt, x, y);
+  }
+}
+
+function drawConv() {
+  const cv = $("conv"), C = colors();
+  const { ctx, W, H } = prep(cv);
+  const L = 5, R = 5, T = 5, B = 5, pw = W - L - R, ph = H - T - B;
+  const convLabels = [];
+  const tr = state.traces;
+  let maxIt = 1, top = -18;
+  for (const [k] of METHODS) {
+    for (const s of tr[k].steps) {
+      maxIt = Math.max(maxIt, s.it);
+      top = Math.max(top, Math.log10(Math.max(s.width, 1e-18)), Math.log10(Math.max(s.y3 === null ? 0 : Math.abs(s.y3), 1e-18)));
+    }
+  }
+  const lo = -18, hi = Math.ceil(top) + 1;
+  const X = (it) => L + (it / (maxIt + 1)) * pw;
+  const Yp = (v) => T + ((hi - Math.log10(Math.max(v, 1e-18))) / (hi - lo)) * ph;
+  state.convMap = { L, pw, maxIt };
+
+  ctx.font = `11px ${C.sans}`; ctx.lineWidth = 1;
+  ctx.textBaseline = "middle";
+  const ystep = Math.max(1, Math.ceil((hi - lo) / 6 / 3) * 3);
+  for (let k = hi; k >= lo; k -= ystep) {
+    ctx.strokeStyle = C.grid; ctx.beginPath(); ctx.moveTo(L, Yp(10 ** k)); ctx.lineTo(L + pw, Yp(10 ** k)); ctx.stroke();
+    if (Yp(10 ** k) > T + 8 && Yp(10 ** k) < T + ph - 20) convLabels.push([pow10(k), L + 4, Yp(10 ** k), "left", "middle"]);
+  }
+  ctx.textBaseline = "top";
+  for (const t of niceTicks(0, maxIt + 1, Math.max(4, Math.min(10, Math.floor(pw / 60))))) if (X(t) > L + 36) convLabels.push([String(t), X(t), T + ph - 4, "center", "bottom"]);
+  ctx.strokeStyle = C.line; ctx.strokeRect(L + 0.5, T + 0.5, pw, ph);
+
+  ctx.save(); ctx.beginPath(); ctx.rect(L, T, pw, ph); ctx.clip();
+  for (const s of tr.rmodab.steps) {
+    if (s.sw || s.fallback) {
+      ctx.strokeStyle = s.fallback ? C.x3 : C.sgmodab; ctx.setLineDash([5, 4]); ctx.globalAlpha = 0.7;
+      ctx.beginPath(); ctx.moveTo(X(s.it), T); ctx.lineTo(X(s.it), T + ph); ctx.stroke();
+      ctx.setLineDash([]); ctx.globalAlpha = 1;
+    }
+  }
+  ctx.strokeStyle = C.muted; ctx.beginPath(); ctx.moveTo(X(state.i + 1), T); ctx.lineTo(X(state.i + 1), T + ph); ctx.stroke();
+
+  for (const [k] of METHODS) {
+    const st = tr[k].steps, c = C[k];
+    if (!st.length) continue;
+    ctx.strokeStyle = c; ctx.lineWidth = 1.2; ctx.setLineDash([1.5, 3]);
+    const ev = st.filter((s) => s.y3 !== null);   // only points where f was evaluated
+    ctx.beginPath(); ev.forEach((s, j) => (j ? ctx.lineTo : ctx.moveTo).call(ctx, X(s.it), Yp(Math.abs(s.y3)))); ctx.stroke();
+    ctx.setLineDash([]); ctx.lineWidth = 1.8;
+    ctx.beginPath(); st.forEach((s, j) => (j ? ctx.lineTo : ctx.moveTo).call(ctx, X(s.it), Yp(s.width))); ctx.stroke();
+    ctx.fillStyle = c;
+    for (const s of st) { ctx.beginPath(); ctx.arc(X(s.it), Yp(s.width), 2.2, 0, 2 * Math.PI); ctx.fill(); }
+    const cur = st[Math.min(state.i, st.length - 1)];
+    ctx.beginPath(); ctx.arc(X(cur.it), Yp(cur.width), 6, 0, 2 * Math.PI); ctx.fill();
+    ctx.strokeStyle = C.surface; ctx.lineWidth = 1.5; ctx.stroke();
+  }
+  ctx.restore();
+  ctx.textBaseline = "top";
+  convLabels.push(["iteration", L + pw - 4, T + ph - 18, "right", "bottom"]);
+  drawTickLabels(ctx, convLabels, C, 11);
+}
+
+// ------------------------------------------------------------ readouts
+// ------------------------------------------------------------ readouts
+const SIDE = { 0: "0 (none)", "-1": "LEFT (left end moved)", 1: "RIGHT (right end moved)" };
+function row(dt, dd) { return `<dt>${dt}</dt><dd>${dd}</dd>`; }
+const note = (cls, t) => `<div class="note ${cls}">${t}</div>`;
+
+function readout(key, s, res, done) {
+  const P = panels[key];
+  const fin = (extra = "") => isFinite(res.root)
+    ? note("ok", `Root ${full(res.root)} after ${res.iters} iterations and ${res.nfev} function evaluations.${extra}`)
+    : note("warn", `Stopped at the limit of ${res.iters} iterations (${res.nfev} evaluations) without converging. Raise max iterations to continue.`);
+
+  if (s.invalid) {
+    P.mode.innerHTML = `Iteration <b>${s.it}</b>: <b>f(x3) is NaN, cannot continue</b>`;
+    P.readout.innerHTML = `<dl>${row("x3", full(s.x3))}${row("Evaluations", String(s.nfev))}</dl>`
+      + note("warn", "f(x3) is NaN, so the method stops and returns NaN.");
+    return;
+  }
+  if (s.xconv || s.yconv) {
+    const why = s.yconv ? "residual is zero" : "bracket width ≤ tolerance";
+    P.mode.innerHTML = `After ${res.iters} iterations: <b>${why}, converged</b>`;
+    let h = "<dl>";
+    h += row("Bracket", bracketText(s.x1, s.x2));
+    if (key === "rmodab") {
+      h += row("Width", s.xconv ? `<b>${fmt(s.width, 4)}</b> ≤ tol·max(|x3|, 1) = ${fmt(s.epsx, 4)}`
+                                 : fmt(s.width, 4));
+      h += row("Returned x", `${full(s.x3)} &nbsp;(${s.mode === "bisection" ? "safe midpoint" : "rational / A&B point"})`);
+    } else if (key === "brent") {
+      h += row("Half width", `<b>|xm| = ${fmt(Math.abs(s.xm), 4)}</b> ≤ xTol = ${fmt(s.xTol, 4)}`);
+      h += row("Returned b", full(s.x3));
+    } else {
+      h += row("Stop test", `tol/|b − c| = <b>${fmt(s.tl, 4)}</b> ${s.tl > 0.5 ? "&gt;" : "≤"} 0.5`);
+      h += row("Best point", `${full(s.best)} &nbsp;(the end with the smaller |f|)`);
+    }
+    h += row("Evaluations", `${s.nfev}${s.xconv && key !== "chandr" ? " (none in this check)" : ""}`);
+    h += "</dl>" + fin();
+    P.readout.innerHTML = h;
+    return;
+  }
+
+  if (key === "rmodab") return readoutRModAB(P, s, res, done, fin);
+  if (key === "brent") return readoutBrent(P, s, res, done, fin);
+  return readoutChandr(P, s, res, done, fin);
+}
+
+function readoutRModAB(P, s, res, done, fin) {
+  P.mode.innerHTML = s.switching
+    ? `Iteration <b>${s.it}</b>: <b>switching</b> step, x3 = mid, updated as A&amp;B`
+    : s.mode === "bisection"
+    ? `Iteration <b>${s.it}</b>: <b>bisection</b>, x3 = mid`
+    : s.curveSign
+    ? `Iteration <b>${s.it}</b>: <b>A&amp;B secant</b> (curvature changes sign)`
+    : `Iteration <b>${s.it}</b>: <b>rational</b> step through the dropped end`;
+  let h = "<dl>";
+  h += row("Bracket", bracketText(s.x1, s.x2));
+  h += row("Width", fmt(s.width, 4));
+  h += row("x3", `${full(s.x3)}, f(x3) = ${fmt(s.y3, 5)}${s.clamped ? " (reused, not evaluated)" : ""}`);
+  if (s.ym !== null && s.ym !== undefined) {
+    h += row("ym", `${fmt(s.ym, 5)} &nbsp;(dy = f2 − f1 = ${fmt(s.dy, 4)})`);
+    h += row("Symmetry r", `1 − |ym/dy| = ${fmt(s.r, 5)}`);
+    h += row("Deviation k", `<b>k = r² = ${fmt(s.k, 5)}</b>${s.margin !== 1 ? `, margin = ${fmt(s.margin, 4)}` : ""}`);
+    h += row("Test", `|ym − y3| = ${fmt(s.lhs, 4)} ${s.sw ? "&lt;" : "≥"} (k|ym| + k|y3|)·margin = ${fmt(s.rhs, 4)}`);
+  } else if (s.lastK !== null && s.lastK !== undefined && s.mode === "bisection")
+    h += row("Deviation k", `${fmt(s.lastK, 5)} (from the last bisection step, iteration ${s.lastKit})`);
+  if (s.mode === "secant") {
+    h += row("Curvature", `pl = ${fmt(s.pl, 4)}, pr = ${fmt(s.pr, 4)} → ${s.curveSign ? "opposite signs, plain A&amp;B secant" : "same sign, rational step"}`);
+    if (!s.curveSign && s.xp !== null) {
+      h += row("Dropped end", `(${fmt(s.xp, 8)}, ${fmt(s.fp, 4)}), the end the last update replaced`);
+      h += row("A&amp;B secant", fmt(s.xs, 10));
+      if (s.dev !== null) h += row("Clamp test", `|t·c + w·q1| = ${fmt(Math.abs(s.dev), 4)} ${Math.abs(s.dev) > s.lim ? "&gt;" : "≤"} 0.7·w·min(|q1|, 1) = ${fmt(s.lim, 4)}`);
+    }
+  }
+  if (s.mode === "secant" || s.switching) {
+    h += row("side", `${SIDE[s.sideIn]} → ${SIDE[s.sideOut]}`);
+    if (s.m !== null) h += row("A&amp;B", `m = 1 − y3/y<sub>moved</sub> = ${fmt(s.m, 5)}, ${s.scaled} corrected`);
+    else if (s.plateau) h += row("Plateau test", `|y3| = ${fmt(s.plateau[0], 4)} ${s.plateau[0] <= s.plateau[1] ? "≤" : "&gt;"} 0.99·|y<sub>replaced</sub>| = ${fmt(s.plateau[1], 4)}`);
+    if (s.clamped) h += row("Clamp", `step clamped to ${s.clamped}`);
+    h += row("Threshold", `${fmt(s.thrIn, 3)} → ${fmt(s.thrOut, 3)} &nbsp;(new width ${fmt(s.nx2 - s.nx1, 3)})`);
+    if (s.shrink) {
+      const [ay3, best] = s.shrink, ratio = ay3 === 0 ? Infinity : best / ay3;
+      h += row("Residual test", `wider than the threshold, so: min(|yl|, |yr|)/|y3| = <b>${fmt(ratio, 4)}×</b>`
+        + ` &nbsp;(42× keeps it uncapped, 4× keeps it up to ${3 - s.resIn} more time${3 - s.resIn === 1 ? "" : "s"})`);
+      h += row("Kept steps", `${s.resIn} → ${s.resOut} of 3`);
+    }
+  }
+  h += row("Evaluations", String(s.nfev));
+  h += "</dl>";
+  if (s.ratClamp) h += note("plain", "The rational step left the allowed band, so it is clamped to 0.7 of the distance from the A&amp;B secant point to the nearer end.");
+  if (s.closing) h += note("plain", "Closing step: the point landed within epsx/2 of the end just evaluated, so it is pushed epsx/2 towards the far side to close the bracket.");
+  if (s.sw) h += note("ok", "The curve is close to the chord at mid, so ModAB switches to A&amp;B: this same point becomes the first A&amp;B step, the working ordinates are reseeded to the true residuals and threshold = C(x2 − x1), C = 2.");
+  else if (s.ym !== null && s.ym !== undefined) h += note("plain", "The curve deviates from the chord, so ModAB keeps bisecting.");
+  if (s.switching && s.plateau && s.plateau[0] > s.plateau[1])
+    h += note("plain", "The midpoint cut the replaced residual by less than 1 %: a plateau, so side stays 0 and the A&amp;B phase starts afresh.");
+  if (s.keep) h += note("plain", s.tier === "fast"
+    ? "The bracket is wider than the threshold, but the residual fell by more than 42×, so A&amp;B is kept and the step costs nothing from the cap."
+    : `The bracket is wider than the threshold and the residual fell by less than 42×, but still by more than 4×, so A&amp;B is kept against the cap (${s.resOut} of 3).`);
+  if (s.fallback) h += note("warn", (s.tier === "capped"
+    ? "The residual is still falling by more than 4×, but three consecutive steps have already been kept on that alone, so the cap is spent and ModAB falls back to bisection"
+    : "The bracket is wider than the threshold and the residual fell by less than 4×, so ModAB falls back to bisection")
+    + `; the switching margin halves to ${fmt(s.marginOut, 4)}.`);
+  if (done) h += fin();
+  P.readout.innerHTML = h;
+}
+
+function readoutBrent(P, s, res, done, fin) {
+  const kindName = { iqi: "inverse quadratic interpolation", secant: "secant (linear) interpolation",
+    bisection: "bisection", "iqi-rejected": "bisection (the inverse quadratic step was rejected)",
+    "secant-rejected": "bisection (the secant step was rejected)" };
+  P.mode.innerHTML = `Iteration <b>${s.it}</b>: <b>${kindName[s.kind] || s.kind}</b>`;
+  let h = "<dl>";
+  h += row("Bracket", bracketText(s.x1, s.x2));
+  h += row("Width", fmt(s.width, 4));
+  h += row("b (best)", `${fmt(s.b, 10)}, f(b) = ${fmt(s.fb, 4)}`);
+  h += row("a (previous)", `${fmt(s.a, 10)}, f(a) = ${fmt(s.fa, 4)}`);
+  h += row("c (contrapoint)", `${fmt(s.c, 10)}, f(c) = ${fmt(s.fc, 4)}`);
+  h += row("Half width xm", `(c − b)/2 = ${fmt(s.xm, 4)}`);
+  h += row("xTol", `(tol + tol·|b|)/2 = ${fmt(s.xTol, 4)}`);
+  h += row("Previous step e", fmt(s.eIn, 4));
+  if (s.accept) h += row("Bounds test", `2|p| = ${fmt(s.accept[0], 4)} ${s.accept[0] < s.accept[1] ? "&lt;" : "≥"} min(3·xm·q − |xTol·q|, |e·q|) = ${fmt(s.accept[1], 4)}`);
+  h += row("Step d", fmt(s.d, 5));
+  h += row("x3", `${full(s.x3)}, f(x3) = ${fmt(s.y3, 5)}`);
+  h += row("Evaluations", String(s.nfev));
+  h += "</dl>";
+  if (s.renamed) h += note("plain", "f(b) and f(c) have the same sign, so c is reset to a and the bracket is re-formed.");
+  if (s.swapped) h += note("plain", "|f(c)| &lt; |f(b)|, so b and c are swapped to keep b the best estimate.");
+  if (s.clampReason) h += note("warn", `Interpolation not used: ${s.clampReason}, so the step is the bisection half width.`);
+  if (s.minStep) h += note("plain", "The step was smaller than xTol, so a step of xTol towards c is taken instead.");
+  if (done) h += fin();
+  P.readout.innerHTML = h;
+}
+
+function readoutChandr(P, s, res, done, fin) {
+  P.mode.innerHTML = `Iteration <b>${s.it}</b>: <b>${s.kind === "iqi" ? "inverse quadratic interpolation" : s.kind === "bisection" ? "bisection" : "first step (t = 0.5)"}</b>`;
+  let h = "<dl>";
+  h += row("Bracket", bracketText(s.x1, s.x2));
+  h += row("Width", fmt(s.width, 4));
+  h += row("a (last point)", `${fmt(s.a, 10)}, f(a) = ${fmt(s.fa, 4)}`);
+  h += row("b (other end)", `${fmt(s.b, 10)}, f(b) = ${fmt(s.fb, 4)}`);
+  h += row("c (previous)", `${fmt(s.c, 10)}, f(c) = ${fmt(s.fc, 4)}`);
+  h += row("t used", `${fmt(s.t, 5)} → x3 = a + t(b − a)`);
+  h += row("x3", `${full(s.x3)}, f(x3) = ${fmt(s.y3, 5)}`);
+  if (s.xi !== null) {
+    h += row("ξ, φ", `ξ = (a − b)/(c − b) = ${fmt(s.xi, 5)}, φ = (fa − fb)/(fc − fb) = ${fmt(s.phi, 5)}`);
+    h += row("Admissible", `1 − √(1 − ξ) = ${fmt(s.lo, 4)} ${s.lo < s.phi ? "&lt;" : "≥"} φ ${s.phi < s.hi ? "&lt;" : "≥"} √ξ = ${fmt(s.hi, 4)}`);
+  }
+  if (s.tl !== null) h += row("tl", `tol/|b − c| = ${fmt(s.tl, 4)}, t clamped to [tl, 1 − tl]`);
+  if (s.tRaw !== null) h += row("Next t", `${fmt(s.tRaw, 5)}${s.tClamp ? ` → clamped to ${fmt(s.tOut, 5)}` : ""}`);
+  h += row("Evaluations", String(s.nfev));
+  h += "</dl>";
+  h += note("plain", s.drop === "a"
+    ? "f(x3) has the sign of f(a), so a is dropped to c and x3 becomes the new a."
+    : "f(x3) has the opposite sign, so b is dropped to c, a becomes b and x3 becomes the new a.");
+  if (s.kind === "iqi") h += note("ok", "φ lies inside the admissible band, so the inverse quadratic through a, b and c is monotone over the bracket and its root is used.");
+  else if (s.kind === "bisection") h += note("warn", "φ is outside the admissible band, so the inverse quadratic is not trustworthy here and the next step bisects.");
+  if (done) h += fin();
+  P.readout.innerHTML = h;
+}
+
+function render() {
+  if (!state.traces) return;
+  for (const [k] of METHODS) {
+    const { steps, res } = state.traces[k];
+    if (!steps.length) {   // this method could not take a single step
+      const P = panels[k];
+      prep(P.canvas);
+      P.mode.innerHTML = `<b>Cannot start:</b> ${res.status}`;
+      P.readout.innerHTML = `<div class="note warn">This method cannot start on this bracket (${res.status}).</div>`;
+      continue;
+    }
+    const s = steps[Math.min(state.i, steps.length - 1)];
+    const done = state.i >= steps.length - 1;
+    drawPanel(k, s);
+    readout(k, s, res, done);
+  }
+  drawConv();
+  $("frameInfo").textContent = `step ${Math.min(state.i + 1, state.n)} of ${state.n}`;
+}
+
+// ------------------------------------------------------------ playback
+function schedule() {
+  clearTimeout(state.timer);
+  if (!state.playing || !state.traces) return;
+  state.timer = setTimeout(() => {
+    if (state.i < state.n - 1) { state.i++; render(); schedule(); }
+    else setPlaying(false);
+  }, state.speed);
+}
+function setPlaying(p) {
+  state.playing = p;
+  $("play").textContent = p ? "Pause" : "Play";
+  if (p && state.i >= state.n - 1) { state.i = 0; render(); }
+  schedule();
+}
+function go(i) { state.i = Math.max(0, Math.min(state.n - 1, i)); render(); schedule(); }
+
+function readNum(id, name) {
+  const t = $(id).value.trim();
+  let v = Number(t);
+  if (t !== "" && !isFinite(v)) {
+    try { v = compileExpr(t)(NaN); } catch (e) { v = NaN; }
+  }
+  if (t === "" || !isFinite(v)) throw new Error(`${name} must be a number or a constant expression such as pi / 3.`);
+  return v;
+}
+
+function solve() {
+  $("error").textContent = "";
+  try {
+    const F = compileExpr($("fx").value);
+    const a = readNum("a", "a"), b = readNum("b", "b");
+    if (a === b) throw new Error("a and b must differ.");
+    const Y = readNum("yt", "The target y"), xtol = readNum("xtol", "The tolerance");
+    const ytol = readNum("ytol", "The y tolerance"), maxit = Math.max(1, Math.round(readNum("maxit", "Max iterations")));
+    const traces = {
+      rmodab: traceRModAB(F, a, b, Y, xtol, ytol, maxit),
+      brent: traceBrent(F, a, b, Y, xtol, xtol, maxit),
+      chandr: traceChandrupatla(F, a, b, Y, xtol, xtol, maxit),
+    };
+    const r = traces.rmodab.res;
+    if (!traces.rmodab.steps.length) {
+      throw new Error(r.status === "no sign change"
+        ? `f(a) − y and f(b) − y have the same sign, so the bracket holds no guaranteed root. Pick a and b on opposite sides of a root.`
+        : `Nothing to animate: ${r.status}${isFinite(r.root) ? ` (root ${full(r.root)})` : ""}.`);
+    }
+    const lo = Math.min(a, b), hi = Math.max(a, b);
+    Object.assign(state, { F, Y, traces, fa: F(Math.min(a, b)) - Y, fb: F(Math.max(a, b)) - Y, full: [lo - 0.05 * (hi - lo), hi + 0.05 * (hi - lo)], i: 0 });
+    state.n = Math.max(...METHODS.map(([k]) => traces[k].steps.length));
+    let lk = null, lkit = null;
+    for (const st of traces.rmodab.steps) {
+      if (st.k !== undefined && st.ym !== null) { lk = st.k; lkit = st.it; }
+      st.lastK = lk; st.lastKit = lkit;
+    }
+    for (const [k] of METHODS) {
+      const res = traces[k].res;
+      panels[k].sum.textContent = `${res.iters} iterations, ${res.nfev} evaluations`;
+    }
+    render();
+    setPlaying(!window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  } catch (e) {
+    $("error").textContent = e.message;
+  }
+}
+
+// ------------------------------------------------------------ wiring
+const ALL = [];
+function addGroup(label, items) {
+  const g = document.createElement("optgroup"); g.label = label;
+  for (const it of items) {
+    const o = document.createElement("option"); o.value = ALL.length; o.textContent = it.label;
+    g.appendChild(o); ALL.push(it);
+  }
+  $("preset").appendChild(g);
+}
+const short = (t) => (t.length > 58 ? t.slice(0, 57) + "…" : t);
+for (const grp of SUITE)
+  addGroup(grp.group, grp.items.map(([n, f, a, b]) => ({ f, a, b, label: `${n}: ${short(f)}  on [${a}, ${b}]` })));
+function loadPreset(i) { const it = ALL[i]; $("fx").value = it.f; $("a").value = it.a; $("b").value = it.b; }
+const OPEN_AT = Math.max(0, ALL.findIndex((it) => it.label.startsWith("f01:")));
+$("preset").addEventListener("change", (e) => { loadPreset(+e.target.value); solve(); });
+$("run").addEventListener("click", solve);
+$("maxit").addEventListener("change", solve);
+["fx", "a", "b", "yt", "xtol", "ytol", "maxit"].forEach((id) =>
+  $(id).addEventListener("keydown", (e) => { if (e.key === "Enter") solve(); }));
+$("play").addEventListener("click", () => setPlaying(!state.playing));
+$("back").addEventListener("click", () => { setPlaying(false); go(state.i - 1); });
+$("fwd").addEventListener("click", () => { setPlaying(false); go(state.i + 1); });
+$("restart").addEventListener("click", () => go(0));
+$("speed").addEventListener("input", (e) => {
+  state.speed = +e.target.value; $("speedVal").textContent = `${(state.speed / 1000).toFixed(1)} s`; schedule();
+});
+$("zoom").addEventListener("change", (e) => { state.zoom = e.target.checked; render(); });
+$("conv").addEventListener("click", (e) => {
+  if (!state.convMap) return;
+  const r = $("conv").getBoundingClientRect(), { L, pw, maxIt } = state.convMap;
+  const it = Math.round(((e.clientX - r.left - L) / pw) * (maxIt + 1));
+  setPlaying(false); go(it - 1);
+});
+document.addEventListener("keydown", (e) => {
+  if (["INPUT", "SELECT", "TEXTAREA", "BUTTON"].includes(document.activeElement.tagName) && e.key !== "Escape") return;
+  if (e.key === " ") { e.preventDefault(); setPlaying(!state.playing); }
+  else if (e.key === "ArrowRight") { setPlaying(false); go(state.i + 1); }
+  else if (e.key === "ArrowLeft") { setPlaying(false); go(state.i - 1); }
+  else if (e.key === "Home") go(0);
+  else if (e.key.toLowerCase() === "z") { $("zoom").checked = state.zoom = !state.zoom; render(); }
+});
+let rt;
+new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(render, 60); }).observe(document.querySelector("main"));
+window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
+
+$("preset").value = String(OPEN_AT);
+loadPreset(OPEN_AT);
+solve();
+</script>
+</body>
+</html>

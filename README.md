@@ -31,6 +31,18 @@ The ModAB algorithm combines the reliability of bisection with the speed of the 
 This hybrid approach achieves superlinear convergence of order from 1.618 to 1.839 while maintaining the worst-case optimality of bisection.
 The current version with steps 5 and 6 is called **Rational ModAB (RModAB)**.
 
+## 🎬 Interactive demos
+
+Three browser demos, nothing to install:
+
+| Demo | What it shows |
+| --- | --- |
+| [**Algorithm, step by step**](https://proektsoft-eood.github.io/ModAB-Root-Finding/ModAB-step-by-step/) | An animated walk through a single RModAB solve: the bisection phase, the switch to Anderson–Björck, the rational correction and the fallback. |
+| [**Interactive block scheme**](https://proektsoft-eood.github.io/ModAB-Root-Finding/Rational-ModAB-block-scheme/) | The six blocks of RModAB, each unfolding into its decisions and formulas. |
+| [**Side by side with Brent and Chandrupatla**](https://proektsoft-eood.github.io/ModAB-Root-Finding/Side-by-side-benchmark-with-brent-and-chandrupatla/) | The three methods on the same interval, one iteration per step, over the 101-function test set. Each panel draws the model its own method interpolates with. |
+
+Sources in [`docs/`](docs).
+
 ## ⏱️ Benchmarks
 
 &emsp;&emsp;[For 101 functions test set](Test%20functions.pdf)
