@@ -7,12 +7,12 @@ in [ModAB-Root-Finding](https://github.com/Proektsoft-EOOD/ModAB-Root-Finding)
 
 The page opens on an overview of six blocks inside the main iteration loop:
 
-1. Interpolation
-2. Convergence check
-3. Switching check
-4. A&B step
-5. Bisection step
-6. Fallback check
+* Interpolation
+* Convergence check
+* Switching check
+* A&B step
+* Bisection step
+* Fallback check
 
 Click a block marked ⊕ to unfold it into its detailed flowchart. Click a
 frame's title bar (⊖) to fold it back. Some blocks have nested parts that unfold

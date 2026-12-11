@@ -123,7 +123,7 @@ const CLOSE = {entry:'k_e', exits:{s:'k_j'}, nodes:[
 
 const INTERP = {entry:'i_mode', exits:{s:'i_j'}, nodes:[
   n('i_mode','dec',0,0,['Anderson–Björck mode','(isAB) ?']),
-  n('i_mid','proc',1,0,['x_3 = SafeMidpoint(p_1, p_2)','= 0.5·x_1 + 0.5·x_2','eps = aTol + rTol·|x_3|'],'bis'),
+  n('i_mid','proc',2,0,['x_3 = SafeMidpoint(p_1, p_2)','= 0.5·x_1 + 0.5·x_2','eps = aTol + rTol·|x_3|'],'bis'),
   blk('i_ccs','dec',1,1,'ab','CurvatureChangesSign',['curvature changes sign','within the bracket ?'],CCS),
   blk('i_rat','proc',2,1,'ab','RationalStep',['3-point rational model through','p_1, p_2 and the dropped endpoint'],RAT),
   blk('i_sec','proc',2,2,'ab','SafeSecant',['x_3 = (|f_2|·x_1 + |f_1|·x_2) / (|f_1| + |f_2|)'],SEC),
@@ -198,19 +198,19 @@ const TOP = {nodes:[
   n('start','term',0,0,['Start:  bracket [x_1, x_2],  bisection mode'],'term'),
   n('loop','loop',1,0,['for i = 1 … MaxIterations'],'loop'),
   n('rmax','ret',1,1,['return NaN','(MaxIterationsExceeded)'],'ret'),
-  blk('B1','proc',2,0,'gen','1. Interpolation',['bisection:  midpoint of [x_1, x_2]','A&B:  rational step or A&B secant + closing step'],INTERP),
-  blk('B2','dec',3,0,'gen','2. Convergence check',['dx ≤ eps  or  F(x_3) = 0 ?'],CONV),
+  blk('B1','proc',2,0,'gen','Interpolation',['bisection:  midpoint of [x_1, x_2]','A&B:  rational step or A&B secant + closing step'],INTERP),
+  blk('B2','dec',3,0,'gen','Convergence check',['dx ≤ eps  or  F(x_3) = 0 ?'],CONV),
   n('rx','ret',3,1,['return x_3'],'ret'),
   n('mode','dec',4,0,['Anderson–Björck mode','(isAB) ?']),
-  blk('B3','dec',5,0,'bis','3. Switching check',['F(x_3) close to the chord','through the endpoints ?'],SWITCH),
-  blk('B4','proc',5,1,'ab','4. A&B step',['replace the endpoint with the sign of F(x_3),','scale the stale ordinate by the A&B factor'],ABSTEP),
-  blk('B5','proc',6,0,'bis','5. Bisection step',['replace the endpoint with the sign of F(x_3)'],BISSTEP),
-  blk('B6','proc',6,1,'safe','6. Fallback check',['if the bracket shrinks too slowly,','return to bisection'],FALLBACK),
+  blk('B3','dec',5,0,'bis','Switching check',['F(x_3) close to the chord','through the endpoints ?'],SWITCH),
+  blk('B4','proc',5,2,'ab','A&B step',['replace the endpoint with the sign of F(x_3),','scale the stale ordinate by the A&B factor'],ABSTEP),
+  blk('B5','proc',6,0,'bis','Bisection step',['replace the endpoint with the sign of F(x_3)'],BISSTEP),
+  blk('B6','proc',6,2,'safe','Fallback check',['if the bracket shrinks too slowly,','return to bisection'],FALLBACK),
   n('next','loop',7,0,['next i'],'loop')],
  edges:[e('start','s','loop','n'), e('loop','e','rmax','w','done'), e('loop','s','B1','n'), e('B1','s','B2','n'),
   e('B2','e','rx','w','yes'), e('B2','s','mode','n','no'), e('mode','e','B4','n','yes'), e('mode','s','B3','n','no'),
   e('B3','e','B4','w','yes'), e('B3','s','B5','n','no'), e('B4','s','B6','n'), e('B6','s','next','n'),
-  e('B5','s','next','n'), e('next','w','loop','w',null,'loopL')]};
+  e('B5','s','next','n'), e('next','w','loop','w',null,'loopL')], snap:[[1, 2, 160]]};
 
 // ---------- text ----------
 const ctx = document.createElement('canvas').getContext('2d');
@@ -260,8 +260,32 @@ let open = new Set();
 try { open = new Set(JSON.parse(localStorage.getItem('rmodab-open') || '[]')); } catch (_) {}
 function save() { try { localStorage.setItem('rmodab-open', JSON.stringify([...open])); } catch (_) {} }
 
+// Smallest diamond around the text: each line must fit the diamond's width at its height.
+// The text block may sit off-centre (a long first line moves down towards the wide middle).
+function fitDiamond(nd, items) {
+  const ws = items.map(it => measure(it.s, it.size, it.weight) + (it.badge ? 30 : 0));
+  const th = items.reduce((a, it) => a + it.lh, 0);
+  let best = null;
+  for (let s = -th / 2; s <= th / 2; s += 2) {
+    for (let H = th + 28; H <= 3 * th + 90; H += 2) {
+      let W = 0, y = s - th / 2, ok = true;
+      for (let i = 0; i < items.length; i++) {
+        const far = Math.max(Math.abs(y), Math.abs(y + items[i].lh)) + 3;
+        const f = 1 - far / (H / 2);
+        if (f <= 0.05) { ok = false; break; }
+        W = Math.max(W, (ws[i] / 2 + 12) / f * 2);
+        y += items[i].lh;
+      }
+      if (!ok) continue;
+      W = Math.max(W, 140); const score = W + 1.3 * H;
+      if (!best || score < best.score) best = {score, W, H, s};
+    }
+  }
+  nd.w = Math.ceil(best.W); nd.h = Math.max(Math.ceil(best.H), 56); nd.ty = best.s;
+}
+
 function sizeNode(nd) {
-  nd.open = nd.t === 'block' && open.has(nd.id);
+  nd.open = nd.t === 'block' && open.has(nd.id); nd.ty = 0;
   if (nd.open) {
     nd.L = layout(nd.child);
     const tw = measure(nd.title, TITLE, 700) + 90;
@@ -274,7 +298,7 @@ function sizeNode(nd) {
   const tw = Math.max(...items.map(it => measure(it.s, it.size, it.weight) + (it.badge ? 30 : 0)));
   const th = items.reduce((a, it) => a + it.lh, 0);
   const shape = nd.t === 'block' ? nd.shape : nd.t;
-  if (shape === 'dec') { nd.w = Math.max(1.5 * tw + 50, 150); nd.h = Math.max(2 * th + 26, 60); }
+  if (shape === 'dec') fitDiamond(nd, items);
   else if (shape === 'loop') { nd.w = tw + 60; nd.h = Math.max(th + 22, 44); }
   else if (shape === 'term' || shape === 'ret') { nd.w = tw + 44; nd.h = Math.max(th + 14, 34); }
   else { nd.w = tw + 34; nd.h = Math.max(th + 18, 36); }
@@ -285,23 +309,47 @@ function layout(D) {
   for (const nd of D.nodes) { sizeNode(nd); D.by[nd.id] = nd; }
   const R = Math.max(...D.nodes.map(d => d.r)) + 1;
   const C = Math.max(...D.nodes.map(d => d.c + (d.span || 0))) + 1;
-  const cw = Array(C).fill(0), rh = Array(R).fill(0);
-  for (const nd of D.nodes) { if (!nd.span) cw[nd.c] = Math.max(cw[nd.c], nd.w); rh[nd.r] = Math.max(rh[nd.r], nd.h); }
-  for (const nd of D.nodes) if (nd.span) {
-    let tot = HG * nd.span; for (let c = nd.c; c <= nd.c + nd.span; c++) tot += cw[c];
-    if (nd.w > tot) { const add = (nd.w - tot) / (nd.span + 1); for (let c = nd.c; c <= nd.c + nd.span; c++) cw[c] += add; }
+  const rh = Array(R).fill(0), rows = Array.from({length: R}, () => []);
+  for (const nd of D.nodes) { rh[nd.r] = Math.max(rh[nd.r], nd.h); if (!nd.span) rows[nd.r].push(nd); }
+  // Columns keep apart only where they must: nodes sharing a row, horizontal arrows,
+  // and vertical lines passing beside nodes of other columns. Nodes in different rows may overlap.
+  const cons = [];
+  const add = (lo, hi, d) => { if (lo < hi) cons.push([lo, hi, d]); };
+  const corridor = (cc, r0, r1) => {
+    for (let r = Math.max(r0, 0); r <= Math.min(r1, R - 1); r++)
+      for (const b of rows[r]) { if (b.c < cc) add(b.c, cc, b.w / 2 + 22); else if (b.c > cc) add(cc, b.c, b.w / 2 + 22); }
+  };
+  for (const row of rows) {
+    row.sort((a, b) => a.c - b.c);
+    for (let i = 1; i < row.length; i++) add(row[i - 1].c, row[i].c, row[i - 1].w / 2 + HG + row[i].w / 2);
   }
-  const padL = D.edges.some(x => x.route === 'loopL') ? 44 : 0;
-  const padR = D.edges.some(x => x.route === 'bus') ? 40 : D.edges.some(x => x.route === 'sideR') ? 36 : 0;
-  const cl = [], cx = []; let x = padL;
-  for (let c = 0; c < C; c++) { cl[c] = x; cx[c] = x + cw[c] / 2; x += cw[c] + HG; }
+  for (const ed of D.edges) {
+    const a = D.by[ed.a], b = D.by[ed.b];
+    if (ed.route) continue;
+    if (a.span || b.span) { if (a.span && (ed.as === 'e' || ed.as === 'w')) add(a.c, a.c + a.span, a.w + 60); continue; }
+    const hz = ed.as === 'e' || ed.as === 'w';
+    if (ed.as === 's') corridor(a.c, a.r + 1, b.r - 1);
+    else if (hz && ed.bs === 'n') {
+      corridor(b.c, a.r + 1, b.r - 1);
+      if (ed.as === 'e') add(a.c, b.c, a.w / 2 + 40); else add(b.c, a.c, a.w / 2 + 30);
+    } else if (ed.as === 'e' && ed.bs === 'w') add(a.c, b.c, a.w / 2 + b.w / 2 + 40);
+  }
+  const x = [0];
+  for (let c = 1; c < C; c++) {
+    x[c] = x[c - 1] + 1;
+    for (const [lo, hi, d] of cons) if (hi === c) x[c] = Math.max(x[c], x[lo] + d);
+  }
+  // Optional alignment: pull column a onto column b when they are already close.
+  for (const [a, b, lim] of D.snap || []) if (x[b] - x[a] > 0 && x[b] - x[a] < lim) x[a] = x[b];
+  const padL = D.edges.some(q => q.route === 'loopL') ? 44 : 0;
+  const padR = D.edges.some(q => q.route === 'bus') ? 40 : D.edges.some(q => q.route === 'sideR') ? 36 : 0;
   const ry = []; let y = 0;
   for (let r = 0; r < R; r++) { ry[r] = y + rh[r] / 2; y += rh[r] + VG; }
-  for (const nd of D.nodes) {
-    nd.cx = nd.span ? (cl[nd.c] + cl[nd.c + nd.span] + cw[nd.c + nd.span]) / 2 : cx[nd.c];
-    nd.cy = ry[nd.r];
-  }
-  return {W: x - HG + padR, H: y - VG};
+  for (const nd of D.nodes) { nd.cx = nd.span ? (x[nd.c] + x[nd.c + nd.span]) / 2 : x[nd.c]; nd.cy = ry[nd.r]; }
+  const left = Math.min(...D.nodes.map(nd => nd.cx - nd.w / 2));
+  for (const nd of D.nodes) nd.cx += padL - left;
+  const right = Math.max(...D.nodes.map(nd => nd.cx + nd.w / 2));
+  return {W: right + padR, H: y - VG};
 }
 
 // ---------- geometry ----------
@@ -367,7 +415,7 @@ function renderNode(nd, ox, oy) {
   const x = ox + nd.cx - nd.w / 2, y = oy + nd.cy - nd.h / 2, c = CAT[nd.cat];
   const shape = nd.t === 'block' ? nd.shape : nd.t;
   const body = shapeSvg(shape, x, y, nd.w, nd.h, c, nd.t === 'block' ? 1.8 : 1.4) +
-    drawText(textItems(nd), ox + nd.cx, oy + nd.cy, nd.align || 'middle', x + 16);
+    drawText(textItems(nd), ox + nd.cx, oy + nd.cy + (nd.ty || 0), nd.align || 'middle', x + 16);
   if (nd.t !== 'block') return body;
   return `<g class="fold${fresh === nd.id ? ' fresh' : ''}" data-id="${nd.id}" tabindex="0" role="button" aria-expanded="false" aria-label="Unfold ${esc(nd.title)}">${body}</g>`;
 }
