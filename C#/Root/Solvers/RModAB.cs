@@ -6,11 +6,12 @@ namespace Proektsoft.Root
     public static partial class Solver
     {
         // The Anderson-Björck phase adds two changes:
-        //     1. Rational correction: the AB secant is corrected for curvature by a 3-point rational
-        //        model through the AB-scaled bracket and the endpoint it most recently dropped, with
-        //        the step kept within 0.7 of the distance from the AB secant point to the nearer
-        //        endpoint. The plain AB secant is used when the curvature changes sign within the
-        //        bracket.
+        //     1. Rational correction: the AB secant is corrected for curvature by a 4-point rational
+        //        model through the AB-scaled bracket and the endpoints last dropped on each side
+        //        (3 points, with the endpoint most recently dropped, while one side has none yet),
+        //        with the step kept within 0.7 of the distance from the AB secant point to the
+        //        nearer endpoint. The plain AB secant is used when the curvature changes sign within
+        //        the bracket.
         //     2. Closing step: an AB point is kept at least eps/2 away from the endpoint that was
         //        just evaluated, so that one-sided convergence still closes the bracket.
         public static double RModAB(Func<double, double> f, double x1, double x2, out ReturnCode returnCode,
@@ -39,8 +40,9 @@ namespace Proektsoft.Root
             // than 1 % lies on a plateau; the first AB step is then not rescaled.
             const double PlateauRatio = 0.99;
             // Each return from AB to bisection halves the margin of the switching test, so that
-            // borderline switches are rejected after unsuccessful AB phases.
-            var fallbacks = 0;
+            // borderline switches are rejected after unsuccessful AB phases. Halving by a product
+            // is exact, as ScaleB by -fallbacks was.
+            var margin = 1.0;
             const int MaxResidualSteps = 3; // Max consecutive AB steps kept by a 4x smaller residual alone.
             var residualSteps = 0;
             var lastMoved = 0; // The endpoint set by the last evaluation: LEFT, RIGHT or 0 for none.
@@ -52,11 +54,17 @@ namespace Proektsoft.Root
                 double x3, eps;
                 if (isAB)
                 {
-                    // Rational correction through the endpoint dropped by the last update, or the A&B
-                    // secant when the curvature changes sign within the bracket. A missing endpoint is
-                    // NaN, which fails both tests, so it needs no check of its own.
+                    // Rational correction through both dropped endpoints (4 points), or through the
+                    // one dropped by the last update while the other side has none yet (3 points),
+                    // or the A&B secant when the curvature changes sign within the bracket. A missing
+                    // endpoint is NaN, which fails the curvature test and the 3-point step, so it
+                    // needs no check of its own there. The 4-point model can follow an inflection,
+                    // but using it across one (even with a tighter clamp) helped atan/tanh/cubic by
+                    // 1-2 % and cost more on sign(x)|x|^q roots and on random sub-brackets.
                     if (CurvatureChangesSign(xl, yl, p1.X, p1.Y, p2.X, p2.Y, xr, yr))
                         x3 = Node.SafeSecant(p1.X, f1, p2.X, f2);
+                    else if (!double.IsNaN(xl) && !double.IsNaN(xr))
+                        x3 = RationalStep4(p1.X, f1, p2.X, f2, xl, yl, xr, yr);
                     else
                         x3 = lastMoved == LEFT ?
                             RationalStep(p1.X, f1, p2.X, f2, xl, yl) :
@@ -105,7 +113,7 @@ namespace Proektsoft.Root
                         var ym = 0.5 * (p1.Y + p2.Y);
                         var r = 1d - Math.Abs(ym / dy); // Symmetry factor
                         var k = r * r; // Deviation factor
-                        if (Math.Abs(ym - y3) < Math.ScaleB(k * Math.Abs(ym) + k * Math.Abs(y3), -fallbacks))
+                        if (Math.Abs(ym - y3) < (k * Math.Abs(ym) + k * Math.Abs(y3)) * margin)
                         {   // k·|ym| + k·|y3| cannot overflow; an infinite y3 fails the test.
                             isAB = true;
                             switching = true;
@@ -166,7 +174,7 @@ namespace Proektsoft.Root
                         {
                             isAB = false;
                             sideMoved = 0;
-                            ++fallbacks;
+                            margin *= 0.5;
                             residualSteps = 0;
                         }
                     }
@@ -235,6 +243,72 @@ namespace Proektsoft.Root
 
             var x = x1 + t;
             // Rounding can put x on x2 when the bracket is a few ulps wide.
+            return x < x2 ? x : x2;
+        }
+
+        // Root of the model  f(x) = (x - r) / (p*x² + q*x + s)  through the bracket (x1, y1), (x2, y2)
+        // and the endpoints dropped on each side, (xl, yl) left of it and (xr, yr) right of it. The
+        // bracket ordinates are the AB-scaled residuals and yl, yr are true residuals, as in
+        // RationalStep. The model contains the 3-point one (p = 0) and the secant, so it is exact
+        // for them too. Through the four latest iterates such a model has order 1.928
+        // (t⁴ = t³ + t² + t + 1) against 1.839 for three; here the dropped endpoints can be older.
+        // With h = 1/f, the condition that (x - r)*h is a quadratic gives
+        //     r = x1 + h[x2, xl, xr] / h[x1, x2, xl, xr].
+        // The root does not change when all h are multiplied by one factor. With the residuals
+        // relative to y2 as in RationalStep (q1 = y1/y2, ql = yl/y2, qr = yr/y2, c = 1 - q1) and h
+        // multiplied by q1*ql*qr, every h becomes a product of q's and needs no division. With the
+        // distances u = (x1 - xl)/w and v = (xr - x2)/w in units of w = x2 - x1, this is r = x1 + t,
+        //     A = qr*(ql*c*u + ql - q1),   B = ql*(q1*(1 - qr) + qr*c*v),
+        //     C = q1*(ql*(1 - qr)*(1 + u) + qr*(1 - ql)*v),
+        //     t = w*C*u*(1 + v) / (B*u*(1 + u) + A*v*(1 + v)),
+        // where -A and B are the left and right second divided differences of h, scaled. Three
+        // divisions: 1/y2 and 1/w, which are independent, and the one for t. The distances are taken
+        // in units of w so that the products of up to four of them do not underflow or overflow for
+        // brackets far from 1 in size (with w itself, the step broke when x was scaled by 2^±300).
+        // The step is clamped as in RationalStep, within 0.7 of the distance from the AB secant point
+        // to the nearer endpoint.
+        // On the 101 benchmark problems: 1844 evaluations against 1870 with three points; on
+        // 200,000 random functions -0.76 %, with no failures, and on random sub-brackets -1.2 %.
+        // A non-finite 1/y2 or t (a zero or subnormal y2 after AB scaling, or overflow) falls back to
+        // the AB secant.
+        // The dropped endpoints can lie from 1e-16 to 1e15 bracket widths away (u, v). A point very
+        // close to the bracket makes the divided difference sensitive to errors in f, but the 3-point
+        // step has the same exposure through the same point, and the clamp bounds the damage; a very
+        // distant point fixes only the model's far-field behaviour (p -> 0 as xr -> infinity while
+        // f(xr) stays away from 0), so the step tends to the 3-point one through the other dropped
+        // endpoint. Guards that skip such points (u or v outside [1e-8, inf),
+        // [1e-4, inf), [0, 1e4], [1e-6, 1e6], ...) were neutral or worse on the benchmark, on random
+        // brackets and functions, and on the benchmark with noise of 1e-14 to 1e-8 added to f.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static double RationalStep4(double x1, double y1, double x2, double y2,
+            double xl, double yl, double xr, double yr)
+        {
+            var k = 1.0 / y2;
+            if (!double.IsFinite(k))
+                return Node.SafeSecant(x1, y1, x2, y2);
+
+            double q1 = y1 * k, ql = yl * k, qr = yr * k;
+            var c = 1.0 - q1;
+            var w = x2 - x1;
+            var s = 1.0 / w;
+            double u = (x1 - xl) * s, v = (xr - x2) * s;
+            var A = qr * (ql * c * u + (ql - q1));
+            var qr1 = 1.0 - qr;
+            var u1 = 1.0 + u;
+            var v1 = 1.0 + v;
+            var B = ql * (q1 * qr1 + qr * c * v);
+            var C = q1 * (ql * qr1 * u1 + qr * (1.0 - ql) * v);
+            var t = w * C * u * v1 / (B * u * u1 + A * v * v1);
+            if (!double.IsFinite(t))
+                return Node.SafeSecant(x1, y1, x2, y2);
+
+            var a = Math.Abs(q1);
+            var lim = 0.7 * (a < 1.0 ? w * a : w); // c * 0.7 * d, see RationalStep
+            var dev = t * c + w * q1;              // c * (x - xs)
+            if (Math.Abs(dev) > lim)
+                t = (Math.CopySign(lim, dev) - w * q1) / c;
+
+            var x = x1 + t;
             return x < x2 ? x : x2;
         }
 
