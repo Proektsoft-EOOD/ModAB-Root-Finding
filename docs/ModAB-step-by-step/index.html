@@ -193,7 +193,7 @@ function buildRun(fn,X1,X2,xtol,ytol,maxiter){
     if(same(f1,y3)){
       msg+=`<code>f(x₃)</code> has the sign of <code>f(x₁)</code> → <b>x₁ ← x₃</b>.`;
       if(side===1){const raw=1-y3/y1,m=abf(y3,y1),old=y2;y2*=m;corr={end:'b',m,raw,old};
-        msg+=`<br>The left end is replaced again (side = +1), so the kept right ordinate is scaled: <code>m = 1 − y₃/y₁ = ${fy(raw)}</code>${raw>0?'':' ≤ 0 → <code>m = 0.5</code>'}; <code>y₂ ← m·y₂ = ${fy(y2)}</code>.`}
+        corr.msg=`The left end was replaced twice in a row (side = +1): A&B is converging from one side. To pull the next secant towards the far side, the kept right ordinate is scaled by<br><code>m = 1 − y₃/y₁ = ${fy(raw)}</code>${raw>0?'':' ≤ 0 → <code>m = 0.5</code>'}<br><code>y₂ ← m·y₂ = ${fy(old)} × ${fy(m)} = ${fy(y2)}</code>`;msg+='<br>The left end is replaced again → A&B correction of y₂ (next step).'}
       else if(!switching||ay3<=PR*Math.abs(yl)){side=1;msg+=`<br><code>side ← +1</code>: if the left end is replaced again, the right ordinate gets the A&B factor.`}
       else msg+=`<br>Plateau: the midpoint reduced |f(x₁)| by less than 1 %, so side is not set and the first A&B step is not rescaled.`;
       if(x3!==x1){xl=x1;fl=f1}
@@ -201,7 +201,7 @@ function buildRun(fn,X1,X2,xtol,ytol,maxiter){
     }else{
       msg+=`<code>f(x₃)</code> has the sign of <code>f(x₂)</code> → <b>x₂ ← x₃</b>.`;
       if(side===-1){const raw=1-y3/y2,m=abf(y3,y2),old=y1;y1*=m;corr={end:'a',m,raw,old};
-        msg+=`<br>The right end is replaced again (side = −1), so the kept left ordinate is scaled: <code>m = 1 − y₃/y₂ = ${fy(raw)}</code>${raw>0?'':' ≤ 0 → <code>m = 0.5</code>'}; <code>y₁ ← m·y₁ = ${fy(y1)}</code>.`}
+        corr.msg=`The right end was replaced twice in a row (side = −1): A&B is converging from one side. To pull the next secant towards the far side, the kept left ordinate is scaled by<br><code>m = 1 − y₃/y₂ = ${fy(raw)}</code>${raw>0?'':' ≤ 0 → <code>m = 0.5</code>'}<br><code>y₁ ← m·y₁ = ${fy(old)} × ${fy(m)} = ${fy(y1)}</code>`;msg+='<br>The right end is replaced again → A&B correction of y₁ (next step).'}
       else if(!switching||ay3<=PR*Math.abs(yr)){side=-1;msg+=`<br><code>side ← −1</code>: if the right end is replaced again, the left ordinate gets the A&B factor.`}
       else msg+=`<br>Plateau: the midpoint reduced |f(x₂)| by less than 1 %, so side is not set and the first A&B step is not rescaled.`;
       if(x3!==x2){xr=x2;fr=f2}
@@ -216,6 +216,17 @@ function buildRun(fn,X1,X2,xtol,ytol,maxiter){
     return{msg,corr,fb,fell};
   };
 
+
+  // Bracket update scene, then (if the A&B factor was applied) a separate scene that shrinks the kept ordinate.
+  const playUpdate=(from,u,title,hold)=>{
+    const after=B(),pre=Object.assign({},after);
+    if(u.corr){if(u.corr.end==='b')pre.yb=u.corr.old;else pre.ya=u.corr.old}
+    sc({title,base:Object.assign(from,{to:pre}),kind:'upd',hold,html:u.msg+'<br>'+u.fb});
+    if(u.corr){const k=u.corr,yo=k.old,yn=k.end==='b'?after.yb:after.ya;keep=[];
+      const Vs=V;V=viewFor(fn,after.a,after.b);
+      sc({title:'A&B correction',base:Object.assign({},pre,{to:after}),kind:'corr',hold:1.8,html:k.msg},
+        [{t:'shrink',end:k.end,y0:yo,y1:yn,label:'×'+fy(k.m),c:C.co}]);V=Vs}
+  };
   for(it=1;it<=maxiter;it++){
     keep=[];const dx=x2-x1;V=viewFor(fn,x1,x2);const b0=B();
     let x3,epsx,meth,kind,y3;
@@ -243,7 +254,7 @@ function buildRun(fn,X1,X2,xtol,ytol,maxiter){
         sc({title:'Update the bracket',base:Object.assign({},b0,{to:B()}),kind:'upd',html:msg+`<br>New width <code>${fy(x2-x1)}</code> (halved).`});
       }else{
         const from=B();from.ab=false;const u=abUpdate(x3,y3,ay3,true);
-        sc({title:'Update the bracket (A&B rule)',base:Object.assign(from,{to:B()}),kind:'upd',hold:1.5,html:u.msg+'<br>'+u.fb},u.corr?[{t:'tag',end:u.corr.end,label:`×${fy(u.corr.m)}`,c:C.co}]:[]);
+        playUpdate(from,u,'Update the bracket (A&B rule)',1.5);
       }
     }else{
       kind='ab';
@@ -292,7 +303,7 @@ function buildRun(fn,X1,X2,xtol,ytol,maxiter){
       const ay3=Math.abs(y3);
       if(!(ay3>epsy)){if(ay3<=epsy)return finish(x3,'Converged: f(x₃) = 0',`<b>x* = ${fx(x3)}</b><br>${n} function evaluations.`);return Object.assign(finish(x3,'Stopped: f(x₃) is NaN','A NaN residual has no sign.',1),{ok:false})}
       const from=B();const u=abUpdate(x3,y3,ay3,false);
-      sc({title:'Update the bracket and correct',base:Object.assign(from,{to:B()}),kind:'upd',hold:1.6,html:u.msg+'<br>'+u.fb},u.corr?[{t:'tag',end:u.corr.end,label:`×${fy(u.corr.m)}`,c:C.co}]:[]);
+      playUpdate(from,u,'Update the bracket',1.4);
       if(u.fell)sc({title:'Fallback to bisection',base:B(),hold:1.3,html:`A&B did not shrink the bracket fast enough. The next step is a bisection, side is reset, and the switching test gets stricter: margin = ${margin}.`});
     }
     L.push({it,meth,kind,x3,y3,w:x2-x1,n,si:S.length-1});
@@ -304,7 +315,7 @@ if(typeof module!=='undefined')module.exports={buildRun};
 
 const $=id=>document.getElementById(id);
 const PROBS=[
-['f01','x^3 - 1','0.5','1.5'],
+['f01','x^3 - 1','0','1.5'],
 ['f02','x^2*(x^2/3 + sqrt(2)*sin(x)) - sqrt(3)/18','0.1','1'],
 ['f03','11*x^11 - 1','0.1','1'],
 ['f04','x^3 + 1','-1.8','0'],
@@ -517,7 +528,7 @@ function drawBase(b,p){
     for(const[x,f,nm]of[[G.xl,G.fl,'x_l'],[G.xr,G.fr,'x_r']]){if(!Number.isFinite(x))continue;if(!offEdge(x,f,nm,C.gh)){dot(X(x),Y(f),4.5,C.gh,1);lab(nm,X(x),Y(f),C.gh)}}
     const y0=axisY();
     for(const[x,y,f,nm,s]of[[a,ya,fa,'y₁',-1],[bb,yb,fb,'y₂',1]]){
-      if(Math.abs(y-f)>1e-12*Math.abs(f)){seg(X(x),y0,X(x),Y(y),K('bar'),5);dot(X(x),Y(y),5,C.co);lab(nm,X(x),Y(y),C.co,s*9,0,s<0?'right':'left')}
+      if(Math.abs(y-f)>1e-12*Math.abs(f)){seg(X(x),y0,X(x),Y(y),K('bar'),6);dot(X(x),Y(y),5,C.co);lab(nm,X(x),Y(y),C.co,s*9,0,s<0?'right':'left')}
     }
   }
   dot(xa,Y(fa),5.5,C.wh);dot(xb,Y(fb),5.5,C.wh);
@@ -540,6 +551,19 @@ function drawItem(it,p,base){
   case'mv':{const q=ease(p),x=it.x0+(it.x1-it.x0)*q,y0=axisY();seg(X(it.x0),y0,X(x),y0,it.c,2.5,1);dot(X(it.x0),y0,3.5,it.c,1);dot(X(x),y0,5,it.c);break}
   case'xm':{const x=X(it.x);if(x<PL.l-2||x>PL.r+2)break;const y0=axisY();ctx.globalAlpha=Math.min(1,p*1.6);seg(x,y0-7,x,y0+7,it.c,2);
     const ly=y0+16+it.row*16,up=ly>PL.b-6;lab(it.label,x,up?y0-18-it.row*16:ly,it.c,0,0,'center');ctx.globalAlpha=1;break}
+  case'shrink':{if(!base)break;const T=base.to||base,A=it.end==='a',x=A?T.a:T.b,xo=A?T.b:T.a,yo=A?T.yb:T.ya,sx=X(x),s=A?-1:1;
+    const yk=it.y0+(it.y1-it.y0)*p,y0=Y(it.y0),yc=Y(yk),y1=Y(it.y1),ay=axisY();
+    // secant through the kept (scaled) ordinate and the moved endpoint: it pivots as the ordinate shrinks
+    const line=(yy,col,w,dash)=>{const X0=sx,Y0=Y(yy),X1=X(xo),Y1=Y(yo);if(X1===X0)return;const sa=(PL.l-X0)/(X1-X0),sb=(PL.r-X0)/(X1-X0);
+      seg(X0+(X1-X0)*sa,Y0+(Y1-Y0)*sa,X0+(X1-X0)*sb,Y0+(Y1-Y0)*sb,col,w,dash)};
+    const zx=yy=>x-yy*(xo-x)/(yo-yy);
+    line(it.y0,'gh',1.4,1);const z0=X(zx(it.y0));seg(z0,ay-6,z0,ay+6,'gh',2);lab('xₛ before',z0,ay,'gh',0,18,'center');
+    line(yk,it.c,2.2);const zc=X(zx(yk));seg(zc,ay-8,zc,ay+8,it.c,2.5);if(p>.2)lab('next xₛ',zc,ay,it.c,0,-18,'center');
+    seg(sx-16,y0,sx+16,y0,it.c,1.6,1);lab('old y',sx,y0,it.c,-s*20,0,s<0?'left':'right');
+    if(Math.abs(yc-y0)>3){const ax=sx+s*12;seg(ax,y0,ax,yc,it.c,2);const d=yc>y0?1:-1;
+      ctx.fillStyle=K(it.c);ctx.beginPath();ctx.moveTo(ax,yc);ctx.lineTo(ax-5,yc-d*9);ctx.lineTo(ax+5,yc-d*9);ctx.fill()}
+    if(p>.3)lab(it.label,sx+s*20,mid(y0,y1),it.c,0,0,s<0?'right':'left');
+    if(p>=1)seg(sx-16,y1,sx+16,y1,it.c,2.5);break}
   case'tag':{if(!base)break;const T=base.to||base,x=it.end==='a'?T.a:T.b,y=it.end==='a'?T.ya:T.yb;ctx.globalAlpha=clamp(p*2-1);
     lab(it.label,X(x),Y(y),it.c,it.end==='a'?-12:12,16,it.end==='a'?'right':'left');ctx.globalAlpha=1;break}
   }

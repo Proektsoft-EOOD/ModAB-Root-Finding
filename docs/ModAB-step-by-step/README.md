@@ -15,7 +15,13 @@ plays every step inside every iteration:
   * the rational model g(x) = (x − r)/(p·x + q) and its root r
   * the safeguard window xₛ ± 0.7·d, with the clamp animated when r falls outside it
   * the closing step, when it applies
-  * the bracket update with the A&B factor m
+  * the bracket update
+  * the A&B correction, as a step of its own when the same endpoint is replaced
+    twice in a row: the kept ordinate shrinks by m = 1 − y₃/y_moved (or 0.5),
+    and the secant pivots so that its zero moves from "xₛ before" to "next xₛ",
+    towards the far endpoint. With the rational step, x₃ usually lands on
+    alternating sides of the root, so corrections are rare on smooth problems:
+    f01 and f05 have none. f51, f64, f78, f79, f81 and f84 show several.
   * the threshold check, and the fallback to bisection when it fails
 
 The view zooms smoothly onto each new bracket, down to widths of about 1e-14,
@@ -31,6 +37,9 @@ Clicking a row in the log replays that iteration.
 
 The dropdown holds the 101 problems of `Python/Native/ModAB_test.py`. They are
 written as editable expressions, for example f101 is `if(x < 0, -x*x, 7*x*x)`.
+One bracket differs from the test file: f01 uses [0, 1.5] instead of [0.5, 1.5].
+With the symmetric bracket, the first midpoint lands exactly on the root x = 1,
+so the run would end after one step.
 You can also type your own function.
 
 The expression syntax has:
