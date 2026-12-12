@@ -70,9 +70,10 @@ Returns the number of function evaluations from the last root-finding call.
 
 ### Version history
 
-Version 1.2.3 keeps more Anderson-Björck steps that make good progress on the residual. When a step does not shrink the bracket fast enough, it is still kept if it cuts the residual more than 42 times, as before, or more than 4 times for at most 3 steps in a row; otherwise the search falls back to bisection. Near a root where |f| grows as x², a 4x smaller residual halves the distance to the root, as bisection does. The benchmark needs 1870 evaluations instead of 1871, and a skewed function such as `0.001·(x - 0.3)` left of the root and `(x - 0.3)·(1 + 10⁴·(x - 0.3)⁴)` right of it, on [0, 1], needs 18 evaluations instead of 27 at `atol = 1e-12`.
+Version 1.2.4 extends the rational step to four points. Once an endpoint has been dropped on each side of the bracket, the step follows the model `f(x) = (x - r)/(p·x² + q·x + s)` through the Anderson-Björck-corrected bracket and both dropped endpoints, which contains the 3-point model of 1.2.0 as the case `p = 0`; while one side has none yet, the 3-point step is used as before. It needs three divisions, and the distances are measured in units of the bracket width, so the step does not depend on the scale of x or f. The benchmark needs 1842 evaluations instead of 1870, and 200,000 random functions 0.76 % fewer, with no failures.
 
 Earlier versions:
+- **1.2.3** – A slow Anderson-Björck step is also kept if it cuts the residual more than 4 times, for at most 3 steps in a row (and, as before, if it cuts it more than 42 times); 1870 evaluations on the benchmark, and 18 instead of 27 on a skewed function at `atol = 1e-12`.
 - **1.2.2** – Two safeguards in the rational step, proposed by L. Tomov: a non-finite `1/y2` or step `t` falls back to the Anderson-Björck secant point instead of reusing an endpoint of the bracket; 1871 evaluations on the benchmark.
 - **1.2.1** – The rational step goes through the Anderson-Björck-corrected bracket, and a step too far from the secant point is clamped to 0.7 of its distance to the nearer endpoint; 1871 evaluations on the benchmark.
 - **1.2.0** – The rational modab (RModAB): a rational correction bends the secant step to follow the curvature of the function, and a closing step keeps each new point at least half the tolerance away from the endpoint just evaluated; 1881 evaluations on the benchmark.
@@ -119,26 +120,26 @@ The modAB algorithm is benchmarked against the available algorithms in Python/Sc
 
   Func|   bisect|   brentq|   brenth|   ridder|   chandr| cybrentq| modAB_ct| <mark>**RModAB**</mark>|
 ----- | ------: | ------: | ------: | ------: | ------: | ------: | ------: | ------: |
-   SUM|     4883|     2810|     2769|     3425|     2112|     2810|     1993| <mark>**1870**</mark>| 
-   AVG|       48|       28|       27|       34|       21|       28|       20| <mark>**19**</mark>| 
+   SUM|     4883|     2810|     2769|     3425|     2112|     2810|     1993| <mark>**1842**</mark>| 
+   AVG|       48|       28|       27|       34|       21|       28|       20| <mark>**18**</mark>| 
 MEDIAN|       49|       13|       12|       16|       12|       13|       13| <mark>**11**</mark>| 
    MIN|        3|        4|        4|        3|        3|        4|        3| <mark>**3**</mark>| 
    MAX|       53|      102|      102|      202|       70|      102|       78| <mark>**56**</mark>| 
-FACTOR|   2.611x|   1.503x|   1.481x|   1.832x|   1.129x|   1.503x|   1.066x| <mark>**1.000x**</mark>| 
+FACTOR|   2.651x|   1.526x|   1.503x|   1.859x|   1.147x|   1.526x|   1.082x| <mark>**1.000x**</mark>| 
 
 #### Execution times  (ms per problem, 200 iterations)
 
   Func|   bisect|   brentq|   brenth|   ridder|   chandr| cybrentq| modAB_ct| <mark>**RModAB**</mark>|
 ----- | ------: | ------: | ------: | ------: | ------: | ------: | ------: | ------: |
-   SUM|  1480.45|   935.32|   887.77|  1023.61| 57058.75|   113.52|   172.83| <mark>**84.39**</mark>| 
-   AVG|  14.6579|   9.2606|   8.7898|  10.1348| 564.9381|   1.1240|   1.7112|<mark>**0.8355**</mark>| 
-MEDIAN|  14.3018|   5.1766|   4.7206|   5.7367| 334.1344|   0.6116|   1.2809|<mark>**0.6183**</mark>| 
-   MIN|   1.8050|   1.5092|   1.7821|   1.5801|  73.4375|   0.2257|   0.6471|<mark>**0.1898**</mark>| 
-   MAX|  48.4630|  42.4292|  36.0671|  53.3243|1928.2951|   6.6491|   5.1035|<mark>**2.8232**</mark>| 
-FACTOR|  17.543x|  11.083x|  10.520x|  12.130x| 676.144x|   1.345x|   2.048x|<mark>**1.000x**</mark>|
+   SUM|  1490.60|   923.83|   886.17|  1070.85| 64396.57|   119.70|   183.57| <mark>**93.08**</mark>| 
+   AVG|  14.7584|   9.1468|   8.7740|  10.6025| 637.5898|   1.1852|   1.8175| <mark>**0.9215**</mark>| 
+MEDIAN|  15.1795|   4.8529|   4.4554|   6.1693| 377.9066|   0.6531|   1.3876| <mark>**0.6754**</mark>| 
+   MIN|   1.4667|   2.3563|   2.0652|   1.4226|  79.5506|   0.2595|   0.6315| <mark>**0.1746**</mark>| 
+   MAX|  19.1021|  37.9323|  35.6224|  57.7976| 2134.9012|   5.9853|   5.6175| <mark>**3.2121**</mark>| 
+FACTOR|  16.015x|   9.926x|   9.521x|  11.505x| 691.868x|   1.286x|   1.972x| <mark>**1.000x**</mark>| 
 #### Notes:  
 
-Last Run on: 09.11.2026  
+Last Run on: 12.12.2026  
 Intel(R) Core(TM) i7-1065G7 CPU @ 1.30GHz (1.50 GHz) with 16.0 GB RAM  
 Windows 11 Home  
 Python Version: 3.14.7  
@@ -146,4 +147,4 @@ numpy Version: 2.4.6
 scipy Version: 1.18.0  
 cybrentq Version: 0.1.5 - by Gledis Caushaj (https://github.com/gledi-ai/cybrentq)  
 modAB_ct: pymodab version 1.0.5 from PyPI - the previous implementation with ctypes  
-RModAB: pymodab version 1.2.1 - the latest implementation, rational modab (RModAB), as native C extension  
+RModAB: pymodab version 1.2.4 - the latest implementation, rational modab (RModAB), as native C extension  
