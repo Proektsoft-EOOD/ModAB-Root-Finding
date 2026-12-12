@@ -13,7 +13,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#1a1a19,#ececea);--mut:light-dark(#5e5e59,#a6a6a0);--line:light-dark(#d8d8d4,#363633);--panel:light-dark(#ececea,#232322);--plot:light-dark(#fbfbfa,#1e1e1d);--hl:light-dark(#fff8c2,#2f2d1c);--acc:#ffe600;
---c-curve:var(--ink);--c-pt:light-dark(#1a1a19,#ffffff);--c-sky:light-dark(#1d6fd6,#7db8ff);--c-co:light-dark(#d8432b,#ff7a63);--c-bar:light-dark(rgba(216,67,43,.7),rgba(255,122,99,.8));--c-gold:light-dark(#b07a00,#ffd447);--c-grn:light-dark(#1e9a4f,#4fd07f);--c-gh:light-dark(rgba(26,26,25,.42),rgba(236,236,234,.5));--c-halo:light-dark(rgba(251,251,250,.92),rgba(30,30,29,.9));--c-grid:light-dark(rgba(0,0,0,.07),rgba(255,255,255,.07));--c-axis:light-dark(rgba(0,0,0,.45),rgba(255,255,255,.45));--c-tick:light-dark(rgba(0,0,0,.55),rgba(255,255,255,.6));--c-shade:light-dark(rgba(0,0,0,.045),rgba(255,255,255,.055));--c-edge:light-dark(rgba(0,0,0,.25),rgba(255,255,255,.28))}
+--c-curve:var(--ink);--c-pt:light-dark(#1a1a19,#ffffff);--c-sky:light-dark(#1d6fd6,#7db8ff);--c-skyh:light-dark(rgba(29,111,214,.5),rgba(125,184,255,.55));--c-co:light-dark(#d8432b,#ff7a63);--c-bar:light-dark(rgba(216,67,43,.2),rgba(255,122,99,.26));--c-gold:light-dark(#b07a00,#ffd447);--c-grn:light-dark(#1e9a4f,#4fd07f);--c-gh:light-dark(rgba(26,26,25,.42),rgba(236,236,234,.5));--c-halo:light-dark(rgba(251,251,250,.92),rgba(30,30,29,.9));--c-grid:light-dark(rgba(0,0,0,.07),rgba(255,255,255,.07));--c-axis:light-dark(rgba(0,0,0,.45),rgba(255,255,255,.45));--c-tick:light-dark(rgba(0,0,0,.55),rgba(255,255,255,.6));--c-shade:light-dark(rgba(0,0,0,.045),rgba(255,255,255,.055));--c-edge:light-dark(rgba(0,0,0,.25),rgba(255,255,255,.28))}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
@@ -155,8 +155,8 @@ function viewFor(fn,a,b){
     s.sort((p,q)=>p-q);if(s.length)v.push(s[Math.floor(s.length*.1)],s[Math.floor(s.length*.9)])}
   const lo=Math.min(0,...v),hi=Math.max(0,...v);return yr({xa,xb,lo,hi,l0:lo,h0:hi});
 }
-// Let an evaluated point widen the range by at most half the endpoint span; beyond that it is drawn as an edge marker.
-function extY(V,y){if(!Number.isFinite(y))return;const m=.5*(V.h0-V.l0);y=Math.min(Math.max(y,V.l0-m),V.h0+m);if(y<V.lo)V.lo=y;if(y>V.hi)V.hi=y;yr(V)}
+// An evaluated point outside the endpoint-based range widens the range to fit it.
+function extY(V,y){if(!Number.isFinite(y)||(y>=V.lo&&y<=V.hi))return V;return yr(Object.assign({},V,{lo:Math.min(V.lo,y),hi:Math.max(V.hi,y)}))}
 
 function buildRun(fn,X1,X2,xtol,ytol,maxiter){
   const S=[],L=[];let n=0,gsid=0,keep=[],it=0;
@@ -235,8 +235,9 @@ function buildRun(fn,X1,X2,xtol,ytol,maxiter){
       sc({title:`Bisection: the midpoint`,base:b0,html:`<code>x₃ = (x₁ + x₂)/2 = ${fx(x3)}</code><br>Bracket width <code>${fy(dx)}</code>.`},[vl(x3,null,null,C.sky,1),xm(x3,'x₃',C.sky,0)]);
       if(dx<=epsx)return finish(x3,'Converged: bracket width ≤ xtol',`The width ${fy(dx)} is below <code>xtol·max(|x₃|,1) = ${fy(epsx)}</code>.<br><b>x* = ${fx(x3)}</b><br>${n} function evaluations, ${it-1} iterations.`);
       const ym=(f1+f2)*.5,dy=f2-f1;
-      sc({title:'Chord ordinate at the midpoint',base:b0,html:`If f were linear on the bracket, f(x₃) would equal the chord value <code>yₘ = (f₁ + f₂)/2 = ${fy(ym)}</code>.`},[ln(x1,f1,x2,f2,C.sky,false,1),pt(x3,ym,C.sky,{hollow:1,label:'yₘ'})]);
-      y3=F(x3);extY(V,y3);
+      const xsb=ssec(x1,f1,x2,f2);
+      sc({title:'Chord ordinate at the midpoint',base:b0,html:`If f were linear on the bracket, f(x₃) would equal the chord value <code>yₘ = (f₁ + f₂)/2 = ${fy(ym)}</code>.<br>The chord crosses zero at <code>xₛ = ${fx(xsb)}</code>, but bisection does not use it.`},[ln(x1,f1,x2,f2,C.sky,false,1),pt(x3,ym,C.sky,{hollow:1,label:'yₘ'}),Object.assign(xm(xsb,'xₛ (not used)','skyh',0),{up:1})]);
+      y3=F(x3);V=extY(V,y3);
       sc({title:'Evaluate f at the midpoint',base:b0,html:`<code>y₃ = f(x₃) = ${fy(y3)}</code><br>Function evaluations so far: ${n}.`},[vl(x3,0,y3,C.sky),pt(x3,y3,C.sky,{label:'f(x₃)'})]);
       let switching=false;
       if(Number.isFinite(dy)){
@@ -296,7 +297,7 @@ function buildRun(fn,X1,X2,xtol,ytol,maxiter){
       if(dx<=epsx)return finish(x3,'Converged: bracket width ≤ xtol',`The width ${fy(dx)} is below <code>xtol·max(|x₃|,1) = ${fy(epsx)}</code>.<br><b>x* = ${fx(x3)}</b><br>${n} function evaluations, ${it-1} iterations.`);
       let reuse=false;
       if(x3===x1){y3=f1;reuse=true}else if(x3===x2){y3=f2;reuse=true}else y3=F(x3);
-      extY(V,y3);
+      V=extY(V,y3);
       threshold*=.5;
       sc({title:'Evaluate f(x₃)',base:b0,html:reuse?`x₃ coincides with an endpoint, so its stored residual is reused: <code>y₃ = ${fy(y3)}</code> (no evaluation).`:`<code>y₃ = f(x₃) = ${fy(y3)}</code><br>Function evaluations so far: ${n}. Threshold halved: <code>T = ${fy(threshold)}</code>.`},
         [vl(x3,0,y3,C.wh),pt(x3,y3,C.wh,{label:'f(x₃)'})]);
@@ -462,7 +463,7 @@ function lerpV(A,B,s){
 }
 
 // ---------- theme palette (resolved from CSS so light and dark both work) ----------
-const PK={curve:'--c-curve',lw:'--c-curve',wh:'--c-pt',sky:'--c-sky',co:'--c-co',bar:'--c-bar',gold:'--c-gold',grn:'--c-grn',gh:'--c-gh',halo:'--c-halo',grid:'--c-grid',axis:'--c-axis',tick:'--c-tick',shade:'--c-shade',edge:'--c-edge',plot:'--plot'};
+const PK={curve:'--c-curve',lw:'--c-curve',wh:'--c-pt',sky:'--c-sky',skyh:'--c-skyh',co:'--c-co',bar:'--c-bar',gold:'--c-gold',grn:'--c-grn',gh:'--c-gh',halo:'--c-halo',grid:'--c-grid',axis:'--c-axis',tick:'--c-tick',shade:'--c-shade',edge:'--c-edge',plot:'--plot'};
 const PAL={},probe=document.createElement('span');probe.style.display='none';document.body.appendChild(probe);
 function pal(){for(const k in PK){probe.style.color='var('+PK[k]+')';PAL[k]=getComputedStyle(probe).color}}
 const K=c=>PAL[c]||c;pal();
@@ -528,7 +529,7 @@ function drawBase(b,p){
     for(const[x,f,nm]of[[G.xl,G.fl,'x_l'],[G.xr,G.fr,'x_r']]){if(!Number.isFinite(x))continue;if(!offEdge(x,f,nm,C.gh)){dot(X(x),Y(f),4.5,C.gh,1);lab(nm,X(x),Y(f),C.gh)}}
     const y0=axisY();
     for(const[x,y,f,nm,s]of[[a,ya,fa,'y₁',-1],[bb,yb,fb,'y₂',1]]){
-      if(Math.abs(y-f)>1e-12*Math.abs(f)){seg(X(x),y0,X(x),Y(y),K('bar'),6);dot(X(x),Y(y),5,C.co);lab(nm,X(x),Y(y),C.co,s*9,0,s<0?'right':'left')}
+      if(Math.abs(y-f)>1e-12*Math.abs(f)){seg(X(x),y0,X(x),Y(f),'gh',1.2,1);seg(X(x),y0,X(x),Y(y),K('bar'),9);seg(X(x)-6,Y(y),X(x)+6,Y(y),C.co,2);dot(X(x),Y(y),5,C.co);lab(nm,X(x),Y(y),C.co,s*9,0,s<0?'right':'left')}
     }
   }
   dot(xa,Y(fa),5.5,C.wh);dot(xb,Y(fb),5.5,C.wh);
@@ -550,7 +551,7 @@ function drawItem(it,p,base){
     ctx.stroke();ctx.restore();if(p>.9){const xl=PL.l+(PL.r-PL.l)*.08,v=it.fn(cam.xa+(cam.xb-cam.xa)*.08);if(Number.isFinite(v)&&Y(v)>PL.t&&Y(v)<PL.b)lab('g(x)',xl,Y(v),it.c,0,-12)}break}
   case'mv':{const q=ease(p),x=it.x0+(it.x1-it.x0)*q,y0=axisY();seg(X(it.x0),y0,X(x),y0,it.c,2.5,1);dot(X(it.x0),y0,3.5,it.c,1);dot(X(x),y0,5,it.c);break}
   case'xm':{const x=X(it.x);if(x<PL.l-2||x>PL.r+2)break;const y0=axisY();ctx.globalAlpha=Math.min(1,p*1.6);seg(x,y0-7,x,y0+7,it.c,2);
-    const ly=y0+16+it.row*16,up=ly>PL.b-6;lab(it.label,x,up?y0-18-it.row*16:ly,it.c,0,0,'center');ctx.globalAlpha=1;break}
+    const ly=y0+16+it.row*16,up=it.up||ly>PL.b-6;lab(it.label,x,up?y0-18-it.row*16:ly,it.c,0,0,'center');ctx.globalAlpha=1;break}
   case'shrink':{if(!base)break;const T=base.to||base,A=it.end==='a',x=A?T.a:T.b,xo=A?T.b:T.a,yo=A?T.yb:T.ya,sx=X(x),s=A?-1:1;
     const yk=it.y0+(it.y1-it.y0)*p,y0=Y(it.y0),yc=Y(yk),y1=Y(it.y1),ay=axisY();
     // secant through the kept (scaled) ordinate and the moved endpoint: it pivots as the ordinate shrinks

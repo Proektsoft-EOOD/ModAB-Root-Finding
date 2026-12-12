@@ -26,8 +26,9 @@ plays every step inside every iteration:
 
 The view zooms smoothly onto each new bracket, down to widths of about 1e-14,
 and uses offset tick labels at deep zoom. The y-range is set by the bracket
-endpoints' ordinates. Points outside the view are shown as ▲ markers on the
-plot edge.
+endpoints' ordinates and widened to fit f(x₃) when the new point falls outside
+it. Other points outside the view, such as the dropped endpoints, are shown as
+▲ markers on the plot edge.
 
 The page also shows the current mode, side, margin and evaluation count, a
 convergence chart (bracket width and |f(x₃)|, log scale) and an iteration log.
