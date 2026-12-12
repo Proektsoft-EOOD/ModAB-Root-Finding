@@ -36,6 +36,13 @@ Both fill in as the animation goes: an iteration's log row and its |f(x₃)| dot
 appear when f(x₃) is evaluated, and its bracket width appears when the bracket
 is updated. Clicking a row in the log replays that iteration.
 
+When the bracket width drops below xtol, the solver returns one more interpolated
+point without evaluating it. The log's last row, "Result" (pale dot), shows
+that x*. Its f(x*) is computed only for display and is not counted as an
+evaluation. This matters after a closing step: the closing step deliberately
+lands xtol/2 past the root to close the bracket, so its residual can be larger
+than the previous step's, while the returned x* is closer to the root.
+
 ## Test problems
 
 The dropdown holds the 101 problems of `Python/Native/ModAB_test.py`. They are

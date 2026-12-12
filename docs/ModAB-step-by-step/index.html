@@ -28,9 +28,10 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88em;overflow-
 
 <style>
 .top{background:var(--bg);color:var(--ink)}
-.top .wrap{padding-top:28px;padding-bottom:12px}
-.top h1{font-size:clamp(30px,4.4vw,48px)}
-.top p{margin:8px 0 16px;color:var(--mut);max-width:72ch}
+.top .wrap{padding-top:18px;padding-bottom:12px}
+.top h1{font-size:1.25rem;font-weight:600;line-height:1.2;letter-spacing:-.01em}
+.top hr{border:0;border-top:1px solid var(--line);margin:10px 0}
+.top p{margin:0 0 16px;color:var(--mut)}
 .form{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
 .form label{display:grid;gap:3px;font-size:13px;color:var(--mut)}
 .form input,.form select{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:44px;width:100%}
@@ -43,6 +44,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88em;overflow-
 </style>
 <header class="top"><div class="wrap">
 <h1>ModAB, step by step</h1>
+<hr>
 <p>Each iteration of the rational modified Anderson–Björck method, animated: the bisection midpoint and its linearity test, the A&amp;B secant, the rational correction inside its safeguard window, the closing step and the A&amp;B ordinate scaling. It plays until the bracket closes, unless you pause it.</p>
 <form class="form" id="frm">
 <label class="pre">Test problem (f01–f101)<select id="pre"></select></label>
@@ -66,7 +68,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88em;overflow-
 #bm{font-weight:700}
 .side{display:flex;flex-direction:column;gap:12px}
 .card{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
-.card h2{font-size:21px;margin-bottom:8px}
+.card h2{font-size:17px;font-weight:600;line-height:1.25;margin-bottom:8px}
 #stx{font-size:15px;line-height:1.6;color:var(--ink);min-height:9.5em}
 #stx code{background:var(--panel);padding:0 3px;border-radius:3px}
 #stx b{font-weight:700}
@@ -108,8 +110,8 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88em;overflow-
 @media(max-width:920px){.lg{grid-template-columns:minmax(0,1fr)}}
 .low h2{font-size:26px;margin-bottom:6px}
 .low p.s{margin:0 0 12px;color:var(--mut);font-size:15px}
-#conv{display:block;width:100%;height:280px}
-.tbl{max-height:400px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+#conv{display:block;width:100%;height:360px}
+.tbl{max-height:440px;overflow:auto;border:1px solid var(--line);border-radius:10px}
 table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
 th,td{padding:7px 10px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
 th{position:sticky;top:0;background:var(--bg);font-weight:600;color:var(--mut)}
@@ -117,6 +119,7 @@ td:nth-child(2),th:nth-child(2){text-align:left}
 tbody tr{cursor:pointer}tbody tr:hover{background:var(--hl)}
 tr.on{background:var(--hl);box-shadow:inset 3px 0 var(--ink)}
 .m i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px}
+tr.res td{color:var(--mut)}
 </style>
 <section class="low"><div class="wrap lg">
 <div><h2>Convergence</h2><p class="s">Bracket width and |f(x₃)| per iteration, log scale. Dots are coloured by the step that produced x₃.</p><canvas id="conv"></canvas></div>
@@ -187,7 +190,7 @@ function buildRun(fn,X1,X2,xtol,ytol,maxiter){
   if(Math.abs(y2)<=epsy)return finish(x2,'f(x₂) is already zero','x₂ is the root.');
   if(Number.isNaN(y1)||Number.isNaN(y2)||same(y1,y2))return{error:`f(x₁) = ${fy(y1)} and f(x₂) = ${fy(y2)} have the same sign (or are NaN): there is no bracket.`};
   threshold=x2-x1;
-  sc({title:'Initial bracket',kind:'init',html:`The method needs a sign change: <code>f(x₁) = ${fy(f1)}</code>, <code>f(x₂) = ${fy(f2)}</code>.<br>It starts in <b>bisection</b> mode, with threshold <code>T = x₂ − x₁ = ${fy(threshold)}</code>, margin 1 and no dropped endpoints yet.`});
+  sc({title:'Initial bracket',kind:'init',base:B(),html:`The method needs a sign change: <code>f(x₁) = ${fy(f1)}</code>, <code>f(x₂) = ${fy(f2)}</code>.<br>It starts in <b>bisection</b> mode, with threshold <code>T = x₂ − x₁ = ${fy(threshold)}</code>, margin 1 and no dropped endpoints yet.`});
 
   const abUpdate=(x3,y3,ay3,switching)=>{
     const yl=f1,yr=f2;let msg='',corr=null;
@@ -228,13 +231,19 @@ function buildRun(fn,X1,X2,xtol,ytol,maxiter){
       sc({title:'A&B correction',base:Object.assign({},pre,{to:after}),kind:'corr',hold:1.8,html:k.msg},
         [{t:'shrink',end:k.end,y0:yo,y1:yn,label:'×'+fy(k.m),c:C.co}]);V=Vs}
   };
+
+  // x-convergence: the solver returns x₃ without evaluating it. Log it as a result row;
+  // its residual is computed here for display only and is not counted as an evaluation.
+  const xconv=(x,dx,epsx)=>{const fr=fn(x);
+    L.push({it,meth:'Result',kind:'res',res:true,x3:x,y3:fr,w:dx,n,se:S.length,si:S.length});
+    return finish(x,'Converged: bracket width ≤ xtol',`The width ${fy(dx)} is below <code>xtol·max(|x₃|,1) = ${fy(epsx)}</code>, so the solver returns this x₃ without evaluating it.<br><b>x* = ${fx(x)}</b><br>For reference, <code>f(x*) = ${fy(fr)}</code> (computed for display only, not counted).<br>${n} function evaluations, ${it-1} iterations.`)};
   for(it=1;it<=maxiter;it++){
     keep=[];const dx=x2-x1;V=viewFor(fn,x1,x2);const b0=B();
     let x3,epsx,meth,kind,y3;
     if(bis){
       x3=mid(x1,x2);epsx=xtol*Math.max(Math.abs(x3),1);meth='Bisection';kind='bis';
       sc({title:`Bisection: the midpoint`,base:b0,html:`<code>x₃ = (x₁ + x₂)/2 = ${fx(x3)}</code><br>Bracket width <code>${fy(dx)}</code>.`},[vl(x3,null,null,C.sky,1),xm(x3,'x₃',C.sky,0)]);
-      if(dx<=epsx)return finish(x3,'Converged: bracket width ≤ xtol',`The width ${fy(dx)} is below <code>xtol·max(|x₃|,1) = ${fy(epsx)}</code>.<br><b>x* = ${fx(x3)}</b><br>${n} function evaluations, ${it-1} iterations.`);
+      if(dx<=epsx)return xconv(x3,dx,epsx);
       const ym=(f1+f2)*.5,dy=f2-f1;
       const xsb=ssec(x1,f1,x2,f2);
       sc({title:'Chord ordinate at the midpoint',base:b0,html:`If f were linear on the bracket, f(x₃) would equal the chord value <code>yₘ = (f₁ + f₂)/2 = ${fy(ym)}</code>.<br>The chord crosses zero at <code>xₛ = ${fx(xsb)}</code>, but bisection does not use it.`},[ln(x1,f1,x2,f2,C.sky,false,1),pt(x3,ym,C.sky,{hollow:1,label:'yₘ'}),Object.assign(xm(xsb,'xₛ (not used)','skyh',0),{up:1})]);
@@ -295,7 +304,7 @@ function buildRun(fn,X1,X2,xtol,ytol,maxiter){
       else if(x2-x3<h&&x2-h>x1){cl=x3;x3=x2-h}
       if(cl!==null){meth+=' + closing';
         sc({title:'Closing step',base:b0,html:`A&B is converging from one side: x₃ fell within <code>xtol/2 = ${fy(h)}</code> of the endpoint just evaluated, so the bracket would not shrink.<br>x₃ is pushed <code>xtol/2</code> towards the far side so that it crosses the root: <code>x₃ = ${fx(x3)}</code>.`},[{t:'mv',x0:cl,x1:x3,c:C.wh}])}
-      if(dx<=epsx)return finish(x3,'Converged: bracket width ≤ xtol',`The width ${fy(dx)} is below <code>xtol·max(|x₃|,1) = ${fy(epsx)}</code>.<br><b>x* = ${fx(x3)}</b><br>${n} function evaluations, ${it-1} iterations.`);
+      if(dx<=epsx)return xconv(x3,dx,epsx);
       let reuse=false;
       if(x3===x1){y3=f1;reuse=true}else if(x3===x2){y3=f2;reuse=true}else y3=F(x3);
       V=extY(V,y3);
@@ -474,7 +483,8 @@ try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',retheme
 
 // ---------- plot ----------
 const cv=$('plot'),ctx=cv.getContext('2d');let W=0,H=0,dpr=1;const PL={l:0,t:0,r:0,b:0};let cam={xa:0,xb:1,ya:-1,yb:1};
-function size(){dpr=window.devicePixelRatio||1;W=cv.clientWidth;H=cv.clientHeight;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);PL.l=0;PL.t=40;PL.r=W;PL.b=H-30;}
+function size(){dpr=window.devicePixelRatio||1;const mh=Math.floor(.618*cv.clientWidth)+'px';if(cv.style.maxHeight!==mh)cv.style.maxHeight=mh; // plot height ≤ 0.618 × width
+  W=cv.clientWidth;H=cv.clientHeight;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);PL.l=0;PL.t=40;PL.r=W;PL.b=H-30;}
 const X=x=>PL.l+(x-cam.xa)/(cam.xb-cam.xa)*(PL.r-PL.l);
 const Y=y=>{const v=PL.b-(y-cam.ya)/(cam.yb-cam.ya)*(PL.b-PL.t);return v>1e5?1e5:v<-1e5?-1e5:v};
 const FONT='12.5px "Hanken Grotesk",system-ui,sans-serif';
@@ -588,7 +598,8 @@ function render(){
 
 // ---------- scene panel, log, convergence ----------
 const MC={bis:C.sky,ab:C.gold};
-const mcol=r=>r.meth.startsWith('Rational')?C.gold:r.meth.startsWith('A&B')?C.co:C.sky;
+const mcol0=r=>r.meth.startsWith('Rational')?C.gold:r.meth.startsWith('A&B')?C.co:C.sky;
+const mcol=r=>{if(r.res&&R){const k=R.L.indexOf(r);if(k>0)return mcol0(R.L[k-1])}return mcol0(r)};
 function showScene(){
   if(shown===idx)return;shown=idx;const s=S[idx];
   $('sti').textContent=s.title;$('stx').innerHTML=s.html;
@@ -603,7 +614,7 @@ function showScene(){
   drawConv();
 }
 function fillLog(){
-  $('log').innerHTML=R.L.map(r=>`<tr data-it="${r.it}" hidden><td>${r.it}</td><td class="m"><i style="background:var(--c-${mcol(r)})"></i>${r.meth.replace('&','&amp;')}</td><td>${fx(r.x3)}</td><td>${fy(r.y3)}</td><td></td><td>${r.n}</td></tr>`).join('');
+  $('log').innerHTML=R.L.map(r=>`<tr data-it="${r.it}" hidden${r.res?' class="res" title="Returned by the solver without evaluation; f(x*) shown for reference only"':''}><td>${r.it}</td><td class="m"><i style="background:var(--c-${mcol(r)})${r.res?';opacity:.4':''}"></i>${r.res?'Result':r.meth.replace('&','&amp;')}</td><td>${fx(r.x3)}</td><td>${fy(r.y3)}</td><td></td><td>${r.n}</td></tr>`).join('');
 }
 const cc=$('conv'),cx=cc.getContext('2d');
 function drawConv(){
@@ -612,12 +623,15 @@ function drawConv(){
   const L=R.L,ok=v=>Number.isFinite(v)&&v!==0,lg=v=>Math.log10(Math.abs(v));if(!L.length)return;
   let lo=Infinity,hi=-Infinity;for(const r of L)for(const v of[r.w,r.y3])if(ok(v)){const q=lg(v);if(q<lo)lo=q;if(q>hi)hi=q}
   if(!(hi>=lo)){lo=-1;hi=1}
-  const zero=L.some(r=>r.y3===0);lo=Math.floor(lo)-(zero?1.5:.5);hi=Math.ceil(hi)+.5;const N=Math.max(L.length,2);
-  const ml=46,mr=14,mt=12,mb=30,PX=i=>ml+(i-1)/(N-1)*(w-ml-mr),PY=v=>mt+(hi-v)/(hi-lo)*(h-mt-mb),YB=PY(lo);
+  // The bottom of the axis is a labelled decade; the smallest decade step that gives at most 7 gridlines is used.
+  const dlo=Math.floor(lo),dhi=Math.max(Math.ceil(hi),dlo+1);let ys=100;
+  for(const s of[1,2,3,4,5,10,20,50,100])if((dhi-Math.floor(dlo/s)*s)/s<=7){ys=s;break}
+  lo=Math.floor(dlo/ys)*ys;hi=dhi;
+  const zero=L.some(r=>r.y3===0),N=Math.max(L.length,2),zs=zero?ys:0; // the zero line sits one gridline step below the lowest decade
+  const ml=50,mr=58,mt=12,mb=30,PX=i=>ml+(i-1)/(N-1)*(w-ml-mr),PY=v=>mt+(hi-v)/(hi-lo+zs)*(h-mt-mb),YB=h-mb;
   const fyv=v=>v===0?YB:PY(lg(v));
   cx.font='12.5px "Hanken Grotesk",system-ui,sans-serif';cx.fillStyle=mut;cx.strokeStyle='rgba(128,128,128,.22)';cx.lineWidth=1;
-  const ys=Math.max(1,Math.ceil((hi-lo)/6/2)*2);
-  for(let v=Math.ceil(lo/ys)*ys;v<=hi;v+=ys){cx.beginPath();cx.moveTo(ml,PY(v));cx.lineTo(w-mr,PY(v));cx.stroke();cx.textAlign='right';cx.textBaseline='middle';cx.fillText('1e'+v,ml-6,PY(v))}
+  for(let v=lo;v<=hi;v+=ys){cx.beginPath();cx.moveTo(ml,PY(v));cx.lineTo(w-mr,PY(v));cx.stroke();cx.textAlign='right';cx.textBaseline='middle';cx.fillText('1e'+v,ml-6,PY(v))}
   if(zero){cx.textAlign='right';cx.textBaseline='middle';cx.fillText('0',ml-6,YB);cx.setLineDash([2,3]);cx.beginPath();cx.moveTo(ml,YB);cx.lineTo(w-mr,YB);cx.stroke();cx.setLineDash([])}
   const xs=Math.max(1,Math.ceil(N/10));cx.textAlign='center';cx.textBaseline='top';for(let i=1;i<=N;i+=xs)cx.fillText(i,PX(i),h-mb+8);
   const cur=S[idx],dn=cur.kind==='done',vw=L.filter(r=>(dn||r.si<=idx)&&ok(r.w)),vf=L.filter(r=>(dn||r.se<=idx)&&Number.isFinite(r.y3));
@@ -625,13 +639,15 @@ function drawConv(){
   for(const r of vw){cx.beginPath();cx.arc(PX(r.it),PY(lg(r.w)),2.5,0,7);cx.fillStyle=ink;cx.fill()}
   const vn=vf.filter(r=>r.y3!==0);
   cx.strokeStyle='rgba(128,128,128,.5)';cx.setLineDash([3,4]);cx.beginPath();vn.forEach((r,k)=>{const X=PX(r.it),Y=PY(lg(r.y3));k?cx.lineTo(X,Y):cx.moveTo(X,Y)});cx.stroke();cx.setLineDash([]);
-  for(const r of vn){cx.beginPath();cx.arc(PX(r.it),PY(lg(r.y3)),5.5,0,7);cx.fillStyle=K(mcol(r));cx.fill()}
+  for(const r of vn){cx.beginPath();cx.arc(PX(r.it),PY(lg(r.y3)),5.5,0,7);cx.fillStyle=K(mcol(r));cx.globalAlpha=r.res?.4:1;cx.fill();cx.globalAlpha=1;}
   for(const r of vf)if(r.y3===0){const prev=vn.filter(q=>q.it<r.it).pop();if(!prev)continue;const X=PX(prev.it),Y0=PY(lg(prev.y3));
     cx.strokeStyle='rgba(128,128,128,.5)';cx.lineWidth=2;cx.setLineDash([3,4]);cx.beginPath();cx.moveTo(X,Y0+6);cx.lineTo(X,YB);cx.stroke();cx.setLineDash([]);
     cx.fillStyle=ink;cx.textAlign='left';cx.textBaseline='bottom';cx.fillText('f(x₃) = 0',X+8,YB-4)}
   const lw=vw[vw.length-1],lf=vf[vf.length-1];
-  if(lw){cx.fillStyle=ink;cx.textAlign='right';cx.textBaseline='bottom';const a=PY(lg(lw.w)),b=lf?fyv(lf.y3):1e9;cx.fillText('width',PX(lw.it)-8,a-(lw===lf&&a>b?-18:4))}
-  if(lf&&lf.y3!==0){cx.fillStyle=ink;cx.textAlign='right';cx.textBaseline='bottom';const b=fyv(lf.y3),a=lw?PY(lg(lw.w)):-1e9;cx.fillText('|f(x₃)|',PX(lf.it)-8,b-(lw===lf&&b>=a?-18:4))}
+  // series labels to the right of each line's last point; pushed apart if they would collide
+  const labs=[];if(lw)labs.push({t:'width',x:PX(lw.it)+9,y:PY(lg(lw.w))});if(lf&&lf.y3!==0)labs.push({t:'|f(x₃)|',x:PX(lf.it)+12,y:fyv(lf.y3)});
+  if(labs.length===2&&Math.abs(labs[0].x-labs[1].x)<50&&Math.abs(labs[0].y-labs[1].y)<16){const[u,d]=labs[0].y<=labs[1].y?labs:[labs[1],labs[0]],m=mid(u.y,d.y);u.y=m-8;d.y=m+8}
+  cx.fillStyle=ink;cx.textAlign='left';cx.textBaseline='middle';for(const l of labs)cx.fillText(l.t,l.x,l.y);
 }
 
 // ---------- control ----------
