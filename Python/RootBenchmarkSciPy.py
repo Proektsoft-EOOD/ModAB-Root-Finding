@@ -19,7 +19,7 @@ class CountedFunc:
     def __init__(self, f):
         self._f = f
         self.count = 0
-
+    
     def __call__(self, x):
         self.count += 1
         return self._f(x)
