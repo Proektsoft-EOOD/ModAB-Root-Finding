@@ -563,8 +563,11 @@ function drawItem(it,p,base){
   case'ln':{const x0=X(it.x0),y0=Y(it.y0),x1=X(it.x1),y1=Y(it.y1);let s0=0,s1=1;
     if(it.ext&&x1!==x0){const sa=(PL.l-x0)/(x1-x0),sb=(PL.r-x0)/(x1-x0);s0=Math.min(sa,sb);s1=Math.max(sa,sb)}
     const s=s0+(s1-s0)*p;seg(x0+(x1-x0)*s0,y0+(y1-y0)*s0,x0+(x1-x0)*s,y0+(y1-y0)*s,it.c,2,it.dash);break}
-  case'band':{const xa=X(it.x0),xb=X(it.x1),ya=Y(it.yc+it.h*p),yb=Y(it.yc-it.h*p);ctx.globalAlpha=.22;ctx.fillStyle=K(it.c);ctx.fillRect(xa,ya,xb-xa,Math.max(1.5,yb-ya));ctx.globalAlpha=1;
-    seg(xa,ya,xb,ya,it.c,1,1);seg(xa,yb,xb,yb,it.c,1,1);if(p>.6)lab('linearity band',xb,ya,it.c,6,0);break}
+  case'band':{ // grows in grey, then turns green (test passed) or red (failed) at the end
+    const q=Math.min(1,p/.75),f=clamp((p-.75)/.25),xa=X(it.x0),xb=X(it.x1),ya=Y(it.yc+it.h*q),yb=Y(it.yc-it.h*q),hh=Math.max(1.5,yb-ya);
+    if(f<1){ctx.globalAlpha=.22*(1-f);ctx.fillStyle=K('gh');ctx.fillRect(xa,ya,xb-xa,hh);ctx.globalAlpha=1-f;seg(xa,ya,xb,ya,'gh',1,1);seg(xa,yb,xb,yb,'gh',1,1)}
+    if(f>0){ctx.globalAlpha=.22*f;ctx.fillStyle=K(it.c);ctx.fillRect(xa,ya,xb-xa,hh);ctx.globalAlpha=f;seg(xa,ya,xb,ya,it.c,1,1);seg(xa,yb,xb,yb,it.c,1,1)}
+    ctx.globalAlpha=1;if(p>.6)lab('linearity band',xb,ya,f>.5?it.c:'gh',6,0);break}
   case'win':{const xa=X(it.x0),xb=X(it.x1);ctx.globalAlpha=.16*p;ctx.fillStyle=K(it.c);ctx.fillRect(xa,PL.t,Math.max(1.5,xb-xa),PL.b-PL.t);ctx.globalAlpha=1;
     if(p>.5){seg(xa,PL.t,xa,PL.b,it.c,1,1);seg(xb,PL.t,xb,PL.b,it.c,1,1);lab('safeguard window',mid(xa,xb),PL.t+30,it.c,0,0,'center')}break}
   case'crv':{ctx.save();ctx.beginPath();ctx.rect(PL.l,PL.t,(PL.r-PL.l)*p,PL.b-PL.t);ctx.clip();ctx.beginPath();ctx.strokeStyle=K(it.c);ctx.lineWidth=2;ctx.setLineDash([7,4]);
