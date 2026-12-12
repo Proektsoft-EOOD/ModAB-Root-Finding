@@ -32,7 +32,9 @@ it. Other points outside the view, such as the dropped endpoints, are shown as
 
 The page also shows the current mode, side, margin and evaluation count, a
 convergence chart (bracket width and |f(x₃)|, log scale) and an iteration log.
-Clicking a row in the log replays that iteration.
+Both fill in as the animation goes: an iteration's log row and its |f(x₃)| dot
+appear when f(x₃) is evaluated, and its bracket width appears when the bracket
+is updated. Clicking a row in the log replays that iteration.
 
 ## Test problems
 

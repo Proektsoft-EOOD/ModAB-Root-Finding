@@ -167,9 +167,10 @@ function buildRun(fn,X1,X2,xtol,ytol,maxiter){
   const CF=2,PR=.99,MRS=3;
   const B=()=>({a:x1,b:x2,fa:f1,fb:f2,ya:y1,yb:y2,ab:!bis,xl,fl,xr,fr});
   const st=()=>({mode:bis?'Bisection':'A&B',side,margin,thr:threshold,n});
-  let V;
+  let V,se=-1,su=-1; // scene indices of this iteration's evaluation and bracket update
   const sc=(o,items=[])=>{const sid=gsid++;for(const q of items)q.sid=sid;keep.push(...items);
-    S.push(Object.assign({it,view:V,items:keep.slice(),sid,st:st(),hold:1},o))};
+    S.push(Object.assign({it,view:V,items:keep.slice(),sid,st:st(),hold:1},o));
+    if(o.kind==='upd')su=S.length-1;if(o.title&&o.title.startsWith('Evaluate'))se=S.length-1};
   const pt=(x,y,c,o={})=>Object.assign({t:'pt',x,y,c},o);
   const vl=(x,y0,y1,c,dash)=>({t:'vl',x,y0,y1,c,dash});
   const ln=(x0,y0,x1,y1,c,ext,dash)=>({t:'ln',x0,y0,x1,y1,c,ext,dash});
@@ -247,7 +248,7 @@ function buildRun(fn,X1,X2,xtol,ytol,maxiter){
         if(pass){bis=false;switching=true;threshold=CF*dx;y1=f1;y2=f2;meth='Bisection → A&B'}
       }
       const ay3=Math.abs(y3);
-      if(!(ay3>epsy)){if(ay3<=epsy)return finish(x3,'Converged: f(x₃) = 0',`<b>x* = ${fx(x3)}</b><br>${n} function evaluations.`);return Object.assign(finish(x3,'Stopped: f(x₃) is NaN','A NaN residual has no sign.',1),{ok:false})}
+      if(!(ay3>epsy)){if(ay3<=epsy){L.push({it,meth,kind,x3,y3,w:NaN,n,se,si:S.length});return finish(x3,'Converged: f(x₃) = 0',`<b>x* = ${fx(x3)}</b><br>${n} function evaluations.`)}return Object.assign(finish(x3,'Stopped: f(x₃) is NaN','A NaN residual has no sign.',1),{ok:false})}
       if(bis){
         let msg;
         if(same(f1,y3)){xl=x1;fl=f1;x1=x3;f1=y3;last=1;msg='<code>f(x₃)</code> has the sign of <code>f(x₁)</code> → <b>x₁ ← x₃</b>. The old x₁ is kept as the dropped left point x_l.'}
@@ -302,12 +303,12 @@ function buildRun(fn,X1,X2,xtol,ytol,maxiter){
       sc({title:'Evaluate f(x₃)',base:b0,html:reuse?`x₃ coincides with an endpoint, so its stored residual is reused: <code>y₃ = ${fy(y3)}</code> (no evaluation).`:`<code>y₃ = f(x₃) = ${fy(y3)}</code><br>Function evaluations so far: ${n}. Threshold halved: <code>T = ${fy(threshold)}</code>.`},
         [vl(x3,0,y3,C.wh),pt(x3,y3,C.wh,{label:'f(x₃)'})]);
       const ay3=Math.abs(y3);
-      if(!(ay3>epsy)){if(ay3<=epsy)return finish(x3,'Converged: f(x₃) = 0',`<b>x* = ${fx(x3)}</b><br>${n} function evaluations.`);return Object.assign(finish(x3,'Stopped: f(x₃) is NaN','A NaN residual has no sign.',1),{ok:false})}
+      if(!(ay3>epsy)){if(ay3<=epsy){L.push({it,meth,kind,x3,y3,w:NaN,n,se,si:S.length});return finish(x3,'Converged: f(x₃) = 0',`<b>x* = ${fx(x3)}</b><br>${n} function evaluations.`)}return Object.assign(finish(x3,'Stopped: f(x₃) is NaN','A NaN residual has no sign.',1),{ok:false})}
       const from=B();const u=abUpdate(x3,y3,ay3,false);
       playUpdate(from,u,'Update the bracket',1.4);
       if(u.fell)sc({title:'Fallback to bisection',base:B(),hold:1.3,html:`A&B did not shrink the bracket fast enough. The next step is a bisection, side is reset, and the switching test gets stricter: margin = ${margin}.`});
     }
-    L.push({it,meth,kind,x3,y3,w:x2-x1,n,si:S.length-1});
+    L.push({it,meth,kind,x3,y3,w:x2-x1,n,se,si:su});
   }
   return Object.assign(finish(mid(x1,x2),'Stopped: maxiter reached','The iteration limit was reached before convergence.',1),{ok:false});
 }
@@ -595,32 +596,42 @@ function showScene(){
   $('stg').innerHTML=[['Mode',st.mode],['Side',side],['Margin',String(st.margin)],['Evals',String(st.n)]].map(([a,b])=>`<div><small>${a}</small>${b}</div>`).join('');
   $('bm').textContent=s.kind==='done'?'Result':s.kind==='init'?'Start':`Iteration ${s.it} · ${s.st.mode}`;
   $('bn').textContent=`f evaluations: ${s.st.n}`;
-  for(const tr of $('log').children)tr.classList.toggle('on',+tr.dataset.it===s.it&&s.kind!=='done');
+  const done=s.kind==='done';
+  R.L.forEach((r,k)=>{const tr=$('log').children[k];if(!tr)return;tr.hidden=!(done||r.se<=idx);
+    tr.cells[4].textContent=done||r.si<=idx?(Number.isNaN(r.w)?'—':fy(r.w)):'';tr.classList.toggle('on',r.it===s.it&&!done)});
   const on=$('log').querySelector('tr.on');if(on&&playing){const box=on.closest('.tbl');const top=on.offsetTop-box.clientHeight/2;box.scrollTo({top,behavior:'smooth'})}
   drawConv();
 }
 function fillLog(){
-  $('log').innerHTML=R.L.map(r=>`<tr data-it="${r.it}"><td>${r.it}</td><td class="m"><i style="background:${mcol(r)}"></i>${r.meth.replace('&','&amp;')}</td><td>${fx(r.x3)}</td><td>${fy(r.y3)}</td><td>${fy(r.w)}</td><td>${r.n}</td></tr>`).join('');
+  $('log').innerHTML=R.L.map(r=>`<tr data-it="${r.it}" hidden><td>${r.it}</td><td class="m"><i style="background:var(--c-${mcol(r)})"></i>${r.meth.replace('&','&amp;')}</td><td>${fx(r.x3)}</td><td>${fy(r.y3)}</td><td></td><td>${r.n}</td></tr>`).join('');
 }
 const cc=$('conv'),cx=cc.getContext('2d');
 function drawConv(){
   const w=cc.clientWidth,h=cc.clientHeight,dp=window.devicePixelRatio||1;if(!w||!R)return;cc.width=w*dp;cc.height=h*dp;cx.setTransform(dp,0,0,dp,0,0);cx.clearRect(0,0,w,h);
   const ink=getComputedStyle(document.body).color,mut=getComputedStyle($('log').closest('.low').querySelector('p.s')).color;
-  const L=R.L,lg=v=>Math.log10(Math.max(Math.abs(v),1e-320));if(!L.length)return;
-  let lo=Infinity,hi=-Infinity;for(const r of L)for(const v of[lg(r.w),lg(r.y3)]){if(v<lo)lo=v;if(v>hi)hi=v}
-  lo=Math.floor(lo)-.5;hi=Math.ceil(hi)+.5;const N=Math.max(L.length,2);
-  const ml=46,mr=14,mt=12,mb=30,PX=i=>ml+(i-1)/(N-1)*(w-ml-mr),PY=v=>mt+(hi-v)/(hi-lo)*(h-mt-mb);
+  const L=R.L,ok=v=>Number.isFinite(v)&&v!==0,lg=v=>Math.log10(Math.abs(v));if(!L.length)return;
+  let lo=Infinity,hi=-Infinity;for(const r of L)for(const v of[r.w,r.y3])if(ok(v)){const q=lg(v);if(q<lo)lo=q;if(q>hi)hi=q}
+  if(!(hi>=lo)){lo=-1;hi=1}
+  const zero=L.some(r=>r.y3===0);lo=Math.floor(lo)-(zero?1.5:.5);hi=Math.ceil(hi)+.5;const N=Math.max(L.length,2);
+  const ml=46,mr=14,mt=12,mb=30,PX=i=>ml+(i-1)/(N-1)*(w-ml-mr),PY=v=>mt+(hi-v)/(hi-lo)*(h-mt-mb),YB=PY(lo);
+  const fyv=v=>v===0?YB:PY(lg(v));
   cx.font='12.5px "Hanken Grotesk",system-ui,sans-serif';cx.fillStyle=mut;cx.strokeStyle='rgba(128,128,128,.22)';cx.lineWidth=1;
   const ys=Math.max(1,Math.ceil((hi-lo)/6/2)*2);
   for(let v=Math.ceil(lo/ys)*ys;v<=hi;v+=ys){cx.beginPath();cx.moveTo(ml,PY(v));cx.lineTo(w-mr,PY(v));cx.stroke();cx.textAlign='right';cx.textBaseline='middle';cx.fillText('1e'+v,ml-6,PY(v))}
+  if(zero){cx.textAlign='right';cx.textBaseline='middle';cx.fillText('0',ml-6,YB);cx.setLineDash([2,3]);cx.beginPath();cx.moveTo(ml,YB);cx.lineTo(w-mr,YB);cx.stroke();cx.setLineDash([])}
   const xs=Math.max(1,Math.ceil(N/10));cx.textAlign='center';cx.textBaseline='top';for(let i=1;i<=N;i+=xs)cx.fillText(i,PX(i),h-mb+8);
-  const cur=S[idx],vis=L.filter(r=>r.si<=idx||cur.kind==='done');
-  cx.strokeStyle=ink;cx.lineWidth=2;cx.beginPath();vis.forEach((r,k)=>{const X=PX(r.it),Y=PY(lg(r.w));k?cx.lineTo(X,Y):cx.moveTo(X,Y)});cx.stroke();
-  for(const r of vis){cx.beginPath();cx.arc(PX(r.it),PY(lg(r.w)),2.5,0,7);cx.fillStyle=ink;cx.fill()}
-  cx.strokeStyle='rgba(128,128,128,.5)';cx.setLineDash([3,4]);cx.beginPath();vis.forEach((r,k)=>{const X=PX(r.it),Y=PY(lg(r.y3));k?cx.lineTo(X,Y):cx.moveTo(X,Y)});cx.stroke();cx.setLineDash([]);
-  for(const r of vis){const c=mcol(r);cx.beginPath();cx.arc(PX(r.it),PY(lg(r.y3)),5.5,0,7);cx.fillStyle=K(c);cx.fill()}
-  if(vis.length){const r=vis[vis.length-1];cx.fillStyle=ink;cx.textAlign='right';cx.textBaseline='bottom';
-    const a=PY(lg(r.w)),b=PY(lg(r.y3));cx.fillText('width',PX(r.it)-8,a-(a>b?-18:4));cx.fillText('|f(x₃)|',PX(r.it)-8,b-(b>=a?-18:4))}
+  const cur=S[idx],dn=cur.kind==='done',vw=L.filter(r=>(dn||r.si<=idx)&&ok(r.w)),vf=L.filter(r=>(dn||r.se<=idx)&&Number.isFinite(r.y3));
+  cx.strokeStyle=ink;cx.lineWidth=2;cx.beginPath();vw.forEach((r,k)=>{const X=PX(r.it),Y=PY(lg(r.w));k?cx.lineTo(X,Y):cx.moveTo(X,Y)});cx.stroke();
+  for(const r of vw){cx.beginPath();cx.arc(PX(r.it),PY(lg(r.w)),2.5,0,7);cx.fillStyle=ink;cx.fill()}
+  const vn=vf.filter(r=>r.y3!==0);
+  cx.strokeStyle='rgba(128,128,128,.5)';cx.setLineDash([3,4]);cx.beginPath();vn.forEach((r,k)=>{const X=PX(r.it),Y=PY(lg(r.y3));k?cx.lineTo(X,Y):cx.moveTo(X,Y)});cx.stroke();cx.setLineDash([]);
+  for(const r of vn){cx.beginPath();cx.arc(PX(r.it),PY(lg(r.y3)),5.5,0,7);cx.fillStyle=K(mcol(r));cx.fill()}
+  for(const r of vf)if(r.y3===0){const prev=vn.filter(q=>q.it<r.it).pop();if(!prev)continue;const X=PX(prev.it),Y0=PY(lg(prev.y3));
+    cx.strokeStyle='rgba(128,128,128,.5)';cx.lineWidth=2;cx.setLineDash([3,4]);cx.beginPath();cx.moveTo(X,Y0+6);cx.lineTo(X,YB);cx.stroke();cx.setLineDash([]);
+    cx.fillStyle=ink;cx.textAlign='left';cx.textBaseline='bottom';cx.fillText('f(x₃) = 0',X+8,YB-4)}
+  const lw=vw[vw.length-1],lf=vf[vf.length-1];
+  if(lw){cx.fillStyle=ink;cx.textAlign='right';cx.textBaseline='bottom';const a=PY(lg(lw.w)),b=lf?fyv(lf.y3):1e9;cx.fillText('width',PX(lw.it)-8,a-(lw===lf&&a>b?-18:4))}
+  if(lf&&lf.y3!==0){cx.fillStyle=ink;cx.textAlign='right';cx.textBaseline='bottom';const b=fyv(lf.y3),a=lw?PY(lg(lw.w)):-1e9;cx.fillText('|f(x₃)|',PX(lf.it)-8,b-(lw===lf&&b>=a?-18:4))}
 }
 
 // ---------- control ----------
@@ -654,16 +665,18 @@ function run(){
   const r=buildRun(g,a,b,xt,0,200);
   if(r.error){$('err').textContent=r.error;return}
   const k=PROBS.findIndex(q=>q[1]===$('fx').value.trim()&&q[2]===$('a').value.trim()&&q[3]===$('b').value.trim());$('pre').value=k>=0?String(k):'';
-  try{localStorage.setItem('modab-anim',JSON.stringify({f:$('fx').value,a:$('a').value,b:$('b').value,x:$('xt').value}))}catch(e){}
+  try{localStorage.setItem('modab-anim-2',JSON.stringify({k,f:$('fx').value,a:$('a').value,b:$('b').value,x:$('xt').value}))}catch(e){}
   R=r;S=r.S;fn=g;shown=-1;fillLog();go(0);stopAtEnd=false;setPlay(true);
   if(!r.ok)$('err').textContent='The run did not converge; the animation shows where it stopped.';
 }
 $('pre').innerHTML='<option value="" disabled>Choose a test problem</option>'+GROUPS.map(([g,a,b])=>`<optgroup label="${g}">`+PROBS.slice(a,b).map((p,k)=>`<option value="${a+k}">${p[0]}: ${p[1].length>38?p[1].slice(0,36)+'…':p[1]}</option>`).join('')+'</optgroup>').join('');
 $('pre').onchange=e=>{const p=PROBS[+e.target.value];$('fx').value=p[1];$('a').value=p[2];$('b').value=p[3];run()};
 $('frm').onsubmit=e=>{e.preventDefault();run()};
-let saved=null;try{saved=JSON.parse(localStorage.getItem('modab-anim'))}catch(e){}
+let saved=null;try{saved=JSON.parse(localStorage.getItem('modab-anim-2'));localStorage.removeItem('modab-anim')}catch(e){}
 const pick=k=>{$('pre').value=String(k);$('fx').value=PROBS[k][1];$('a').value=PROBS[k][2];$('b').value=PROBS[k][3]};
-if(saved&&saved.f){$('fx').value=saved.f;$('a').value=saved.a;$('b').value=saved.b;$('xt').value=saved.x||'1e-14';const k=PROBS.findIndex(q=>q[1]===saved.f&&q[2]===saved.a&&q[3]===saved.b);$('pre').value=k>=0?String(k):''}
+// A chosen test problem is reloaded from the list (so changes to the list apply); a custom function is restored as typed.
+if(saved&&saved.k>=0&&PROBS[saved.k]){pick(saved.k);$('xt').value=saved.x||'1e-14'}
+else if(saved&&saved.f){$('fx').value=saved.f;$('a').value=saved.a;$('b').value=saved.b;$('xt').value=saved.x||'1e-14';$('pre').value=''}
 else pick(0);
 const ro=new ResizeObserver(()=>{size();render();drawConv()});ro.observe(cv);ro.observe(cc);
 size();run();requestAnimationFrame(frame);
