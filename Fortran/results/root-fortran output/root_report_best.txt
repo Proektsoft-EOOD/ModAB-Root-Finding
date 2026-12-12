@@ -2,51 +2,51 @@ nprob     n evals Best Methods
     1     1     8 Best: rbp, muller, modab
     2     1    11 Best: modab
     3     1     8 Best: brent, brentq
-    4     1    10 Best: modab, chandrupatla
-    5     1    10 Best: chandrupatla
-    6     1    10 Best: modab
-    7     1    11 Best: muller, modab
+    4     1    10 Best: chandrupatla
+    5     1    10 Best: modab, chandrupatla
+    6     1    11 Best: itp, muller, modab, chandrupatla
+    7     1    10 Best: modab
     8     1    12 Best: brent, brentq, brenth, modab
     9     1    11 Best: modab
-   10     1    11 Best: brentq
-   11     1    11 Best: brent, brentq, brenth, muller
+   10     1    11 Best: brentq, modab
+   11     1    10 Best: modab
    12    40     4 Best: ridders
    12   100     4 Best: ridders
    12   200     4 Best: ridders
    13     1    11 Best: itp
    14     1     7 Best: muller
-   15     4    12 Best: chandrupatla
-   15     6    12 Best: modab
-   15     8    13 Best: chandrupatla
-   15    10    13 Best: modab, chandrupatla
-   15    12    13 Best: modab
+   15     4    11 Best: modab
+   15     6    13 Best: modab, chandrupatla
+   15     8    12 Best: modab
+   15    10    12 Best: modab
+   15    12    12 Best: modab
    16     4    11 Best: modab
-   16     6    12 Best: ridders, chandrupatla
-   16     8    12 Best: modab
-   16    10    12 Best: modab
-   16    12    13 Best: modab, chandrupatla
-   17     8    12 Best: ridders, chandrupatla
-   17    10    12 Best: chandrupatla
-   17    12    13 Best: modab, chandrupatla
-   17    14    13 Best: modab
+   16     6    11 Best: modab
+   16     8    13 Best: modab, chandrupatla
+   16    10    13 Best: modab, chandrupatla
+   16    12    12 Best: modab
+   17     8    12 Best: ridders, modab, chandrupatla
+   17    10    12 Best: modab, chandrupatla
+   17    12    12 Best: modab
+   17    14    12 Best: modab
    18     1     8 Best: rbp, pegasus, muller, modab, chandrupatla
    19     1     6 Best: brenth
-   19     2     8 Best: toms748, anderson_bjorck, brenth, muller, modab, chandrupatla
-   19     3     9 Best: brent, brentq, anderson_bjorck, brenth, muller, modab, chandrupatla
-   19     4     9 Best: modab
-   19     5     9 Best: modab
-   19    10    10 Best: modab
-   19    20    11 Best: illinois, pegasus, toms748, modab
-   19    40    12 Best: modab
-   19    60    13 Best: pegasus, toms748, brenth, muller, modab
-   19    80    13 Best: pegasus, toms748, modab
-   19   100    13 Best: pegasus, toms748
+   19     2     8 Best: toms748, anderson_bjorck, brenth, muller, chandrupatla
+   19     3     8 Best: modab
+   19     4     8 Best: modab
+   19     5     8 Best: modab
+   19    10     9 Best: modab
+   19    20    10 Best: modab
+   19    40    11 Best: modab
+   19    60    12 Best: modab
+   19    80    12 Best: modab
+   19   100    13 Best: pegasus, toms748, modab
    20     5     4 Best: bdqrf, rbp
    20    10     6 Best: rbp, muller
    20    20     6 Best: bdqrf, rbp
    21     2     3 Best: regula_falsi, illinois, pegasus, toms748, brent, brentq, anderson_bjorck, brenth
    21     5     8 Best: brent, brentq, modab, chandrupatla
-   21    10     9 Best: modab
+   21    10    10 Best: toms748, brent, brentq, anderson_bjorck, brenth, chandrupatla
    21    15    10 Best: modab, chandrupatla
    21    20    11 Best: toms748, modab
    22     1     8 Best: toms748, anderson_bjorck, brenth, modab
@@ -73,13 +73,13 @@ nprob     n evals Best Methods
    25     7     9 Best: modab
    25     9     9 Best: modab
    25    11     9 Best: modab
-   25    13    10 Best: pegasus, brent, brentq, anderson_bjorck, brenth
+   25    13    10 Best: pegasus, brent, brentq, anderson_bjorck, brenth, modab
    25    15    10 Best: pegasus, brent, brentq, anderson_bjorck, brenth, muller, modab, chandrupatla
    25    17    10 Best: pegasus, brent, brentq, anderson_bjorck, brenth, modab, chandrupatla
    25    19    10 Best: pegasus, brent, brentq, anderson_bjorck, brenth, muller, modab, chandrupatla
-   25    21    10 Best: illinois, pegasus, anderson_bjorck, brenth, muller, modab, chandrupatla
+   25    21     9 Best: modab
    25    23     7 Best: blendtf
-   25    25    10 Best: illinois, pegasus, brent, brentq, anderson_bjorck, brenth, muller, modab, chandrupatla
+   25    25     9 Best: modab
    25    27     9 Best: pegasus, muller, modab, chandrupatla
    25    29     9 Best: brenth, muller, modab, chandrupatla
    25    31     9 Best: brenth, modab, chandrupatla
@@ -92,11 +92,11 @@ nprob     n evals Best Methods
    29    40    21 Best: pegasus, anderson_bjorck
    29   100    21 Best: pegasus, anderson_bjorck
    30     1     7 Best: pegasus
-   31     1     9 Best: brenth, muller, modab, chandrupatla
-   32     1    10 Best: modab
+   31     1     9 Best: brenth, muller, chandrupatla
+   32     1    11 Best: pegasus, toms748, muller, modab, chandrupatla
    33     1     4 Best: blendtf
    34     1     7 Best: modab
-   35     1     7 Best: brenth, muller
+   35     1     7 Best: brenth, muller, modab
    36     1     3 Best: blendtf
    37     1    11 Best: modab
    38     1    10 Best: muller, modab, chandrupatla
@@ -109,7 +109,7 @@ nprob     n evals Best Methods
    45    20     5 Best: anderson_bjorck
    45    30     6 Best: anderson_bjorck
    46     1     4 Best: blendtf
-   47     1     9 Best: anderson_bjorck, brenth, muller, chandrupatla
+   47     1     8 Best: modab
    48     1    47 Best: modab
    49     1    16 Best: itp
    50     1    52 Best: bisection, modab
@@ -123,31 +123,31 @@ nprob     n evals Best Methods
    58     1     3 Best: regula_falsi, illinois, pegasus, toms748, brent, brentq, anderson_bjorck, brenth
    59     1     8 Best: modab
    60     1    14 Best: anderson_bjorck
-   61     1     8 Best: rbp, pegasus, toms748, brent, brentq, anderson_bjorck, brenth, muller, chandrupatla
+   61     1     8 Best: rbp, pegasus, toms748, brent, brentq, anderson_bjorck, brenth, muller, modab, chandrupatla
    62     1    14 Best: modab, chandrupatla
    63     1     8 Best: pegasus, toms748, brent, brentq, anderson_bjorck, brenth, muller, modab
    64     1     7 Best: muller
-   65     1     9 Best: muller
+   65     1     8 Best: modab
    66     1     8 Best: rbp, muller
-   67     1    12 Best: brent, brentq, brenth, chandrupatla
-   68     1     8 Best: itp, toms748, brent, brentq, anderson_bjorck, brenth, muller, modab, chandrupatla
+   67     1    12 Best: brent, brentq, brenth, modab, chandrupatla
+   68     1     8 Best: itp, toms748, brent, brentq, anderson_bjorck, brenth, muller, chandrupatla
    69     1     6 Best: bdqrf, rbp
    70     1     6 Best: rbp
    71     1     3 Best: regula_falsi, illinois, pegasus, toms748, brent, brentq, anderson_bjorck, brenth
    72     1     3 Best: regula_falsi, illinois, pegasus, toms748, brent, brentq, anderson_bjorck, brenth
    73     1    10 Best: toms748, modab
-   74     1    12 Best: brenth, muller, modab
-   75     1    11 Best: toms748, modab
-   76     1     9 Best: toms748, brent, brentq, brenth, modab
+   74     1    11 Best: modab
+   75     1    10 Best: modab
+   76     1     9 Best: toms748, brent, brentq, brenth
    77     1     8 Best: toms748
    78     1    11 Best: modab
    79     1     9 Best: toms748
    80     1     8 Best: toms748, brent, brentq, brenth
    81     1     9 Best: pegasus, anderson_bjorck
-   82     1     9 Best: toms748, brent, brentq, brenth
-   83     1    12 Best: ridders, muller, chandrupatla
+   82     1     9 Best: toms748, brent, brentq, brenth, modab
+   83     1    11 Best: modab
    84     1    12 Best: toms748
-   85     1    13 Best: modab
+   85     1    12 Best: modab
    86     1     9 Best: toms748, muller
    87     1     8 Best: pegasus
    88     1     9 Best: toms748
@@ -172,25 +172,25 @@ nprob     n evals Best Methods
   105     1     6 Best: rbp, muller
   106     1     3 Best: blendtf
   107     1     4 Best: bdqrf, rbp, muller
-  108     1     9 Best: brent, brentq, brenth, modab, chandrupatla
-  109     1     9 Best: itp, brent, brentq, modab, chandrupatla
+  108     1     8 Best: modab
+  109     1     8 Best: modab
   110     1     7 Best: toms748, muller, modab
   111     1     7 Best: pegasus, toms748, brent, brentq, anderson_bjorck, brenth
   112     1    10 Best: rbp, pegasus, brent, brentq, anderson_bjorck, brenth, muller, modab, chandrupatla
-  113     1    10 Best: brent, brentq, brenth
+  113     1    10 Best: brent, brentq, brenth, modab
   114     1     7 Best: toms748, muller, modab, chandrupatla
   115     1     8 Best: muller, modab
-  116     1     8 Best: rbp, toms748, brent, brentq, anderson_bjorck, brenth, muller
+  116     1     7 Best: modab
   117     1     7 Best: muller
   118     1     7 Best: muller
-  119     1     9 Best: brenth, muller, modab, chandrupatla
+  119     1     9 Best: brenth, muller, chandrupatla
   120     1     7 Best: illinois
-  121     1     8 Best: pegasus, toms748, brent, brentq, anderson_bjorck, brenth, muller
-  122     1    10 Best: pegasus, toms748, brent, brentq
+  121     1     8 Best: pegasus, toms748, brent, brentq, anderson_bjorck, brenth, muller, modab
+  122     1    10 Best: pegasus, toms748, brent, brentq, modab
   123     1    10 Best: brenth
-  124     1     8 Best: pegasus, toms748, brent, brentq, anderson_bjorck, brenth, muller, modab
+  124     1     7 Best: modab
   125     1    10 Best: toms748, brent, brentq, brenth
-  126     1     9 Best: rbp, muller, modab, chandrupatla
+  126     1     9 Best: rbp, muller, chandrupatla
   127     1     3 Best: barycentric
   128     1    35 Best: bisection, modab
   129     1    35 Best: bisection, modab
@@ -205,7 +205,7 @@ nprob     n evals Best Methods
   138     1    11 Best: toms748
   139     1    15 Best: brent, brentq, anderson_bjorck
   140     1     4 Best: ridders, blendtf
-  141     1     7 Best: muller
+  141     1     7 Best: muller, modab
   142     1     6 Best: blendtf
   143     1    16 Best: itp
   144     1    11 Best: bisection, modab, chandrupatla
@@ -218,7 +218,7 @@ nprob     n evals Best Methods
   151     1    11 Best: toms748
   152     1     5 Best: anderson_bjorck
   153     1    10 Best: brenth
-  154     1    10 Best: modab
-  155     1    10 Best: bdqrf, rbp, muller
+  154     1    11 Best: anderson_bjorck, modab
+  155     1    10 Best: bdqrf, rbp, muller, modab
   156     1     7 Best: pegasus, brent, brentq, anderson_bjorck, brenth, muller
-  157     1    12 Best: chandrupatla
+  157     1    11 Best: modab

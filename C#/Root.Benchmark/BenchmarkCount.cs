@@ -130,9 +130,9 @@ List of algorithms:
                     {
                         var result = results[i, j];
                         if (k == 0)
-                            Console.Write(double.IsNaN(result.Root) ? "NaN | " : result.Root);
+                            Console.Write(double.IsNaN(result.Root) ? "NaN" : result.Root);
                         else if (k == 1)
-                            Console.Write(double.IsNaN(result.FunctionValue) ? "NaN | " : result.FunctionValue);
+                            Console.Write(double.IsNaN(result.FunctionValue) ? "NaN" : result.FunctionValue);
                         else if(k == 2)
                             Console.Write($"    {result.ReturnCode.ToString()[0]}");
                         else

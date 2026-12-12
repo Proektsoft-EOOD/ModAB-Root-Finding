@@ -12,7 +12,12 @@ plays every step inside every iteration:
 * **A&B:**
   * the A&B-corrected ordinates, drawn next to the true residuals
   * the A&B secant point xₛ and the curvature test on the dropped endpoints x_l and x_r
-  * the rational model g(x) = (x − r)/(p·x + q) and its root r
+  * the rational model and its root r. Once an endpoint has been dropped on each
+    side, this is the 4-point model g(x) = (x − r)/(p·x² + q·x + s) through the
+    A&B-corrected bracket and both dropped endpoints (x_l, f_l), (x_r, f_r), with
+    their true residuals. Until then it is the 3-point model
+    g(x) = (x − r)/(p·x + q) through the bracket and the endpoint dropped last.
+    The log names the step "Rational 4-pt" or "Rational 3-pt".
   * the safeguard window xₛ ± 0.7·d, with the clamp animated when r falls outside it
   * the closing step, when it applies
   * the bracket update
@@ -60,11 +65,15 @@ The expression syntax has:
 * the functions `sin cos tan asin acos atan sinh cosh tanh exp ln log log10
   log2 sqrt cbrt abs sign floor ceil min max pow atan2 hypot`
 
-On 96 of the 101 problems, the port gives the same root and evaluation count as
-`ModAB.py`. f46, f59, f68, f70 and f88 end one unit in the last place away. The
-browser's `exp`, `log` and `pow` round the last bit differently from the C
-library's for about 10% of arguments, and that is enough to change the path of
-those runs.
+The port matches `ModAB.py` exactly. f01 isn't compared, because its bracket
+differs (see above). Of the other 100 problems, 95 give the same root and
+evaluation count as the Python version. f14, f30, f58, f68 and f100 end one or
+two units in the last place away, and f68 takes one more evaluation. The reason
+is the math library: the browser's `pow`, `exp`, `atan` and `cbrt` round the
+last bit differently from the C library's for about 10% of arguments, and that
+is enough to change the path of those runs. On 300 random rational functions
+built only from + − × ÷, which round identically in both languages, every root
+and evaluation count matches, including 991 4-point steps.
 
 ## Controls
 

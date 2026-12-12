@@ -45,7 +45,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88em;overflow-
 <header class="top"><div class="wrap">
 <h1>ModAB, step by step</h1>
 <hr>
-<p>Each iteration of the rational modified Anderson–Björck method, animated: the bisection midpoint and its linearity test, the A&amp;B secant, the rational correction inside its safeguard window, the closing step and the A&amp;B ordinate scaling. It plays until the bracket closes, unless you pause it.</p>
+<p>Each iteration of the rational modified Anderson–Björck method, animated: the bisection midpoint and its linearity test, the A&amp;B secant, the 3- or 4-point rational correction inside its safeguard window, the closing step and the A&amp;B ordinate scaling. It plays until the bracket closes, unless you pause it.</p>
 <form class="form" id="frm">
 <label class="pre">Test problem (f01–f101)<select id="pre"></select></label>
 <label class="fx">f(x) =<input id="fx" spellcheck="false" autocomplete="off"></label>
@@ -61,7 +61,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88em;overflow-
 .stage{background:var(--panel);color:var(--ink);padding:20px 0 26px}
 .sg{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:16px}
 @media(max-width:920px){.sg{grid-template-columns:minmax(0,1fr)}}
-.cv{position:relative;background:var(--plot);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.cv{align-self:start;position:relative;background:var(--plot);border:1px solid var(--line);border-radius:12px;overflow:hidden}
 #plot{display:block;width:100%;height:clamp(340px,64vh,660px);touch-action:none}
 .bdg{position:absolute;left:12px;top:10px;right:12px;display:flex;justify-content:space-between;gap:10px;font-size:13px;pointer-events:none}
 .bdg span{background:var(--bg);border:1px solid var(--line);padding:2px 9px;border-radius:6px}
@@ -280,21 +280,32 @@ function buildRun(fn,X1,X2,xtol,ytol,maxiter){
         [Number.isFinite(xl)?pt(xl,fl,C.gh,{hollow:1,r:6,label:'x_l'}):null,Number.isFinite(xr)?pt(xr,fr,C.gh,{hollow:1,r:6,label:'x_r'}):null].filter(Boolean));
       if(inflect){x3=xs;meth='A&B secant (inflection)'}
       else{
+        // 4-point model once an endpoint has been dropped on each side, else 3 points (ModAB.py)
+        const four=!(Number.isNaN(xl)||Number.isNaN(xr));
         const xp=last===1?xl:xr,fp=last===1?fl:fr;
-        let t=NaN,q1,c,qp,u,den;
-        if(y2!==0){const k=1/y2;if(Number.isFinite(k)){q1=y1*k;qp=fp*k;c=1-q1;u=xp-x1;den=dx*(qp-q1)-u*qp*c;if(den!==0)t=dx*u*q1*(qp-1)/den}}
+        let t=NaN,q1,c;
+        if(y2!==0){const k=1/y2;if(Number.isFinite(k)){q1=y1*k;c=1-q1;
+          if(four){const ql=fl*k,qr=fr*k,s=1/dx,u=(x1-xl)*s,v=(xr-x2)*s,
+              ga=qr*(ql*c*u+(ql-q1)),qr1=1-qr,u1=1+u,v1=1+v,
+              gb=ql*(q1*qr1+qr*c*v),gc=q1*(ql*qr1*u1+qr*(1-ql)*v),den=gb*u*u1+ga*v*v1;
+            if(den!==0)t=dx*gc*u*v1/den}
+          else{const qp=fp*k,u=xp-x1,den=dx*(qp-q1)-u*qp*c;if(den!==0)t=dx*u*q1*(qp-1)/den}}}
         if(Number.isFinite(t)){
-          const traw=t,r=x1+traw;
-          const L1=-traw/y1,L2=(dx-traw)/y2,P=(L2-L1)/dx,Q=L1;
-          const gx1=x1,g=x=>{const s=x-gx1;return(s-traw)/(P*s+Q)};
-          sc({title:'Rational correction',base:b0,html:`The model <code>g(x) = (x − r)/(p·x + q)</code> passes through <code>(x₁, y₁)</code>, <code>(x₂, y₂)</code> and the endpoint dropped last, <code>(${last===1?'x_l':'x_r'}, f) = (${fy(xp)}, ${fy(fp)})</code>. It follows the curvature (and poles) that the secant misses.<br>Its root: <code>r = ${fx(r)}</code>.`},
+          const traw=t,r=x1+traw,gx1=x1;let g;
+          // drawing only: (x − r)/g(x) is linear (3 points) or quadratic (4 points) through the model points
+          if(four){const sl=xl-x1,Q0=-traw/y1,Qd=(dx-traw)/y2,Ql=(sl-traw)/fl,a1=(Qd-Q0)/dx,a2=((Ql-Q0)/sl-a1)/(sl-dx);
+            g=x=>{const s=x-gx1;return(s-traw)/(Q0+s*a1+s*(s-dx)*a2)}}
+          else{const L1=-traw/y1,L2=(dx-traw)/y2,P=(L2-L1)/dx;g=x=>{const s=x-gx1;return(s-traw)/(P*s+L1)}}
+          if(four)sc({title:'Rational correction (4 points)',base:b0,html:`An endpoint has been dropped on each side, so the model <code>g(x) = (x − r)/(p·x² + q·x + s)</code> passes through the A&B points <code>(x₁, y₁)</code>, <code>(x₂, y₂)</code> and both dropped endpoints with their true residuals, <code>(x_l, ${fy(fl)})</code> and <code>(x_r, ${fy(fr)})</code>. It contains the 3-point model and the secant, and follows the curvature on both sides of the bracket.<br>Its root: <code>r = ${fx(r)}</code>.`},
+            [{t:'crv',fn:g,c:C.gold},pt(xl,fl,C.gold,{hollow:1,r:6,label:'x_l'}),pt(xr,fr,C.gold,{hollow:1,r:6,label:'x_r'}),xm(r,'r',C.gold,2)]);
+          else sc({title:'Rational correction (3 points)',base:b0,html:`Only one side has a dropped endpoint so far, so the model <code>g(x) = (x − r)/(p·x + q)</code> passes through <code>(x₁, y₁)</code>, <code>(x₂, y₂)</code> and the endpoint dropped last, <code>(${last===1?'x_l':'x_r'}, ${fy(fp)})</code>. It follows the curvature (and poles) that the secant misses.<br>Its root: <code>r = ${fx(r)}</code>.`},
             [{t:'crv',fn:g,c:C.gold},pt(xp,fp,C.gold,{hollow:1,r:6,label:last===1?'x_l':'x_r'}),xm(r,'r',C.gold,2)]);
           const a=Math.abs(q1),lim=.7*(a<1?dx*a:dx),dev=t*c+dx*q1,d7=lim/c;let clamped=false;
           if(Math.abs(dev)>lim){t=(Math.sign(dev)*lim-dx*q1)/c;clamped=true}
           t+=x1;x3=t<x2?t:x2;
           sc({title:'Safeguard window',base:b0,hold:1.3,html:`The step must stay within <code>0.7·d</code> of xₛ, where d is the distance from xₛ to the nearer endpoint: window <code>xₛ ± ${fy(d7)}</code>.<br>${clamped?`r lies outside → <b>clamped</b> to the window edge, <code>x₃ = ${fx(x3)}</code>.`:`r lies inside → <code>x₃ = r</code>.`}${x3===x2&&t>=x2?'<br>The step rounds onto x₂, whose residual is already stored.':''}`},
             [{t:'win',x0:x1-dx*q1/c-d7,x1:x1-dx*q1/c+d7,c:C.gold},clamped?{t:'mv',x0:r,x1:x3,c:C.gold}:null,xm(x3,'x₃',C.wh,0)].filter(Boolean));
-          meth=clamped?'Rational (clamped)':'Rational';
+          meth=(four?'Rational 4-pt':'Rational 3-pt')+(clamped?' (clamped)':'');
         }else{x3=xs;meth='A&B secant';
           sc({title:'Rational step unavailable',base:b0,html:'The model has no usable root here (no dropped endpoint yet, or a degenerate fit) → use the A&B secant point <code>x₃ = xₛ</code>.'},[])}
       }

@@ -128,6 +128,70 @@ export function rationalStep(x1: number, y1: number, x2: number, y2: number,
 }
 
 /**
+ * Root of the model  f(x) = (x - r) / (p*x^2 + q*x + s)  through the bracket (x1, y1), (x2, y2)
+ * and the endpoints dropped on each side, (xl, fl) left of it and (xr, fr) right of it. The
+ * bracket ordinates are the A&B-corrected residuals and fl, fr are true residuals, as in
+ * rationalStep. The model contains the 3-point one (p = 0) and the secant, so it is exact
+ * for them too. Through the four latest iterates such a model has order 1.928
+ * (t^4 = t^3 + t^2 + t + 1) against 1.839 for three; here the dropped endpoints can be older.
+ * With h = 1/f, the condition that (x - r)*h is a quadratic gives
+ *     r = x1 + h[x2, xl, xr] / h[x1, x2, xl, xr].
+ * The root does not change when all h are multiplied by one factor. With the residuals
+ * relative to y2 as in rationalStep (q1 = y1/y2, ql = fl/y2, qr = fr/y2, c = 1 - q1) and h
+ * multiplied by q1*ql*qr, every h becomes a product of q's and needs no division. With the
+ * distances u = (x1 - xl)/w and v = (xr - x2)/w in units of w = x2 - x1, this is r = x1 + t,
+ *     A = qr*(ql*c*u + ql - q1),   B = ql*(q1*(1 - qr) + qr*c*v),
+ *     C = q1*(ql*(1 - qr)*(1 + u) + qr*(1 - ql)*v),
+ *     t = w*C*u*(1 + v) / (B*u*(1 + u) + A*v*(1 + v)),
+ * where -A and B are the left and right second divided differences of h, scaled. Three
+ * divisions: 1/y2 and 1/w, which are independent, and the one for t. The distances are taken
+ * in units of w so that the products of up to four of them do not underflow or overflow for
+ * brackets far from 1 in size (with w itself, the step broke when x was scaled by 2^+-300).
+ * The step is clamped as in rationalStep, within 0.7 of the distance from the A&B secant
+ * point to the nearer endpoint.
+ * On the 101 benchmark problems (C#): 1844 evaluations against 1870 with three points; on
+ * 200,000 random functions -0.76 %, with no failures, and on random sub-brackets -1.2 %.
+ * A non-finite 1/y2 or t (a zero or subnormal y2 after A&B scaling, or overflow) falls back
+ * to the A&B secant.
+ * The dropped endpoints can lie from 1e-16 to 1e15 bracket widths away (u, v). A point very
+ * close to the bracket makes the divided difference sensitive to errors in f, but the 3-point
+ * step has the same exposure through the same point, and the clamp bounds the damage; a very
+ * distant point fixes only the model's far-field behaviour (p -> 0 as xr -> infinity while
+ * f(xr) stays away from 0), so the step tends to the 3-point one through the other dropped
+ * endpoint. Guards that skip such points (u or v outside [1e-8, inf), [1e-4, inf), [0, 1e4],
+ * [1e-6, 1e6], ...) were neutral or worse on the benchmark, on random brackets and functions,
+ * and on the benchmark with noise of 1e-14 to 1e-8 added to f.
+ */
+export function rationalStep4(x1: number, y1: number, x2: number, y2: number,
+                              xl: number, fl: number, xr: number, fr: number): number {
+    const k = 1 / y2;
+    if (!Number.isFinite(k)) {
+        return safeSecant(x1, y1, x2, y2);
+    }
+    const q1 = y1 * k, ql = fl * k, qr = fr * k;
+    const c = 1 - q1;
+    const w = x2 - x1;
+    const s = 1 / w;
+    const u = (x1 - xl) * s, v = (xr - x2) * s;
+    const A = qr * (ql * c * u + (ql - q1));
+    const qr1 = 1 - qr, u1 = 1 + u, v1 = 1 + v;
+    const B = ql * (q1 * qr1 + qr * c * v);
+    const C = q1 * (ql * qr1 * u1 + qr * (1 - ql) * v);
+    let t = w * C * u * v1 / (B * u * u1 + A * v * v1);
+    if (!Number.isFinite(t)) {
+        return safeSecant(x1, y1, x2, y2);
+    }
+    const a = Math.abs(q1);
+    const lim = 0.7 * (a < 1 ? w * a : w); // c * 0.7 * d, see rationalStep
+    const dev = t * c + w * q1;            // c * (x - xs)
+    if (Math.abs(dev) > lim) {
+        t = ((dev < 0 ? -lim : lim) - w * q1) / c;
+    }
+    const x = x1 + t;
+    return x < x2 ? x : x2;
+}
+
+/**
  * True if the second divided differences on the left (xl, x1, x2) and on the right
  * (x1, x2, xr) have opposite signs: an inflection within the bracket, where a model with
  * one-signed curvature does worse than the secant. Scaled by positive factors, they are
@@ -158,8 +222,9 @@ export function curvatureChangesSign(xl: number, fl: number, x1: number, f1: num
 * The overflow- and NaN-safe form of the interpolation lives in the shared
 * safeguards above; the switching test is written so that it cannot overflow.
 * The A&B phase adds two changes:
-*     1. Rational correction: the A&B secant is corrected for curvature by a 3-point rational
-*        model through the A&B-corrected bracket and the endpoint it most recently dropped,
+*     1. Rational correction: the A&B secant is corrected for curvature by a 4-point rational
+*        model through the A&B-corrected bracket and the endpoints last dropped on each side
+*        (3 points, with the endpoint most recently dropped, while one side has none yet),
 *        with the step kept within 0.7 of the distance from the A&B secant point to the
 *        nearer endpoint. The plain A&B secant is used when the curvature changes sign
 *        within the bracket.
@@ -214,11 +279,17 @@ export function modABRoot(
             x3 = safeMidpoint(x1, x2);
             epsx = xtol * Math.max(Math.abs(x3), 1);
         } else {
-            // Rational correction through the endpoint dropped by the last update, or the A&B
-            // secant when the curvature changes sign within the bracket. A missing endpoint is
-            // NaN, which fails both tests, so it needs no check of its own.
+            // Rational correction through both dropped endpoints (4 points), or through the
+            // one dropped by the last update while the other side has none yet (3 points),
+            // or the A&B secant when the curvature changes sign within the bracket. A missing
+            // endpoint is NaN, which fails the curvature test and the 3-point step, so it
+            // needs no check of its own there. The 4-point model can follow an inflection,
+            // but using it across one (even with a tighter clamp) helped atan/tanh/cubic by
+            // 1-2 % and cost more on sign(x)|x|^q roots and on random sub-brackets.
             if (curvatureChangesSign(xl, fl, x1, f1, x2, f2, xr, fr)) {
                 x3 = safeSecant(x1, y1, x2, y2);
+            } else if (!Number.isNaN(xl) && !Number.isNaN(xr)) {
+                x3 = rationalStep4(x1, y1, x2, y2, xl, fl, xr, fr);
             } else {
                 x3 = last === 1 ? rationalStep(x1, y1, x2, y2, xl, fl)
                                 : rationalStep(x1, y1, x2, y2, xr, fr);

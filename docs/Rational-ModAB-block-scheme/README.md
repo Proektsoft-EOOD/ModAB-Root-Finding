@@ -3,7 +3,7 @@
 An interactive block scheme (flowchart) of the Rational ModAB bracketing
 root-finding method, drawn from `C#/Root/Solvers/RModAB.cs`
 in [ModAB-Root-Finding](https://github.com/Proektsoft-EOOD/ModAB-Root-Finding)
-(commit 2bce648).
+(commit 703cd03).
 
 The page opens on an overview of six blocks inside the main iteration loop:
 
@@ -18,8 +18,9 @@ Click a block marked ⊕ to unfold it into its detailed flowchart. Click a
 frame's title bar (⊖) to fold it back. Some blocks have nested parts that unfold
 one level deeper:
 
-* Interpolation: CurvatureChangesSign, RationalStep, SafeSecant and the closing
-  step.
+* Interpolation: CurvatureChangesSign, RationalStep4 (the 4-point rational
+  model, used once an endpoint has been dropped on each side), RationalStep
+  (the 3-point model, used until then), SafeSecant and the closing step.
 * A&B step: the left and right endpoint updates.
 
 The toolbar unfolds or folds everything at once, switches between fit-to-width

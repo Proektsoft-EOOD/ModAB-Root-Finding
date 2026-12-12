@@ -57,15 +57,17 @@ def modAB_root(f, x1, x2, y, xtol=1e-14, ytol=0.0, maxiter=200):
         2. The original function values y1 and y2 (without A&B corrections)
            are stored for later use in bisection fallback
     The A&B phase adds two changes:
-        1. Rational correction: the A&B secant is corrected for curvature by a 3-point rational
-           model through the A&B-corrected bracket and the endpoint it most recently dropped,
+        1. Rational correction: the A&B secant is corrected for curvature by a 4-point rational
+           model through the A&B-corrected bracket and the endpoints last dropped on each side
+           (3 points, with the endpoint most recently dropped, while one side has none yet),
            with the step kept within 0.7 of the distance from the A&B secant point to the
            nearer endpoint. The plain A&B secant is used when the curvature changes sign
            within the bracket.
         2. Closing step: an A&B point is kept at least epsx/2 away from the endpoint that was
            just evaluated, so that one-sided convergence still closes the bracket.
 
-    Rational correction. The linear-fractional model  f(x) = (x - r) / (p*x + q)  through
+    Rational correction with three points. The linear-fractional model
+    f(x) = (x - r) / (p*x + q)  through
     the A&B-corrected bracket (x1, y1), (x2, y2) and the dropped endpoint (xp, fp) outside it,
     with its true residual, fits both nearly-quadratic shapes and functions with a pole; for a
     straight line it gives the secant point. With w = x2 - x1, u = xp - x1 and the residuals
@@ -81,6 +83,40 @@ def modAB_root(f, x1, x2, y, xtol=1e-14, ytol=0.0, maxiter=200):
     to; this did better than the A&B secant in randomized-bracket tests and on 200,000 random
     functions, where factors 0.6 to 0.9 differed little. A non-finite 1/y2 or t falls back to
     the A&B secant; a step that rounds onto x2 gives x2, whose residual is already stored.
+
+    Rational correction with four points, used once an endpoint has been dropped on each side.
+    The model  f(x) = (x - r) / (p*x^2 + q*x + s)  through the A&B-corrected bracket and the
+    dropped endpoints (xl, fl), (xr, fr), with their true residuals, contains the 3-point model
+    (p = 0) and the secant, so it is exact for them too. Through the four latest iterates such
+    a model has order 1.928 (t^4 = t^3 + t^2 + t + 1) against 1.839 for three; here the dropped
+    endpoints can be older. With h = 1/f, the condition that (x - r)*h is a quadratic gives
+        r = x1 + h[x2, xl, xr] / h[x1, x2, xl, xr].
+    The root does not change when all h are multiplied by one factor. With ql = fl/y2,
+    qr = fr/y2 and h multiplied by q1*ql*qr, every h becomes a product of q's and needs no
+    division. With the distances u = (x1 - xl)/w and v = (xr - x2)/w in units of w, this is
+    r = x1 + t,
+        A = qr*(ql*c*u + ql - q1),   B = ql*(q1*(1 - qr) + qr*c*v),
+        C = q1*(ql*(1 - qr)*(1 + u) + qr*(1 - ql)*v),
+        t = w*C*u*(1 + v) / (B*u*(1 + u) + A*v*(1 + v)),
+    where -A and B are the left and right second divided differences of h, scaled (ga, gb, gc
+    in the code). Three divisions: 1/y2 and 1/w, which are independent, and the one for t. The
+    distances are taken in units of w so that the products of up to four of them do not
+    underflow or overflow for brackets far from 1 in size (with w itself, the step broke when x
+    was scaled by 2^+-300). The step is clamped as with three points. On the 101 benchmark
+    problems (C#): 1844 evaluations against 1870 with three points; on 200,000 random functions
+    -0.76 %, with no failures, and on random sub-brackets -1.2 %.
+    The dropped endpoints can lie from 1e-16 to 1e15 bracket widths away (u, v). A point very
+    close to the bracket makes the divided difference sensitive to errors in f, but the 3-point
+    step has the same exposure through the same point, and the clamp bounds the damage; a very
+    distant point fixes only the model's far-field behaviour (p -> 0 as xr -> infinity while
+    f(xr) stays away from 0), so the step tends to the 3-point one through the other dropped
+    endpoint. Guards that skip such points (u or v outside [1e-8, inf), [1e-4, inf), [0, 1e4],
+    [1e-6, 1e6], ...) were neutral or worse on the benchmark, on random brackets and functions,
+    and on the benchmark with noise of 1e-14 to 1e-8 added to f.
+    The 4-point model can follow an inflection, but using it across one (even with a tighter
+    clamp) helped atan/tanh/cubic by 1-2 % and cost more on sign(x)|x|^q roots and on random
+    sub-brackets, so the A&B secant is kept there.
+
     The curvature changes sign
     within the bracket when the second divided differences on the left (xl, x1, x2) and on
     the right (x1, x2, xr) have opposite signs. Scaled by positive factors, they are
@@ -128,36 +164,54 @@ def modAB_root(f, x1, x2, y, xtol=1e-14, ytol=0.0, maxiter=200):
             x3 = safe_midpoint(x1, x2)
             epsx = xtol * max(abs(x3), 1)
         else:
-            # Rational correction through the endpoint dropped by the last update, or the A&B
+            # Rational correction through both dropped endpoints (4 points), or through the one
+            # dropped by the last update while the other side has none yet (3 points), or the A&B
             # secant when the curvature changes sign within the bracket. A missing endpoint is
-            # NaN, which fails the curvature test and sends the rational step to the A&B secant.
+            # NaN, which fails the curvature test and sends the 3-point step to the A&B secant.
             df = f2 - f1
             pl = df * (x1 - xl) - (f1 - fl) * dx
             pr = (fr - f2) * dx - df * (xr - x2)
             if pl < 0.0 < pr or pr < 0.0 < pl:
                 x3 = safe_secant(x1, y1, x2, y2)
             else:
-                if last == 1:
-                    xp, fp = xl, fl
-                else:
-                    xp, fp = xr, fr
                 # Rational step through the A&B-corrected bracket (x1, y1), (x2, y2) and the
-                # dropped endpoint (xp, fp), clamped to 0.7 of the distance from the A&B secant
-                # point to the nearer endpoint. A non-finite 1/y2 (a zero or subnormal y2) or a
-                # non-finite t (overflow in its terms, or a NaN third point) falls back to the
-                # A&B secant; a step that rounds onto x2 gives x2. Python raises on a division
-                # by zero, where C gives inf or NaN, so a zero y2 or denominator is tested first.
+                # dropped endpoints (xl, fl), (xr, fr), or the one of them dropped last (xp, fp),
+                # clamped to 0.7 of the distance from the A&B secant point to the nearer endpoint.
+                # A non-finite 1/y2 (a zero or subnormal y2) or a non-finite t (overflow in its
+                # terms, or a NaN third point) falls back to the A&B secant; a step that rounds
+                # onto x2 gives x2. Python raises on a division by zero, where C gives inf or
+                # NaN, so a zero y2 or denominator is tested first.
                 t = _NAN
                 if y2 != 0.0:
                     k = 1.0 / y2  # Residuals relative to y2, so the step does not depend on the scale of f
                     if math.isfinite(k):
                         q1 = y1 * k
-                        qp = fp * k
                         c = 1.0 - q1
-                        u = xp - x1
-                        den = dx * (qp - q1) - u * qp * c
-                        if den != 0.0:
-                            t = dx * u * q1 * (qp - 1.0) / den
+                        if not (math.isnan(xl) or math.isnan(xr)):  # 4-point model
+                            ql = fl * k
+                            qr = fr * k
+                            s = 1.0 / dx
+                            u = (x1 - xl) * s
+                            v = (xr - x2) * s
+                            ga = qr * (ql * c * u + (ql - q1))
+                            qr1 = 1.0 - qr
+                            u1 = 1.0 + u
+                            v1 = 1.0 + v
+                            gb = ql * (q1 * qr1 + qr * c * v)
+                            gc = q1 * (ql * qr1 * u1 + qr * (1.0 - ql) * v)
+                            den = gb * u * u1 + ga * v * v1
+                            if den != 0.0:
+                                t = dx * gc * u * v1 / den
+                        else:  # 3-point model
+                            if last == 1:
+                                xp, fp = xl, fl
+                            else:
+                                xp, fp = xr, fr
+                            qp = fp * k
+                            u = xp - x1
+                            den = dx * (qp - q1) - u * qp * c
+                            if den != 0.0:
+                                t = dx * u * q1 * (qp - 1.0) / den
                 if math.isfinite(t):
                     a = abs(q1)
                     lim = 0.7 * (dx * a if a < 1.0 else dx)  # c * 0.7 * d

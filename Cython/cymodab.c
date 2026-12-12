@@ -1682,7 +1682,7 @@ struct __pyx_opt_args_7cymodab_modAB_root;
 */
 typedef double (*__pyx_t_7cymodab_func_type)(double);
 
-/* "cymodab.pyx":124
+/* "cymodab.pyx":190
  * 
  * 
  * cpdef double modAB_root(object f, double x1, double x2, double y=0.0,             # <<<<<<<<<<<<<<
@@ -2454,6 +2454,7 @@ static CYTHON_INLINE double __pyx_f_7cymodab_safe_midpoint(double, double); /*pr
 static CYTHON_INLINE double __pyx_f_7cymodab_safe_secant(double, double, double, double); /*proto*/
 static CYTHON_INLINE double __pyx_f_7cymodab_ab_factor(double, double); /*proto*/
 static CYTHON_INLINE double __pyx_f_7cymodab_rational_step(double, double, double, double, double, double); /*proto*/
+static CYTHON_INLINE double __pyx_f_7cymodab_rational_step4(double, double, double, double, double, double, double, double); /*proto*/
 static CYTHON_INLINE int __pyx_f_7cymodab_curvature_changes_sign(double, double, double, double, double, double, double, double); /*proto*/
 static double __pyx_f_7cymodab_modAB_root(PyObject *, double, double, int __pyx_skip_dispatch, struct __pyx_opt_args_7cymodab_modAB_root *__pyx_optional_args); /*proto*/
 static int __pyx_f_7cymodab_t_same_sign(double, double, int __pyx_skip_dispatch); /*proto*/
@@ -2579,7 +2580,7 @@ static __pyx_mstatetype * const __pyx_mstate_global = &__pyx_mstate_global_stati
 #define __pyx_n_u_y2 __pyx_string_tab[30]
 #define __pyx_n_u_ytol __pyx_string_tab[31]
 #define __pyx_kp_b_iso88591_a_9AS __pyx_string_tab[32]
-#define __pyx_kp_b_iso88591_A_88I_2_A_A_Zz_1_a_s_A_E_Q_5_q __pyx_string_tab[33]
+#define __pyx_kp_b_iso88591_A_88I_4_A_A_Zz_1_a_s_A_E_Q_5_q __pyx_string_tab[33]
 #define __pyx_kp_b_iso88591_at4t1 __pyx_string_tab[34]
 #define __pyx_kp_b_iso88591_A_Q __pyx_string_tab[35]
 #define __pyx_float_0_0 __pyx_number_tab[0]
@@ -3441,7 +3442,384 @@ static CYTHON_INLINE double __pyx_f_7cymodab_rational_step(double __pyx_v_x1, do
   return __pyx_r;
 }
 
-/* "cymodab.pyx":115
+/* "cymodab.pyx":141
+ * # [1e-6, 1e6], ...) were neutral or worse on the benchmark, on random brackets and functions,
+ * # and on the benchmark with noise of 1e-14 to 1e-8 added to f.
+ * cdef inline double rational_step4(double x1, double y1, double x2, double y2,             # <<<<<<<<<<<<<<
+ *                                   double xl, double fl, double xr, double fr) noexcept nogil:
+ *     cdef double k = 1.0 / y2
+*/
+
+static CYTHON_INLINE double __pyx_f_7cymodab_rational_step4(double __pyx_v_x1, double __pyx_v_y1, double __pyx_v_x2, double __pyx_v_y2, double __pyx_v_xl, double __pyx_v_fl, double __pyx_v_xr, double __pyx_v_fr) {
+  double __pyx_v_k;
+  double __pyx_v_q1;
+  double __pyx_v_ql;
+  double __pyx_v_qr;
+  double __pyx_v_c;
+  double __pyx_v_w;
+  double __pyx_v_s;
+  double __pyx_v_u;
+  double __pyx_v_v;
+  double __pyx_v_A;
+  double __pyx_v_qr1;
+  double __pyx_v_u1;
+  double __pyx_v_v1;
+  double __pyx_v_B;
+  double __pyx_v_C;
+  double __pyx_v_t;
+  double __pyx_v_a;
+  double __pyx_v_lim;
+  double __pyx_v_dev;
+  double __pyx_v_x;
+  double __pyx_r;
+  int __pyx_t_1;
+  double __pyx_t_2;
+
+  /* "cymodab.pyx":143
+ * cdef inline double rational_step4(double x1, double y1, double x2, double y2,
+ *                                   double xl, double fl, double xr, double fr) noexcept nogil:
+ *     cdef double k = 1.0 / y2             # <<<<<<<<<<<<<<
+ *     if not isfinite(k):
+ *         return safe_secant(x1, y1, x2, y2)
+*/
+  __pyx_v_k = (1.0 / __pyx_v_y2);
+
+  /* "cymodab.pyx":144
+ *                                   double xl, double fl, double xr, double fr) noexcept nogil:
+ *     cdef double k = 1.0 / y2
+ *     if not isfinite(k):             # <<<<<<<<<<<<<<
+ *         return safe_secant(x1, y1, x2, y2)
+ * 
+*/
+  __pyx_t_1 = (!isfinite(__pyx_v_k));
+
+  if (__pyx_t_1) {
+
+
+    /* "cymodab.pyx":145
+ *     cdef double k = 1.0 / y2
+ *     if not isfinite(k):
+ *         return safe_secant(x1, y1, x2, y2)             # <<<<<<<<<<<<<<
+ * 
+ *     cdef double q1 = y1 * k
+*/
+    {
+
+      __pyx_r = __pyx_f_7cymodab_safe_secant(__pyx_v_x1, __pyx_v_y1, __pyx_v_x2, __pyx_v_y2);
+    }
+    goto __pyx_L0;
+
+    /* "cymodab.pyx":144
+ *                                   double xl, double fl, double xr, double fr) noexcept nogil:
+ *     cdef double k = 1.0 / y2
+ *     if not isfinite(k):             # <<<<<<<<<<<<<<
+ *         return safe_secant(x1, y1, x2, y2)
+ * 
+*/
+  }
+
+  /* "cymodab.pyx":147
+ *         return safe_secant(x1, y1, x2, y2)
+ * 
+ *     cdef double q1 = y1 * k             # <<<<<<<<<<<<<<
+ *     cdef double ql = fl * k
+ *     cdef double qr = fr * k
+*/
+  __pyx_v_q1 = (__pyx_v_y1 * __pyx_v_k);
+
+  /* "cymodab.pyx":148
+ * 
+ *     cdef double q1 = y1 * k
+ *     cdef double ql = fl * k             # <<<<<<<<<<<<<<
+ *     cdef double qr = fr * k
+ *     cdef double c = 1.0 - q1
+*/
+  __pyx_v_ql = (__pyx_v_fl * __pyx_v_k);
+
+  /* "cymodab.pyx":149
+ *     cdef double q1 = y1 * k
+ *     cdef double ql = fl * k
+ *     cdef double qr = fr * k             # <<<<<<<<<<<<<<
+ *     cdef double c = 1.0 - q1
+ *     cdef double w = x2 - x1
+*/
+  __pyx_v_qr = (__pyx_v_fr * __pyx_v_k);
+
+  /* "cymodab.pyx":150
+ *     cdef double ql = fl * k
+ *     cdef double qr = fr * k
+ *     cdef double c = 1.0 - q1             # <<<<<<<<<<<<<<
+ *     cdef double w = x2 - x1
+ *     cdef double s = 1.0 / w
+*/
+  __pyx_v_c = (1.0 - __pyx_v_q1);
+
+  /* "cymodab.pyx":151
+ *     cdef double qr = fr * k
+ *     cdef double c = 1.0 - q1
+ *     cdef double w = x2 - x1             # <<<<<<<<<<<<<<
+ *     cdef double s = 1.0 / w
+ *     cdef double u = (x1 - xl) * s
+*/
+  __pyx_v_w = (__pyx_v_x2 - __pyx_v_x1);
+
+  /* "cymodab.pyx":152
+ *     cdef double c = 1.0 - q1
+ *     cdef double w = x2 - x1
+ *     cdef double s = 1.0 / w             # <<<<<<<<<<<<<<
+ *     cdef double u = (x1 - xl) * s
+ *     cdef double v = (xr - x2) * s
+*/
+  __pyx_v_s = (1.0 / __pyx_v_w);
+
+  /* "cymodab.pyx":153
+ *     cdef double w = x2 - x1
+ *     cdef double s = 1.0 / w
+ *     cdef double u = (x1 - xl) * s             # <<<<<<<<<<<<<<
+ *     cdef double v = (xr - x2) * s
+ *     cdef double A = qr * (ql * c * u + (ql - q1))
+*/
+  __pyx_v_u = ((__pyx_v_x1 - __pyx_v_xl) * __pyx_v_s);
+
+  /* "cymodab.pyx":154
+ *     cdef double s = 1.0 / w
+ *     cdef double u = (x1 - xl) * s
+ *     cdef double v = (xr - x2) * s             # <<<<<<<<<<<<<<
+ *     cdef double A = qr * (ql * c * u + (ql - q1))
+ *     cdef double qr1 = 1.0 - qr
+*/
+  __pyx_v_v = ((__pyx_v_xr - __pyx_v_x2) * __pyx_v_s);
+
+  /* "cymodab.pyx":155
+ *     cdef double u = (x1 - xl) * s
+ *     cdef double v = (xr - x2) * s
+ *     cdef double A = qr * (ql * c * u + (ql - q1))             # <<<<<<<<<<<<<<
+ *     cdef double qr1 = 1.0 - qr
+ *     cdef double u1 = 1.0 + u
+*/
+  __pyx_v_A = (__pyx_v_qr * (((__pyx_v_ql * __pyx_v_c) * __pyx_v_u) + (__pyx_v_ql - __pyx_v_q1)));
+
+  /* "cymodab.pyx":156
+ *     cdef double v = (xr - x2) * s
+ *     cdef double A = qr * (ql * c * u + (ql - q1))
+ *     cdef double qr1 = 1.0 - qr             # <<<<<<<<<<<<<<
+ *     cdef double u1 = 1.0 + u
+ *     cdef double v1 = 1.0 + v
+*/
+  __pyx_v_qr1 = (1.0 - __pyx_v_qr);
+
+  /* "cymodab.pyx":157
+ *     cdef double A = qr * (ql * c * u + (ql - q1))
+ *     cdef double qr1 = 1.0 - qr
+ *     cdef double u1 = 1.0 + u             # <<<<<<<<<<<<<<
+ *     cdef double v1 = 1.0 + v
+ *     cdef double B = ql * (q1 * qr1 + qr * c * v)
+*/
+  __pyx_v_u1 = (1.0 + __pyx_v_u);
+
+  /* "cymodab.pyx":158
+ *     cdef double qr1 = 1.0 - qr
+ *     cdef double u1 = 1.0 + u
+ *     cdef double v1 = 1.0 + v             # <<<<<<<<<<<<<<
+ *     cdef double B = ql * (q1 * qr1 + qr * c * v)
+ *     cdef double C = q1 * (ql * qr1 * u1 + qr * (1.0 - ql) * v)
+*/
+  __pyx_v_v1 = (1.0 + __pyx_v_v);
+
+  /* "cymodab.pyx":159
+ *     cdef double u1 = 1.0 + u
+ *     cdef double v1 = 1.0 + v
+ *     cdef double B = ql * (q1 * qr1 + qr * c * v)             # <<<<<<<<<<<<<<
+ *     cdef double C = q1 * (ql * qr1 * u1 + qr * (1.0 - ql) * v)
+ *     cdef double t = w * C * u * v1 / (B * u * u1 + A * v * v1)
+*/
+  __pyx_v_B = (__pyx_v_ql * ((__pyx_v_q1 * __pyx_v_qr1) + ((__pyx_v_qr * __pyx_v_c) * __pyx_v_v)));
+
+  /* "cymodab.pyx":160
+ *     cdef double v1 = 1.0 + v
+ *     cdef double B = ql * (q1 * qr1 + qr * c * v)
+ *     cdef double C = q1 * (ql * qr1 * u1 + qr * (1.0 - ql) * v)             # <<<<<<<<<<<<<<
+ *     cdef double t = w * C * u * v1 / (B * u * u1 + A * v * v1)
+ *     if not isfinite(t):
+*/
+  __pyx_v_C = (__pyx_v_q1 * (((__pyx_v_ql * __pyx_v_qr1) * __pyx_v_u1) + ((__pyx_v_qr * (1.0 - __pyx_v_ql)) * __pyx_v_v)));
+
+  /* "cymodab.pyx":161
+ *     cdef double B = ql * (q1 * qr1 + qr * c * v)
+ *     cdef double C = q1 * (ql * qr1 * u1 + qr * (1.0 - ql) * v)
+ *     cdef double t = w * C * u * v1 / (B * u * u1 + A * v * v1)             # <<<<<<<<<<<<<<
+ *     if not isfinite(t):
+ *         return safe_secant(x1, y1, x2, y2)
+*/
+  __pyx_v_t = ((((__pyx_v_w * __pyx_v_C) * __pyx_v_u) * __pyx_v_v1) / (((__pyx_v_B * __pyx_v_u) * __pyx_v_u1) + ((__pyx_v_A * __pyx_v_v) * __pyx_v_v1)));
+
+  /* "cymodab.pyx":162
+ *     cdef double C = q1 * (ql * qr1 * u1 + qr * (1.0 - ql) * v)
+ *     cdef double t = w * C * u * v1 / (B * u * u1 + A * v * v1)
+ *     if not isfinite(t):             # <<<<<<<<<<<<<<
+ *         return safe_secant(x1, y1, x2, y2)
+ * 
+*/
+  __pyx_t_1 = (!isfinite(__pyx_v_t));
+
+  if (__pyx_t_1) {
+
+
+    /* "cymodab.pyx":163
+ *     cdef double t = w * C * u * v1 / (B * u * u1 + A * v * v1)
+ *     if not isfinite(t):
+ *         return safe_secant(x1, y1, x2, y2)             # <<<<<<<<<<<<<<
+ * 
+ *     cdef double a = fabs(q1)
+*/
+    {
+
+      __pyx_r = __pyx_f_7cymodab_safe_secant(__pyx_v_x1, __pyx_v_y1, __pyx_v_x2, __pyx_v_y2);
+    }
+    goto __pyx_L0;
+
+    /* "cymodab.pyx":162
+ *     cdef double C = q1 * (ql * qr1 * u1 + qr * (1.0 - ql) * v)
+ *     cdef double t = w * C * u * v1 / (B * u * u1 + A * v * v1)
+ *     if not isfinite(t):             # <<<<<<<<<<<<<<
+ *         return safe_secant(x1, y1, x2, y2)
+ * 
+*/
+  }
+
+  /* "cymodab.pyx":165
+ *         return safe_secant(x1, y1, x2, y2)
+ * 
+ *     cdef double a = fabs(q1)             # <<<<<<<<<<<<<<
+ *     cdef double lim = 0.7 * (w * a if a < 1.0 else w)  # c * 0.7 * d, see rational_step
+ *     cdef double dev = t * c + w * q1                     # c * (x - xs)
+*/
+  __pyx_v_a = fabs(__pyx_v_q1);
+
+  /* "cymodab.pyx":166
+ * 
+ *     cdef double a = fabs(q1)
+ *     cdef double lim = 0.7 * (w * a if a < 1.0 else w)  # c * 0.7 * d, see rational_step             # <<<<<<<<<<<<<<
+ *     cdef double dev = t * c + w * q1                     # c * (x - xs)
+ *     if fabs(dev) > lim:
+*/
+  __pyx_t_1 = (__pyx_v_a < 1.0);
+
+  if (__pyx_t_1) {
+
+    __pyx_t_2 = (__pyx_v_w * __pyx_v_a);
+  } else {
+
+    __pyx_t_2 = __pyx_v_w;
+  }
+
+  __pyx_v_lim = (0.7 * __pyx_t_2);
+
+
+  /* "cymodab.pyx":167
+ *     cdef double a = fabs(q1)
+ *     cdef double lim = 0.7 * (w * a if a < 1.0 else w)  # c * 0.7 * d, see rational_step
+ *     cdef double dev = t * c + w * q1                     # c * (x - xs)             # <<<<<<<<<<<<<<
+ *     if fabs(dev) > lim:
+ *         t = (copysign(lim, dev) - w * q1) / c
+*/
+  __pyx_v_dev = ((__pyx_v_t * __pyx_v_c) + (__pyx_v_w * __pyx_v_q1));
+
+  /* "cymodab.pyx":168
+ *     cdef double lim = 0.7 * (w * a if a < 1.0 else w)  # c * 0.7 * d, see rational_step
+ *     cdef double dev = t * c + w * q1                     # c * (x - xs)
+ *     if fabs(dev) > lim:             # <<<<<<<<<<<<<<
+ *         t = (copysign(lim, dev) - w * q1) / c
+ *     cdef double x = x1 + t
+*/
+  __pyx_t_1 = (fabs(__pyx_v_dev) > __pyx_v_lim);
+
+  if (__pyx_t_1) {
+
+
+    /* "cymodab.pyx":169
+ *     cdef double dev = t * c + w * q1                     # c * (x - xs)
+ *     if fabs(dev) > lim:
+ *         t = (copysign(lim, dev) - w * q1) / c             # <<<<<<<<<<<<<<
+ *     cdef double x = x1 + t
+ *     return x if x < x2 else x2
+*/
+    __pyx_v_t = ((copysign(__pyx_v_lim, __pyx_v_dev) - (__pyx_v_w * __pyx_v_q1)) / __pyx_v_c);
+
+    /* "cymodab.pyx":168
+ *     cdef double lim = 0.7 * (w * a if a < 1.0 else w)  # c * 0.7 * d, see rational_step
+ *     cdef double dev = t * c + w * q1                     # c * (x - xs)
+ *     if fabs(dev) > lim:             # <<<<<<<<<<<<<<
+ *         t = (copysign(lim, dev) - w * q1) / c
+ *     cdef double x = x1 + t
+*/
+  }
+
+  /* "cymodab.pyx":170
+ *     if fabs(dev) > lim:
+ *         t = (copysign(lim, dev) - w * q1) / c
+ *     cdef double x = x1 + t             # <<<<<<<<<<<<<<
+ *     return x if x < x2 else x2
+ * 
+*/
+  __pyx_v_x = (__pyx_v_x1 + __pyx_v_t);
+
+  /* "cymodab.pyx":171
+ *         t = (copysign(lim, dev) - w * q1) / c
+ *     cdef double x = x1 + t
+ *     return x if x < x2 else x2             # <<<<<<<<<<<<<<
+ * 
+ * 
+*/
+  __pyx_t_1 = (__pyx_v_x < __pyx_v_x2);
+
+  if (__pyx_t_1) {
+
+    __pyx_t_2 = __pyx_v_x;
+  } else {
+
+    __pyx_t_2 = __pyx_v_x2;
+  }
+
+  {
+    __pyx_r = __pyx_t_2;
+  }
+  goto __pyx_L0;
+
+  /* "cymodab.pyx":141
+ * # [1e-6, 1e6], ...) were neutral or worse on the benchmark, on random brackets and functions,
+ * # and on the benchmark with noise of 1e-14 to 1e-8 added to f.
+ * cdef inline double rational_step4(double x1, double y1, double x2, double y2,             # <<<<<<<<<<<<<<
+ *                                   double xl, double fl, double xr, double fr) noexcept nogil:
+ *     cdef double k = 1.0 / y2
+*/
+
+  /* function exit code */
+  __pyx_L0:;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  return __pyx_r;
+}
+
+/* "cymodab.pyx":181
  * # so only their signs are compared, with no division or product of the two.
  * # False when xl or xr is NaN (no endpoint dropped on that side yet).
  * cdef inline bint curvature_changes_sign(double xl, double fl, double x1, double f1,             # <<<<<<<<<<<<<<
@@ -3458,7 +3836,7 @@ static CYTHON_INLINE int __pyx_f_7cymodab_curvature_changes_sign(double __pyx_v_
   int __pyx_t_1;
   int __pyx_t_2;
 
-  /* "cymodab.pyx":117
+  /* "cymodab.pyx":183
  * cdef inline bint curvature_changes_sign(double xl, double fl, double x1, double f1,
  *                                         double x2, double f2, double xr, double fr) noexcept nogil:
  *     cdef double df = f2 - f1             # <<<<<<<<<<<<<<
@@ -3467,7 +3845,7 @@ static CYTHON_INLINE int __pyx_f_7cymodab_curvature_changes_sign(double __pyx_v_
 */
   __pyx_v_df = (__pyx_v_f2 - __pyx_v_f1);
 
-  /* "cymodab.pyx":118
+  /* "cymodab.pyx":184
  *                                         double x2, double f2, double xr, double fr) noexcept nogil:
  *     cdef double df = f2 - f1
  *     cdef double w = x2 - x1             # <<<<<<<<<<<<<<
@@ -3476,7 +3854,7 @@ static CYTHON_INLINE int __pyx_f_7cymodab_curvature_changes_sign(double __pyx_v_
 */
   __pyx_v_w = (__pyx_v_x2 - __pyx_v_x1);
 
-  /* "cymodab.pyx":119
+  /* "cymodab.pyx":185
  *     cdef double df = f2 - f1
  *     cdef double w = x2 - x1
  *     cdef double pl = df * (x1 - xl) - (f1 - fl) * w             # <<<<<<<<<<<<<<
@@ -3485,7 +3863,7 @@ static CYTHON_INLINE int __pyx_f_7cymodab_curvature_changes_sign(double __pyx_v_
 */
   __pyx_v_pl = ((__pyx_v_df * (__pyx_v_x1 - __pyx_v_xl)) - ((__pyx_v_f1 - __pyx_v_fl) * __pyx_v_w));
 
-  /* "cymodab.pyx":120
+  /* "cymodab.pyx":186
  *     cdef double w = x2 - x1
  *     cdef double pl = df * (x1 - xl) - (f1 - fl) * w
  *     cdef double pr = (fr - f2) * w - df * (xr - x2)             # <<<<<<<<<<<<<<
@@ -3494,7 +3872,7 @@ static CYTHON_INLINE int __pyx_f_7cymodab_curvature_changes_sign(double __pyx_v_
 */
   __pyx_v_pr = (((__pyx_v_fr - __pyx_v_f2) * __pyx_v_w) - (__pyx_v_df * (__pyx_v_xr - __pyx_v_x2)));
 
-  /* "cymodab.pyx":121
+  /* "cymodab.pyx":187
  *     cdef double pl = df * (x1 - xl) - (f1 - fl) * w
  *     cdef double pr = (fr - f2) * w - df * (xr - x2)
  *     return (pl < 0.0 and pr > 0.0) or (pl > 0.0 and pr < 0.0)             # <<<<<<<<<<<<<<
@@ -3541,7 +3919,7 @@ static CYTHON_INLINE int __pyx_f_7cymodab_curvature_changes_sign(double __pyx_v_
   }
   goto __pyx_L0;
 
-  /* "cymodab.pyx":115
+  /* "cymodab.pyx":181
  * # so only their signs are compared, with no division or product of the two.
  * # False when xl or xr is NaN (no endpoint dropped on that side yet).
  * cdef inline bint curvature_changes_sign(double xl, double fl, double x1, double f1,             # <<<<<<<<<<<<<<
@@ -3558,7 +3936,7 @@ static CYTHON_INLINE int __pyx_f_7cymodab_curvature_changes_sign(double __pyx_v_
   return __pyx_r;
 }
 
-/* "cymodab.pyx":124
+/* "cymodab.pyx":190
  * 
  * 
  * cpdef double modAB_root(object f, double x1, double x2, double y=0.0,             # <<<<<<<<<<<<<<
@@ -3648,7 +4026,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 
 
 
-  /* "cymodab.pyx":150
+  /* "cymodab.pyx":217
  *     """
  *     cdef double epsy, y1, y2, f1, f2, x3, epsx, y3, ay3, ym, r, k, threshold, dx, dy, yl, yr, h, xp, fp
  *     cdef double C = 2.0  # Threshold safety factor             # <<<<<<<<<<<<<<
@@ -3657,7 +4035,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
   __pyx_v_C = 2.0;
 
-  /* "cymodab.pyx":152
+  /* "cymodab.pyx":219
  *     cdef double C = 2.0  # Threshold safety factor
  *     cdef int side, bisection, switching, _
  *     cdef int last = 0  # Endpoint set by the last evaluation: 1 = x1, -1 = x2, 0 = none             # <<<<<<<<<<<<<<
@@ -3666,7 +4044,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
   __pyx_v_last = 0;
 
-  /* "cymodab.pyx":154
+  /* "cymodab.pyx":221
  *     cdef int last = 0  # Endpoint set by the last evaluation: 1 = x1, -1 = x2, 0 = none
  *     # Last endpoints dropped on the left and on the right
  *     cdef double xl = NAN, fl = NAN, xr = NAN, fr = NAN             # <<<<<<<<<<<<<<
@@ -3678,7 +4056,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
   __pyx_v_xr = NAN;
   __pyx_v_fr = NAN;
 
-  /* "cymodab.pyx":157
+  /* "cymodab.pyx":224
  *     # A switching bisection whose midpoint reduces the residual of the replaced endpoint by less
  *     # than 1 % lies on a plateau; the first A&B step is then not rescaled.
  *     cdef double PLATEAU_RATIO = 0.99             # <<<<<<<<<<<<<<
@@ -3687,7 +4065,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
   __pyx_v_PLATEAU_RATIO = 0.99;
 
-  /* "cymodab.pyx":160
+  /* "cymodab.pyx":227
  *     # Each return from A&B to bisection halves the margin of the switching test, so that
  *     # borderline switches are rejected after unsuccessful A&B phases.
  *     cdef double margin = 1.0             # <<<<<<<<<<<<<<
@@ -3696,7 +4074,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
   __pyx_v_margin = 1.0;
 
-  /* "cymodab.pyx":161
+  /* "cymodab.pyx":228
  *     # borderline switches are rejected after unsuccessful A&B phases.
  *     cdef double margin = 1.0
  *     cdef int MAX_RESIDUAL_STEPS = 3  # Max consecutive A&B steps kept by a 4x residual reduction alone             # <<<<<<<<<<<<<<
@@ -3705,7 +4083,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
   __pyx_v_MAX_RESIDUAL_STEPS = 3;
 
-  /* "cymodab.pyx":162
+  /* "cymodab.pyx":229
  *     cdef double margin = 1.0
  *     cdef int MAX_RESIDUAL_STEPS = 3  # Max consecutive A&B steps kept by a 4x residual reduction alone
  *     cdef int residual_steps = 0             # <<<<<<<<<<<<<<
@@ -3714,7 +4092,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
   __pyx_v_residual_steps = 0;
 
-  /* "cymodab.pyx":164
+  /* "cymodab.pyx":231
  *     cdef int residual_steps = 0
  *     cdef double y_min
  *     if x2 < x1:             # <<<<<<<<<<<<<<
@@ -3726,7 +4104,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
   if (__pyx_t_1) {
 
 
-    /* "cymodab.pyx":165
+    /* "cymodab.pyx":232
  *     cdef double y_min
  *     if x2 < x1:
  *         x1, x2 = x2, x1             # <<<<<<<<<<<<<<
@@ -3740,7 +4118,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
     __pyx_v_x1 = __pyx_t_2;
     __pyx_v_x2 = __pyx_t_3;
 
-    /* "cymodab.pyx":164
+    /* "cymodab.pyx":231
  *     cdef int residual_steps = 0
  *     cdef double y_min
  *     if x2 < x1:             # <<<<<<<<<<<<<<
@@ -3749,7 +4127,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
   }
 
-  /* "cymodab.pyx":167
+  /* "cymodab.pyx":234
  *         x1, x2 = x2, x1
  * 
  *     epsy = ytol * c_max(fabs(y), 1.0)             # <<<<<<<<<<<<<<
@@ -3758,7 +4136,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
   __pyx_v_epsy = (__pyx_v_ytol * __pyx_f_7cymodab_c_max(fabs(__pyx_v_y), 1.0));
 
-  /* "cymodab.pyx":168
+  /* "cymodab.pyx":235
  * 
  *     epsy = ytol * c_max(fabs(y), 1.0)
  *     y1 = f(x1) - y             # <<<<<<<<<<<<<<
@@ -3768,7 +4146,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
   __pyx_t_5 = NULL;
   __Pyx_INCREF(__pyx_v_f);
   __pyx_t_6 = __pyx_v_f; 
-  __pyx_t_7 = PyFloat_FromDouble(__pyx_v_x1); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 168, __pyx_L1_error)
+  __pyx_t_7 = PyFloat_FromDouble(__pyx_v_x1); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 235, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_7);
   __pyx_t_8 = 1;
   #if CYTHON_UNPACK_METHODS
@@ -3788,20 +4166,20 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
     __Pyx_XDECREF(__pyx_t_5); __pyx_t_5 = 0;
     __Pyx_DECREF(__pyx_t_7); __pyx_t_7 = 0;
     __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
-    if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 168, __pyx_L1_error)
+    if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 235, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_4);
   }
-  __pyx_t_6 = PyFloat_FromDouble(__pyx_v_y); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 168, __pyx_L1_error)
+  __pyx_t_6 = PyFloat_FromDouble(__pyx_v_y); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 235, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_6);
-  __pyx_t_7 = __Pyx_PyNumber_Subtract_object_float(__pyx_t_4, __pyx_t_6); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 168, __pyx_L1_error)
+  __pyx_t_7 = __Pyx_PyNumber_Subtract_object_float(__pyx_t_4, __pyx_t_6); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 235, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_7);
   __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
   __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
-  __pyx_t_3 = __Pyx_PyFloat_AsDouble(__pyx_t_7); if (unlikely((__pyx_t_3 == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 168, __pyx_L1_error)
+  __pyx_t_3 = __Pyx_PyFloat_AsDouble(__pyx_t_7); if (unlikely((__pyx_t_3 == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 235, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_7); __pyx_t_7 = 0;
   __pyx_v_y1 = __pyx_t_3;
 
-  /* "cymodab.pyx":169
+  /* "cymodab.pyx":236
  *     epsy = ytol * c_max(fabs(y), 1.0)
  *     y1 = f(x1) - y
  *     if fabs(y1) <= epsy:             # <<<<<<<<<<<<<<
@@ -3813,7 +4191,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
   if (__pyx_t_1) {
 
 
-    /* "cymodab.pyx":170
+    /* "cymodab.pyx":237
  *     y1 = f(x1) - y
  *     if fabs(y1) <= epsy:
  *         return x1             # <<<<<<<<<<<<<<
@@ -3826,7 +4204,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
     }
     goto __pyx_L0;
 
-    /* "cymodab.pyx":169
+    /* "cymodab.pyx":236
  *     epsy = ytol * c_max(fabs(y), 1.0)
  *     y1 = f(x1) - y
  *     if fabs(y1) <= epsy:             # <<<<<<<<<<<<<<
@@ -3835,7 +4213,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
   }
 
-  /* "cymodab.pyx":172
+  /* "cymodab.pyx":239
  *         return x1
  * 
  *     y2 = f(x2) - y             # <<<<<<<<<<<<<<
@@ -3845,7 +4223,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
   __pyx_t_6 = NULL;
   __Pyx_INCREF(__pyx_v_f);
   __pyx_t_4 = __pyx_v_f; 
-  __pyx_t_5 = PyFloat_FromDouble(__pyx_v_x2); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 172, __pyx_L1_error)
+  __pyx_t_5 = PyFloat_FromDouble(__pyx_v_x2); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 239, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
   __pyx_t_8 = 1;
   #if CYTHON_UNPACK_METHODS
@@ -3865,20 +4243,20 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
     __Pyx_XDECREF(__pyx_t_6); __pyx_t_6 = 0;
     __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
-    if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 172, __pyx_L1_error)
+    if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 239, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_7);
   }
-  __pyx_t_4 = PyFloat_FromDouble(__pyx_v_y); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 172, __pyx_L1_error)
+  __pyx_t_4 = PyFloat_FromDouble(__pyx_v_y); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 239, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
-  __pyx_t_5 = __Pyx_PyNumber_Subtract_object_float(__pyx_t_7, __pyx_t_4); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 172, __pyx_L1_error)
+  __pyx_t_5 = __Pyx_PyNumber_Subtract_object_float(__pyx_t_7, __pyx_t_4); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 239, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
   __Pyx_DECREF(__pyx_t_7); __pyx_t_7 = 0;
   __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
-  __pyx_t_3 = __Pyx_PyFloat_AsDouble(__pyx_t_5); if (unlikely((__pyx_t_3 == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 172, __pyx_L1_error)
+  __pyx_t_3 = __Pyx_PyFloat_AsDouble(__pyx_t_5); if (unlikely((__pyx_t_3 == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 239, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
   __pyx_v_y2 = __pyx_t_3;
 
-  /* "cymodab.pyx":173
+  /* "cymodab.pyx":240
  * 
  *     y2 = f(x2) - y
  *     if fabs(y2) <= epsy:             # <<<<<<<<<<<<<<
@@ -3890,7 +4268,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
   if (__pyx_t_1) {
 
 
-    /* "cymodab.pyx":174
+    /* "cymodab.pyx":241
  *     y2 = f(x2) - y
  *     if fabs(y2) <= epsy:
  *         return x2             # <<<<<<<<<<<<<<
@@ -3903,7 +4281,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
     }
     goto __pyx_L0;
 
-    /* "cymodab.pyx":173
+    /* "cymodab.pyx":240
  * 
  *     y2 = f(x2) - y
  *     if fabs(y2) <= epsy:             # <<<<<<<<<<<<<<
@@ -3912,7 +4290,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
   }
 
-  /* "cymodab.pyx":178
+  /* "cymodab.pyx":245
  *     # NaN has no usable sign, and same_sign is false for it, so it must
  *     # be rejected before the predicate is used to update a bracket.
  *     if isnan(y1) or isnan(y2) or same_sign(y1, y2):             # <<<<<<<<<<<<<<
@@ -3948,7 +4326,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
   if (__pyx_t_1) {
 
 
-    /* "cymodab.pyx":179
+    /* "cymodab.pyx":246
  *     # be rejected before the predicate is used to update a bracket.
  *     if isnan(y1) or isnan(y2) or same_sign(y1, y2):
  *         return NAN  # No sign change - no root guaranteed             # <<<<<<<<<<<<<<
@@ -3961,7 +4339,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
     }
     goto __pyx_L0;
 
-    /* "cymodab.pyx":178
+    /* "cymodab.pyx":245
  *     # NaN has no usable sign, and same_sign is false for it, so it must
  *     # be rejected before the predicate is used to update a bracket.
  *     if isnan(y1) or isnan(y2) or same_sign(y1, y2):             # <<<<<<<<<<<<<<
@@ -3970,7 +4348,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
   }
 
-  /* "cymodab.pyx":181
+  /* "cymodab.pyx":248
  *         return NAN  # No sign change - no root guaranteed
  * 
  *     f1 = y1             # <<<<<<<<<<<<<<
@@ -3979,7 +4357,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
   __pyx_v_f1 = __pyx_v_y1;
 
-  /* "cymodab.pyx":182
+  /* "cymodab.pyx":249
  * 
  *     f1 = y1
  *     f2 = y2  # Values for symmetry check kept unmodified by A&B corrections             # <<<<<<<<<<<<<<
@@ -3988,7 +4366,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
   __pyx_v_f2 = __pyx_v_y2;
 
-  /* "cymodab.pyx":183
+  /* "cymodab.pyx":250
  *     f1 = y1
  *     f2 = y2  # Values for symmetry check kept unmodified by A&B corrections
  *     side = 0             # <<<<<<<<<<<<<<
@@ -3997,7 +4375,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
   __pyx_v_side = 0;
 
-  /* "cymodab.pyx":184
+  /* "cymodab.pyx":251
  *     f2 = y2  # Values for symmetry check kept unmodified by A&B corrections
  *     side = 0
  *     bisection = 1             # <<<<<<<<<<<<<<
@@ -4006,7 +4384,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
   __pyx_v_bisection = 1;
 
-  /* "cymodab.pyx":185
+  /* "cymodab.pyx":252
  *     side = 0
  *     bisection = 1
  *     threshold = x2 - x1  # Threshold to fall back to bisection if AB fails to shrink the interval enough             # <<<<<<<<<<<<<<
@@ -4015,7 +4393,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
   __pyx_v_threshold = (__pyx_v_x2 - __pyx_v_x1);
 
-  /* "cymodab.pyx":186
+  /* "cymodab.pyx":253
  *     bisection = 1
  *     threshold = x2 - x1  # Threshold to fall back to bisection if AB fails to shrink the interval enough
  *     for _ in range(maxiter):             # <<<<<<<<<<<<<<
@@ -4029,7 +4407,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
   for (__pyx_t_12 = 0; __pyx_t_12 < __pyx_t_11; __pyx_t_12+=1) {
     __pyx_v__ = __pyx_t_12;
 
-    /* "cymodab.pyx":187
+    /* "cymodab.pyx":254
  *     threshold = x2 - x1  # Threshold to fall back to bisection if AB fails to shrink the interval enough
  *     for _ in range(maxiter):
  *         dx = x2 - x1  # Bracket width             # <<<<<<<<<<<<<<
@@ -4038,7 +4416,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
     __pyx_v_dx = (__pyx_v_x2 - __pyx_v_x1);
 
-    /* "cymodab.pyx":188
+    /* "cymodab.pyx":255
  *     for _ in range(maxiter):
  *         dx = x2 - x1  # Bracket width
  *         if bisection:             # <<<<<<<<<<<<<<
@@ -4050,7 +4428,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
     if (__pyx_t_1) {
 
 
-      /* "cymodab.pyx":189
+      /* "cymodab.pyx":256
  *         dx = x2 - x1  # Bracket width
  *         if bisection:
  *             x3 = safe_midpoint(x1, x2)             # <<<<<<<<<<<<<<
@@ -4059,16 +4437,16 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
       __pyx_v_x3 = __pyx_f_7cymodab_safe_midpoint(__pyx_v_x1, __pyx_v_x2);
 
-      /* "cymodab.pyx":190
+      /* "cymodab.pyx":257
  *         if bisection:
  *             x3 = safe_midpoint(x1, x2)
  *             epsx = xtol * c_max(fabs(x3), 1.0)             # <<<<<<<<<<<<<<
  *         else:
- *             # Rational correction through the endpoint dropped by the last update, or the A&B
+ *             # Rational correction through both dropped endpoints (4 points), or through the
 */
       __pyx_v_epsx = (__pyx_v_xtol * __pyx_f_7cymodab_c_max(fabs(__pyx_v_x3), 1.0));
 
-      /* "cymodab.pyx":188
+      /* "cymodab.pyx":255
  *     for _ in range(maxiter):
  *         dx = x2 - x1  # Bracket width
  *         if bisection:             # <<<<<<<<<<<<<<
@@ -4078,12 +4456,12 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
       goto __pyx_L12;
     }
 
-    /* "cymodab.pyx":195
- *             # secant when the curvature changes sign within the bracket. A missing endpoint is
- *             # NaN, which fails both tests, so it needs no check of its own.
+    /* "cymodab.pyx":266
+ *             # but using it across one (even with a tighter clamp) helped atan/tanh/cubic by
+ *             # 1-2 % and cost more on sign(x)|x|^q roots and on random sub-brackets.
  *             if curvature_changes_sign(xl, fl, x1, f1, x2, f2, xr, fr):             # <<<<<<<<<<<<<<
  *                 x3 = safe_secant(x1, y1, x2, y2)
- *             elif last == 1:
+ *             elif not isnan(xl) and not isnan(xr):
 */
     /*else*/ {
       __pyx_t_1 = __pyx_f_7cymodab_curvature_changes_sign(__pyx_v_xl, __pyx_v_fl, __pyx_v_x1, __pyx_v_f1, __pyx_v_x2, __pyx_v_f2, __pyx_v_xr, __pyx_v_fr);
@@ -4091,28 +4469,73 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
       if (__pyx_t_1) {
 
 
-        /* "cymodab.pyx":196
- *             # NaN, which fails both tests, so it needs no check of its own.
+        /* "cymodab.pyx":267
+ *             # 1-2 % and cost more on sign(x)|x|^q roots and on random sub-brackets.
  *             if curvature_changes_sign(xl, fl, x1, f1, x2, f2, xr, fr):
  *                 x3 = safe_secant(x1, y1, x2, y2)             # <<<<<<<<<<<<<<
- *             elif last == 1:
- *                 x3 = rational_step(x1, y1, x2, y2, xl, fl)
+ *             elif not isnan(xl) and not isnan(xr):
+ *                 x3 = rational_step4(x1, y1, x2, y2, xl, fl, xr, fr)
 */
         __pyx_v_x3 = __pyx_f_7cymodab_safe_secant(__pyx_v_x1, __pyx_v_y1, __pyx_v_x2, __pyx_v_y2);
 
-        /* "cymodab.pyx":195
- *             # secant when the curvature changes sign within the bracket. A missing endpoint is
- *             # NaN, which fails both tests, so it needs no check of its own.
+        /* "cymodab.pyx":266
+ *             # but using it across one (even with a tighter clamp) helped atan/tanh/cubic by
+ *             # 1-2 % and cost more on sign(x)|x|^q roots and on random sub-brackets.
  *             if curvature_changes_sign(xl, fl, x1, f1, x2, f2, xr, fr):             # <<<<<<<<<<<<<<
  *                 x3 = safe_secant(x1, y1, x2, y2)
+ *             elif not isnan(xl) and not isnan(xr):
+*/
+        goto __pyx_L13;
+      }
+
+      /* "cymodab.pyx":268
+ *             if curvature_changes_sign(xl, fl, x1, f1, x2, f2, xr, fr):
+ *                 x3 = safe_secant(x1, y1, x2, y2)
+ *             elif not isnan(xl) and not isnan(xr):             # <<<<<<<<<<<<<<
+ *                 x3 = rational_step4(x1, y1, x2, y2, xl, fl, xr, fr)
+ *             elif last == 1:
+*/
+      __pyx_t_9 = (!isnan(__pyx_v_xl));
+
+      if (__pyx_t_9) {
+
+      } else {
+
+        __pyx_t_1 = __pyx_t_9;
+
+        goto __pyx_L14_bool_binop_done;
+      }
+      __pyx_t_9 = (!isnan(__pyx_v_xr));
+
+
+      __pyx_t_1 = __pyx_t_9;
+
+      __pyx_L14_bool_binop_done:;
+      if (__pyx_t_1) {
+
+
+        /* "cymodab.pyx":269
+ *                 x3 = safe_secant(x1, y1, x2, y2)
+ *             elif not isnan(xl) and not isnan(xr):
+ *                 x3 = rational_step4(x1, y1, x2, y2, xl, fl, xr, fr)             # <<<<<<<<<<<<<<
+ *             elif last == 1:
+ *                 x3 = rational_step(x1, y1, x2, y2, xl, fl)
+*/
+        __pyx_v_x3 = __pyx_f_7cymodab_rational_step4(__pyx_v_x1, __pyx_v_y1, __pyx_v_x2, __pyx_v_y2, __pyx_v_xl, __pyx_v_fl, __pyx_v_xr, __pyx_v_fr);
+
+        /* "cymodab.pyx":268
+ *             if curvature_changes_sign(xl, fl, x1, f1, x2, f2, xr, fr):
+ *                 x3 = safe_secant(x1, y1, x2, y2)
+ *             elif not isnan(xl) and not isnan(xr):             # <<<<<<<<<<<<<<
+ *                 x3 = rational_step4(x1, y1, x2, y2, xl, fl, xr, fr)
  *             elif last == 1:
 */
         goto __pyx_L13;
       }
 
-      /* "cymodab.pyx":197
- *             if curvature_changes_sign(xl, fl, x1, f1, x2, f2, xr, fr):
- *                 x3 = safe_secant(x1, y1, x2, y2)
+      /* "cymodab.pyx":270
+ *             elif not isnan(xl) and not isnan(xr):
+ *                 x3 = rational_step4(x1, y1, x2, y2, xl, fl, xr, fr)
  *             elif last == 1:             # <<<<<<<<<<<<<<
  *                 x3 = rational_step(x1, y1, x2, y2, xl, fl)
  *             else:
@@ -4122,8 +4545,8 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
       if (__pyx_t_1) {
 
 
-        /* "cymodab.pyx":198
- *                 x3 = safe_secant(x1, y1, x2, y2)
+        /* "cymodab.pyx":271
+ *                 x3 = rational_step4(x1, y1, x2, y2, xl, fl, xr, fr)
  *             elif last == 1:
  *                 x3 = rational_step(x1, y1, x2, y2, xl, fl)             # <<<<<<<<<<<<<<
  *             else:
@@ -4131,9 +4554,9 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
         __pyx_v_x3 = __pyx_f_7cymodab_rational_step(__pyx_v_x1, __pyx_v_y1, __pyx_v_x2, __pyx_v_y2, __pyx_v_xl, __pyx_v_fl);
 
-        /* "cymodab.pyx":197
- *             if curvature_changes_sign(xl, fl, x1, f1, x2, f2, xr, fr):
- *                 x3 = safe_secant(x1, y1, x2, y2)
+        /* "cymodab.pyx":270
+ *             elif not isnan(xl) and not isnan(xr):
+ *                 x3 = rational_step4(x1, y1, x2, y2, xl, fl, xr, fr)
  *             elif last == 1:             # <<<<<<<<<<<<<<
  *                 x3 = rational_step(x1, y1, x2, y2, xl, fl)
  *             else:
@@ -4141,7 +4564,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
         goto __pyx_L13;
       }
 
-      /* "cymodab.pyx":200
+      /* "cymodab.pyx":273
  *                 x3 = rational_step(x1, y1, x2, y2, xl, fl)
  *             else:
  *                 x3 = rational_step(x1, y1, x2, y2, xr, fr)             # <<<<<<<<<<<<<<
@@ -4153,7 +4576,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
       }
       __pyx_L13:;
 
-      /* "cymodab.pyx":201
+      /* "cymodab.pyx":274
  *             else:
  *                 x3 = rational_step(x1, y1, x2, y2, xr, fr)
  *             epsx = xtol * c_max(fabs(x3), 1.0)             # <<<<<<<<<<<<<<
@@ -4162,7 +4585,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
       __pyx_v_epsx = (__pyx_v_xtol * __pyx_f_7cymodab_c_max(fabs(__pyx_v_x3), 1.0));
 
-      /* "cymodab.pyx":205
+      /* "cymodab.pyx":278
  *             # of the endpoint just evaluated and the bracket does not shrink. A step of epsx/2
  *             # towards the far side then crosses the root and closes the bracket.
  *             h = 0.5 * epsx             # <<<<<<<<<<<<<<
@@ -4171,7 +4594,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
       __pyx_v_h = (0.5 * __pyx_v_epsx);
 
-      /* "cymodab.pyx":206
+      /* "cymodab.pyx":279
  *             # towards the far side then crosses the root and closes the bracket.
  *             h = 0.5 * epsx
  *             if last == 1:             # <<<<<<<<<<<<<<
@@ -4183,7 +4606,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
       if (__pyx_t_1) {
 
 
-        /* "cymodab.pyx":207
+        /* "cymodab.pyx":280
  *             h = 0.5 * epsx
  *             if last == 1:
  *                 if x3 - x1 < h and x1 + h < x2:             # <<<<<<<<<<<<<<
@@ -4198,18 +4621,18 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 
           __pyx_t_1 = __pyx_t_9;
 
-          goto __pyx_L16_bool_binop_done;
+          goto __pyx_L18_bool_binop_done;
         }
         __pyx_t_9 = ((__pyx_v_x1 + __pyx_v_h) < __pyx_v_x2);
 
 
         __pyx_t_1 = __pyx_t_9;
 
-        __pyx_L16_bool_binop_done:;
+        __pyx_L18_bool_binop_done:;
         if (__pyx_t_1) {
 
 
-          /* "cymodab.pyx":208
+          /* "cymodab.pyx":281
  *             if last == 1:
  *                 if x3 - x1 < h and x1 + h < x2:
  *                     x3 = x1 + h             # <<<<<<<<<<<<<<
@@ -4218,7 +4641,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
           __pyx_v_x3 = (__pyx_v_x1 + __pyx_v_h);
 
-          /* "cymodab.pyx":207
+          /* "cymodab.pyx":280
  *             h = 0.5 * epsx
  *             if last == 1:
  *                 if x3 - x1 < h and x1 + h < x2:             # <<<<<<<<<<<<<<
@@ -4227,17 +4650,17 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
         }
 
-        /* "cymodab.pyx":206
+        /* "cymodab.pyx":279
  *             # towards the far side then crosses the root and closes the bracket.
  *             h = 0.5 * epsx
  *             if last == 1:             # <<<<<<<<<<<<<<
  *                 if x3 - x1 < h and x1 + h < x2:
  *                     x3 = x1 + h
 */
-        goto __pyx_L14;
+        goto __pyx_L16;
       }
 
-      /* "cymodab.pyx":209
+      /* "cymodab.pyx":282
  *                 if x3 - x1 < h and x1 + h < x2:
  *                     x3 = x1 + h
  *             elif x2 - x3 < h and x2 - h > x1:             # <<<<<<<<<<<<<<
@@ -4252,18 +4675,18 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 
         __pyx_t_1 = __pyx_t_9;
 
-        goto __pyx_L18_bool_binop_done;
+        goto __pyx_L20_bool_binop_done;
       }
       __pyx_t_9 = ((__pyx_v_x2 - __pyx_v_h) > __pyx_v_x1);
 
 
       __pyx_t_1 = __pyx_t_9;
 
-      __pyx_L18_bool_binop_done:;
+      __pyx_L20_bool_binop_done:;
       if (__pyx_t_1) {
 
 
-        /* "cymodab.pyx":210
+        /* "cymodab.pyx":283
  *                     x3 = x1 + h
  *             elif x2 - x3 < h and x2 - h > x1:
  *                 x3 = x2 - h             # <<<<<<<<<<<<<<
@@ -4272,7 +4695,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
         __pyx_v_x3 = (__pyx_v_x2 - __pyx_v_h);
 
-        /* "cymodab.pyx":209
+        /* "cymodab.pyx":282
  *                 if x3 - x1 < h and x1 + h < x2:
  *                     x3 = x1 + h
  *             elif x2 - x3 < h and x2 - h > x1:             # <<<<<<<<<<<<<<
@@ -4280,11 +4703,11 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
  * 
 */
       }
-      __pyx_L14:;
+      __pyx_L16:;
     }
     __pyx_L12:;
 
-    /* "cymodab.pyx":212
+    /* "cymodab.pyx":285
  *                 x3 = x2 - h
  * 
  *         if dx <= epsx:  # x-convergence check             # <<<<<<<<<<<<<<
@@ -4296,7 +4719,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
     if (__pyx_t_1) {
 
 
-      /* "cymodab.pyx":213
+      /* "cymodab.pyx":286
  * 
  *         if dx <= epsx:  # x-convergence check
  *             return x3             # <<<<<<<<<<<<<<
@@ -4309,7 +4732,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
       }
       goto __pyx_L0;
 
-      /* "cymodab.pyx":212
+      /* "cymodab.pyx":285
  *                 x3 = x2 - h
  * 
  *         if dx <= epsx:  # x-convergence check             # <<<<<<<<<<<<<<
@@ -4318,7 +4741,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
     }
 
-    /* "cymodab.pyx":215
+    /* "cymodab.pyx":288
  *             return x3
  * 
  *         switching = 0  # This bisection switches to A&B             # <<<<<<<<<<<<<<
@@ -4327,7 +4750,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
     __pyx_v_switching = 0;
 
-    /* "cymodab.pyx":216
+    /* "cymodab.pyx":289
  * 
  *         switching = 0  # This bisection switches to A&B
  *         if bisection:             # <<<<<<<<<<<<<<
@@ -4339,7 +4762,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
     if (__pyx_t_1) {
 
 
-      /* "cymodab.pyx":217
+      /* "cymodab.pyx":290
  *         switching = 0  # This bisection switches to A&B
  *         if bisection:
  *             y3 = f(x3) - y  # Function value at midpoint             # <<<<<<<<<<<<<<
@@ -4349,7 +4772,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
       __pyx_t_4 = NULL;
       __Pyx_INCREF(__pyx_v_f);
       __pyx_t_7 = __pyx_v_f; 
-      __pyx_t_6 = PyFloat_FromDouble(__pyx_v_x3); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 217, __pyx_L1_error)
+      __pyx_t_6 = PyFloat_FromDouble(__pyx_v_x3); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 290, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_6);
       __pyx_t_8 = 1;
       #if CYTHON_UNPACK_METHODS
@@ -4369,20 +4792,20 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
         __Pyx_XDECREF(__pyx_t_4); __pyx_t_4 = 0;
         __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
         __Pyx_DECREF(__pyx_t_7); __pyx_t_7 = 0;
-        if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 217, __pyx_L1_error)
+        if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 290, __pyx_L1_error)
         __Pyx_GOTREF(__pyx_t_5);
       }
-      __pyx_t_7 = PyFloat_FromDouble(__pyx_v_y); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 217, __pyx_L1_error)
+      __pyx_t_7 = PyFloat_FromDouble(__pyx_v_y); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 290, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_7);
-      __pyx_t_6 = __Pyx_PyNumber_Subtract_object_float(__pyx_t_5, __pyx_t_7); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 217, __pyx_L1_error)
+      __pyx_t_6 = __Pyx_PyNumber_Subtract_object_float(__pyx_t_5, __pyx_t_7); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 290, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_6);
       __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
       __Pyx_DECREF(__pyx_t_7); __pyx_t_7 = 0;
-      __pyx_t_3 = __Pyx_PyFloat_AsDouble(__pyx_t_6); if (unlikely((__pyx_t_3 == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 217, __pyx_L1_error)
+      __pyx_t_3 = __Pyx_PyFloat_AsDouble(__pyx_t_6); if (unlikely((__pyx_t_3 == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 290, __pyx_L1_error)
       __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
       __pyx_v_y3 = __pyx_t_3;
 
-      /* "cymodab.pyx":218
+      /* "cymodab.pyx":291
  *         if bisection:
  *             y3 = f(x3) - y  # Function value at midpoint
  *             dy = f2 - f1             # <<<<<<<<<<<<<<
@@ -4391,7 +4814,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
       __pyx_v_dy = (__pyx_v_f2 - __pyx_v_f1);
 
-      /* "cymodab.pyx":219
+      /* "cymodab.pyx":292
  *             y3 = f(x3) - y  # Function value at midpoint
  *             dy = f2 - f1
  *             if isfinite(dy):  # Avoids overflow in the calculations below             # <<<<<<<<<<<<<<
@@ -4403,7 +4826,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
       if (__pyx_t_1) {
 
 
-        /* "cymodab.pyx":220
+        /* "cymodab.pyx":293
  *             dy = f2 - f1
  *             if isfinite(dy):  # Avoids overflow in the calculations below
  *                 ym = (f1 + f2) * 0.5  # Ordinate of chord at midpoint; f1, f2 have opposite signs             # <<<<<<<<<<<<<<
@@ -4412,7 +4835,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
         __pyx_v_ym = ((__pyx_v_f1 + __pyx_v_f2) * 0.5);
 
-        /* "cymodab.pyx":221
+        /* "cymodab.pyx":294
  *             if isfinite(dy):  # Avoids overflow in the calculations below
  *                 ym = (f1 + f2) * 0.5  # Ordinate of chord at midpoint; f1, f2 have opposite signs
  *                 r = 1.0 - fabs(ym / dy)  # Symmetry factor             # <<<<<<<<<<<<<<
@@ -4421,7 +4844,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
         __pyx_v_r = (1.0 - fabs((__pyx_v_ym / __pyx_v_dy)));
 
-        /* "cymodab.pyx":222
+        /* "cymodab.pyx":295
  *                 ym = (f1 + f2) * 0.5  # Ordinate of chord at midpoint; f1, f2 have opposite signs
  *                 r = 1.0 - fabs(ym / dy)  # Symmetry factor
  *                 k = r * r  # Deviation factor             # <<<<<<<<<<<<<<
@@ -4430,7 +4853,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
         __pyx_v_k = (__pyx_v_r * __pyx_v_r);
 
-        /* "cymodab.pyx":224
+        /* "cymodab.pyx":297
  *                 k = r * r  # Deviation factor
  *                 # k*|ym| + k*|y3| cannot overflow; an infinite y3 fails the test.
  *                 if fabs(ym - y3) < (k * fabs(ym) + k * fabs(y3)) * margin:             # <<<<<<<<<<<<<<
@@ -4442,7 +4865,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
         if (__pyx_t_1) {
 
 
-          /* "cymodab.pyx":225
+          /* "cymodab.pyx":298
  *                 # k*|ym| + k*|y3| cannot overflow; an infinite y3 fails the test.
  *                 if fabs(ym - y3) < (k * fabs(ym) + k * fabs(y3)) * margin:
  *                     bisection = 0             # <<<<<<<<<<<<<<
@@ -4451,7 +4874,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
           __pyx_v_bisection = 0;
 
-          /* "cymodab.pyx":226
+          /* "cymodab.pyx":299
  *                 if fabs(ym - y3) < (k * fabs(ym) + k * fabs(y3)) * margin:
  *                     bisection = 0
  *                     switching = 1             # <<<<<<<<<<<<<<
@@ -4460,7 +4883,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
           __pyx_v_switching = 1;
 
-          /* "cymodab.pyx":227
+          /* "cymodab.pyx":300
  *                     bisection = 0
  *                     switching = 1
  *                     threshold = C * dx  # Safety factor: skips two AB steps before the first fallback             # <<<<<<<<<<<<<<
@@ -4469,7 +4892,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
           __pyx_v_threshold = (__pyx_v_C * __pyx_v_dx);
 
-          /* "cymodab.pyx":228
+          /* "cymodab.pyx":301
  *                     switching = 1
  *                     threshold = C * dx  # Safety factor: skips two AB steps before the first fallback
  *                     y1 = f1  # A&B starts from the true residuals             # <<<<<<<<<<<<<<
@@ -4478,7 +4901,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
           __pyx_v_y1 = __pyx_v_f1;
 
-          /* "cymodab.pyx":229
+          /* "cymodab.pyx":302
  *                     threshold = C * dx  # Safety factor: skips two AB steps before the first fallback
  *                     y1 = f1  # A&B starts from the true residuals
  *                     y2 = f2             # <<<<<<<<<<<<<<
@@ -4487,7 +4910,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
           __pyx_v_y2 = __pyx_v_f2;
 
-          /* "cymodab.pyx":224
+          /* "cymodab.pyx":297
  *                 k = r * r  # Deviation factor
  *                 # k*|ym| + k*|y3| cannot overflow; an infinite y3 fails the test.
  *                 if fabs(ym - y3) < (k * fabs(ym) + k * fabs(y3)) * margin:             # <<<<<<<<<<<<<<
@@ -4496,7 +4919,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
         }
 
-        /* "cymodab.pyx":219
+        /* "cymodab.pyx":292
  *             y3 = f(x3) - y  # Function value at midpoint
  *             dy = f2 - f1
  *             if isfinite(dy):  # Avoids overflow in the calculations below             # <<<<<<<<<<<<<<
@@ -4505,17 +4928,17 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
       }
 
-      /* "cymodab.pyx":216
+      /* "cymodab.pyx":289
  * 
  *         switching = 0  # This bisection switches to A&B
  *         if bisection:             # <<<<<<<<<<<<<<
  *             y3 = f(x3) - y  # Function value at midpoint
  *             dy = f2 - f1
 */
-      goto __pyx_L21;
+      goto __pyx_L23;
     }
 
-    /* "cymodab.pyx":232
+    /* "cymodab.pyx":305
  *         else:
  *             # If x3 got clamped, reuse the true residual stored at the endpoint.
  *             if x3 == x1:             # <<<<<<<<<<<<<<
@@ -4528,7 +4951,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
       if (__pyx_t_1) {
 
 
-        /* "cymodab.pyx":233
+        /* "cymodab.pyx":306
  *             # If x3 got clamped, reuse the true residual stored at the endpoint.
  *             if x3 == x1:
  *                 y3 = f1             # <<<<<<<<<<<<<<
@@ -4537,17 +4960,17 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
         __pyx_v_y3 = __pyx_v_f1;
 
-        /* "cymodab.pyx":232
+        /* "cymodab.pyx":305
  *         else:
  *             # If x3 got clamped, reuse the true residual stored at the endpoint.
  *             if x3 == x1:             # <<<<<<<<<<<<<<
  *                 y3 = f1
  *             elif x3 == x2:
 */
-        goto __pyx_L24;
+        goto __pyx_L26;
       }
 
-      /* "cymodab.pyx":234
+      /* "cymodab.pyx":307
  *             if x3 == x1:
  *                 y3 = f1
  *             elif x3 == x2:             # <<<<<<<<<<<<<<
@@ -4559,7 +4982,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
       if (__pyx_t_1) {
 
 
-        /* "cymodab.pyx":235
+        /* "cymodab.pyx":308
  *                 y3 = f1
  *             elif x3 == x2:
  *                 y3 = f2             # <<<<<<<<<<<<<<
@@ -4568,17 +4991,17 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
         __pyx_v_y3 = __pyx_v_f2;
 
-        /* "cymodab.pyx":234
+        /* "cymodab.pyx":307
  *             if x3 == x1:
  *                 y3 = f1
  *             elif x3 == x2:             # <<<<<<<<<<<<<<
  *                 y3 = f2
  *             else:
 */
-        goto __pyx_L24;
+        goto __pyx_L26;
       }
 
-      /* "cymodab.pyx":237
+      /* "cymodab.pyx":310
  *                 y3 = f2
  *             else:
  *                 y3 = f(x3) - y             # <<<<<<<<<<<<<<
@@ -4589,7 +5012,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
         __pyx_t_7 = NULL;
         __Pyx_INCREF(__pyx_v_f);
         __pyx_t_5 = __pyx_v_f; 
-        __pyx_t_4 = PyFloat_FromDouble(__pyx_v_x3); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 237, __pyx_L1_error)
+        __pyx_t_4 = PyFloat_FromDouble(__pyx_v_x3); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 310, __pyx_L1_error)
         __Pyx_GOTREF(__pyx_t_4);
         __pyx_t_8 = 1;
         #if CYTHON_UNPACK_METHODS
@@ -4609,22 +5032,22 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
           __Pyx_XDECREF(__pyx_t_7); __pyx_t_7 = 0;
           __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
           __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
-          if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 237, __pyx_L1_error)
+          if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 310, __pyx_L1_error)
           __Pyx_GOTREF(__pyx_t_6);
         }
-        __pyx_t_5 = PyFloat_FromDouble(__pyx_v_y); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 237, __pyx_L1_error)
+        __pyx_t_5 = PyFloat_FromDouble(__pyx_v_y); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 310, __pyx_L1_error)
         __Pyx_GOTREF(__pyx_t_5);
-        __pyx_t_4 = __Pyx_PyNumber_Subtract_object_float(__pyx_t_6, __pyx_t_5); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 237, __pyx_L1_error)
+        __pyx_t_4 = __Pyx_PyNumber_Subtract_object_float(__pyx_t_6, __pyx_t_5); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 310, __pyx_L1_error)
         __Pyx_GOTREF(__pyx_t_4);
         __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
         __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
-        __pyx_t_3 = __Pyx_PyFloat_AsDouble(__pyx_t_4); if (unlikely((__pyx_t_3 == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 237, __pyx_L1_error)
+        __pyx_t_3 = __Pyx_PyFloat_AsDouble(__pyx_t_4); if (unlikely((__pyx_t_3 == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 310, __pyx_L1_error)
         __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
         __pyx_v_y3 = __pyx_t_3;
       }
-      __pyx_L24:;
+      __pyx_L26:;
 
-      /* "cymodab.pyx":239
+      /* "cymodab.pyx":312
  *                 y3 = f(x3) - y
  * 
  *             threshold *= 0.5             # <<<<<<<<<<<<<<
@@ -4633,9 +5056,9 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
       __pyx_v_threshold = (__pyx_v_threshold * 0.5);
     }
-    __pyx_L21:;
+    __pyx_L23:;
 
-    /* "cymodab.pyx":241
+    /* "cymodab.pyx":314
  *             threshold *= 0.5
  * 
  *         ay3 = fabs(y3)             # <<<<<<<<<<<<<<
@@ -4644,7 +5067,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
     __pyx_v_ay3 = fabs(__pyx_v_y3);
 
-    /* "cymodab.pyx":242
+    /* "cymodab.pyx":315
  * 
  *         ay3 = fabs(y3)
  *         if not ay3 > epsy:  # Exit on y-convergence or NaN with a single branch on the hot path             # <<<<<<<<<<<<<<
@@ -4656,7 +5079,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
     if (__pyx_t_1) {
 
 
-      /* "cymodab.pyx":243
+      /* "cymodab.pyx":316
  *         ay3 = fabs(y3)
  *         if not ay3 > epsy:  # Exit on y-convergence or NaN with a single branch on the hot path
  *             if ay3 <= epsy:             # <<<<<<<<<<<<<<
@@ -4668,7 +5091,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
       if (__pyx_t_1) {
 
 
-        /* "cymodab.pyx":244
+        /* "cymodab.pyx":317
  *         if not ay3 > epsy:  # Exit on y-convergence or NaN with a single branch on the hot path
  *             if ay3 <= epsy:
  *                 return x3             # <<<<<<<<<<<<<<
@@ -4681,7 +5104,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
         }
         goto __pyx_L0;
 
-        /* "cymodab.pyx":243
+        /* "cymodab.pyx":316
  *         ay3 = fabs(y3)
  *         if not ay3 > epsy:  # Exit on y-convergence or NaN with a single branch on the hot path
  *             if ay3 <= epsy:             # <<<<<<<<<<<<<<
@@ -4690,7 +5113,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
       }
 
-      /* "cymodab.pyx":246
+      /* "cymodab.pyx":319
  *                 return x3
  *             # A NaN residual has no usable sign, so the bracket cannot be updated.
  *             return NAN             # <<<<<<<<<<<<<<
@@ -4703,7 +5126,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
       }
       goto __pyx_L0;
 
-      /* "cymodab.pyx":242
+      /* "cymodab.pyx":315
  * 
  *         ay3 = fabs(y3)
  *         if not ay3 > epsy:  # Exit on y-convergence or NaN with a single branch on the hot path             # <<<<<<<<<<<<<<
@@ -4712,7 +5135,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
     }
 
-    /* "cymodab.pyx":248
+    /* "cymodab.pyx":321
  *             return NAN
  * 
  *         if bisection:             # <<<<<<<<<<<<<<
@@ -4724,7 +5147,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
     if (__pyx_t_1) {
 
 
-      /* "cymodab.pyx":249
+      /* "cymodab.pyx":322
  * 
  *         if bisection:
  *             if same_sign(f1, y3):  # Same sign check             # <<<<<<<<<<<<<<
@@ -4736,7 +5159,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
       if (__pyx_t_1) {
 
 
-        /* "cymodab.pyx":250
+        /* "cymodab.pyx":323
  *         if bisection:
  *             if same_sign(f1, y3):  # Same sign check
  *                 xl, fl = x1, f1             # <<<<<<<<<<<<<<
@@ -4750,7 +5173,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
         __pyx_v_xl = __pyx_t_3;
         __pyx_v_fl = __pyx_t_2;
 
-        /* "cymodab.pyx":251
+        /* "cymodab.pyx":324
  *             if same_sign(f1, y3):  # Same sign check
  *                 xl, fl = x1, f1
  *                 x1, f1, last = x3, y3, 1             # <<<<<<<<<<<<<<
@@ -4767,17 +5190,17 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
         __pyx_v_f1 = __pyx_t_3;
         __pyx_v_last = __pyx_t_13;
 
-        /* "cymodab.pyx":249
+        /* "cymodab.pyx":322
  * 
  *         if bisection:
  *             if same_sign(f1, y3):  # Same sign check             # <<<<<<<<<<<<<<
  *                 xl, fl = x1, f1
  *                 x1, f1, last = x3, y3, 1
 */
-        goto __pyx_L28;
+        goto __pyx_L30;
       }
 
-      /* "cymodab.pyx":253
+      /* "cymodab.pyx":326
  *                 x1, f1, last = x3, y3, 1
  *             else:
  *                 xr, fr = x2, f2             # <<<<<<<<<<<<<<
@@ -4792,7 +5215,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
         __pyx_v_xr = __pyx_t_3;
         __pyx_v_fr = __pyx_t_2;
 
-        /* "cymodab.pyx":254
+        /* "cymodab.pyx":327
  *             else:
  *                 xr, fr = x2, f2
  *                 x2, f2, last = x3, y3, -1             # <<<<<<<<<<<<<<
@@ -4809,19 +5232,19 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
         __pyx_v_f2 = __pyx_t_3;
         __pyx_v_last = __pyx_t_13;
       }
-      __pyx_L28:;
+      __pyx_L30:;
 
-      /* "cymodab.pyx":248
+      /* "cymodab.pyx":321
  *             return NAN
  * 
  *         if bisection:             # <<<<<<<<<<<<<<
  *             if same_sign(f1, y3):  # Same sign check
  *                 xl, fl = x1, f1
 */
-      goto __pyx_L27;
+      goto __pyx_L29;
     }
 
-    /* "cymodab.pyx":256
+    /* "cymodab.pyx":329
  *                 x2, f2, last = x3, y3, -1
  *         else:
  *             yl, yr = f1, f2  # True residuals of the bracket before the update             # <<<<<<<<<<<<<<
@@ -4836,7 +5259,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
       __pyx_v_yl = __pyx_t_3;
       __pyx_v_yr = __pyx_t_2;
 
-      /* "cymodab.pyx":257
+      /* "cymodab.pyx":330
  *         else:
  *             yl, yr = f1, f2  # True residuals of the bracket before the update
  *             if same_sign(f1, y3):  # Same sign check             # <<<<<<<<<<<<<<
@@ -4848,7 +5271,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
       if (__pyx_t_1) {
 
 
-        /* "cymodab.pyx":258
+        /* "cymodab.pyx":331
  *             yl, yr = f1, f2  # True residuals of the bracket before the update
  *             if same_sign(f1, y3):  # Same sign check
  *                 if side == 1:             # <<<<<<<<<<<<<<
@@ -4860,7 +5283,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
         if (__pyx_t_1) {
 
 
-          /* "cymodab.pyx":259
+          /* "cymodab.pyx":332
  *             if same_sign(f1, y3):  # Same sign check
  *                 if side == 1:
  *                     y2 *= ab_factor(y3, y1)             # <<<<<<<<<<<<<<
@@ -4869,17 +5292,17 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
           __pyx_v_y2 = (__pyx_v_y2 * __pyx_f_7cymodab_ab_factor(__pyx_v_y3, __pyx_v_y1));
 
-          /* "cymodab.pyx":258
+          /* "cymodab.pyx":331
  *             yl, yr = f1, f2  # True residuals of the bracket before the update
  *             if same_sign(f1, y3):  # Same sign check
  *                 if side == 1:             # <<<<<<<<<<<<<<
  *                     y2 *= ab_factor(y3, y1)
  *                 elif not switching or ay3 <= PLATEAU_RATIO * fabs(yl):
 */
-          goto __pyx_L30;
+          goto __pyx_L32;
         }
 
-        /* "cymodab.pyx":260
+        /* "cymodab.pyx":333
  *                 if side == 1:
  *                     y2 *= ab_factor(y3, y1)
  *                 elif not switching or ay3 <= PLATEAU_RATIO * fabs(yl):             # <<<<<<<<<<<<<<
@@ -4894,18 +5317,18 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 
           __pyx_t_1 = __pyx_t_9;
 
-          goto __pyx_L31_bool_binop_done;
+          goto __pyx_L33_bool_binop_done;
         }
         __pyx_t_9 = (__pyx_v_ay3 <= (__pyx_v_PLATEAU_RATIO * fabs(__pyx_v_yl)));
 
 
         __pyx_t_1 = __pyx_t_9;
 
-        __pyx_L31_bool_binop_done:;
+        __pyx_L33_bool_binop_done:;
         if (__pyx_t_1) {
 
 
-          /* "cymodab.pyx":261
+          /* "cymodab.pyx":334
  *                     y2 *= ab_factor(y3, y1)
  *                 elif not switching or ay3 <= PLATEAU_RATIO * fabs(yl):
  *                     side = 1  # A switching bisection on a plateau starts the A&B phase afresh             # <<<<<<<<<<<<<<
@@ -4914,7 +5337,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
           __pyx_v_side = 1;
 
-          /* "cymodab.pyx":260
+          /* "cymodab.pyx":333
  *                 if side == 1:
  *                     y2 *= ab_factor(y3, y1)
  *                 elif not switching or ay3 <= PLATEAU_RATIO * fabs(yl):             # <<<<<<<<<<<<<<
@@ -4922,9 +5345,9 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
  *                 if x3 != x1:
 */
         }
-        __pyx_L30:;
+        __pyx_L32:;
 
-        /* "cymodab.pyx":262
+        /* "cymodab.pyx":335
  *                 elif not switching or ay3 <= PLATEAU_RATIO * fabs(yl):
  *                     side = 1  # A switching bisection on a plateau starts the A&B phase afresh
  *                 if x3 != x1:             # <<<<<<<<<<<<<<
@@ -4936,7 +5359,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
         if (__pyx_t_1) {
 
 
-          /* "cymodab.pyx":263
+          /* "cymodab.pyx":336
  *                     side = 1  # A switching bisection on a plateau starts the A&B phase afresh
  *                 if x3 != x1:
  *                     xl, fl = x1, f1             # <<<<<<<<<<<<<<
@@ -4950,7 +5373,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
           __pyx_v_xl = __pyx_t_2;
           __pyx_v_fl = __pyx_t_3;
 
-          /* "cymodab.pyx":262
+          /* "cymodab.pyx":335
  *                 elif not switching or ay3 <= PLATEAU_RATIO * fabs(yl):
  *                     side = 1  # A switching bisection on a plateau starts the A&B phase afresh
  *                 if x3 != x1:             # <<<<<<<<<<<<<<
@@ -4959,7 +5382,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
         }
 
-        /* "cymodab.pyx":264
+        /* "cymodab.pyx":337
  *                 if x3 != x1:
  *                     xl, fl = x1, f1
  *                 x1, y1, f1, last = x3, y3, y3, 1  # Also store the unmodified y1 value to be used for bisection fallback             # <<<<<<<<<<<<<<
@@ -4979,17 +5402,17 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
         __pyx_v_f1 = __pyx_t_14;
         __pyx_v_last = __pyx_t_13;
 
-        /* "cymodab.pyx":257
+        /* "cymodab.pyx":330
  *         else:
  *             yl, yr = f1, f2  # True residuals of the bracket before the update
  *             if same_sign(f1, y3):  # Same sign check             # <<<<<<<<<<<<<<
  *                 if side == 1:
  *                     y2 *= ab_factor(y3, y1)
 */
-        goto __pyx_L29;
+        goto __pyx_L31;
       }
 
-      /* "cymodab.pyx":266
+      /* "cymodab.pyx":339
  *                 x1, y1, f1, last = x3, y3, y3, 1  # Also store the unmodified y1 value to be used for bisection fallback
  *             else:
  *                 if side == -1:             # <<<<<<<<<<<<<<
@@ -5002,7 +5425,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
         if (__pyx_t_1) {
 
 
-          /* "cymodab.pyx":267
+          /* "cymodab.pyx":340
  *             else:
  *                 if side == -1:
  *                     y1 *= ab_factor(y3, y2)             # <<<<<<<<<<<<<<
@@ -5011,17 +5434,17 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
           __pyx_v_y1 = (__pyx_v_y1 * __pyx_f_7cymodab_ab_factor(__pyx_v_y3, __pyx_v_y2));
 
-          /* "cymodab.pyx":266
+          /* "cymodab.pyx":339
  *                 x1, y1, f1, last = x3, y3, y3, 1  # Also store the unmodified y1 value to be used for bisection fallback
  *             else:
  *                 if side == -1:             # <<<<<<<<<<<<<<
  *                     y1 *= ab_factor(y3, y2)
  *                 elif not switching or ay3 <= PLATEAU_RATIO * fabs(yr):
 */
-          goto __pyx_L34;
+          goto __pyx_L36;
         }
 
-        /* "cymodab.pyx":268
+        /* "cymodab.pyx":341
  *                 if side == -1:
  *                     y1 *= ab_factor(y3, y2)
  *                 elif not switching or ay3 <= PLATEAU_RATIO * fabs(yr):             # <<<<<<<<<<<<<<
@@ -5036,18 +5459,18 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 
           __pyx_t_1 = __pyx_t_9;
 
-          goto __pyx_L35_bool_binop_done;
+          goto __pyx_L37_bool_binop_done;
         }
         __pyx_t_9 = (__pyx_v_ay3 <= (__pyx_v_PLATEAU_RATIO * fabs(__pyx_v_yr)));
 
 
         __pyx_t_1 = __pyx_t_9;
 
-        __pyx_L35_bool_binop_done:;
+        __pyx_L37_bool_binop_done:;
         if (__pyx_t_1) {
 
 
-          /* "cymodab.pyx":269
+          /* "cymodab.pyx":342
  *                     y1 *= ab_factor(y3, y2)
  *                 elif not switching or ay3 <= PLATEAU_RATIO * fabs(yr):
  *                     side = -1  # A switching bisection on a plateau starts the A&B phase afresh             # <<<<<<<<<<<<<<
@@ -5056,7 +5479,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
           __pyx_v_side = -1;
 
-          /* "cymodab.pyx":268
+          /* "cymodab.pyx":341
  *                 if side == -1:
  *                     y1 *= ab_factor(y3, y2)
  *                 elif not switching or ay3 <= PLATEAU_RATIO * fabs(yr):             # <<<<<<<<<<<<<<
@@ -5064,9 +5487,9 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
  *                 if x3 != x2:
 */
         }
-        __pyx_L34:;
+        __pyx_L36:;
 
-        /* "cymodab.pyx":270
+        /* "cymodab.pyx":343
  *                 elif not switching or ay3 <= PLATEAU_RATIO * fabs(yr):
  *                     side = -1  # A switching bisection on a plateau starts the A&B phase afresh
  *                 if x3 != x2:             # <<<<<<<<<<<<<<
@@ -5078,7 +5501,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
         if (__pyx_t_1) {
 
 
-          /* "cymodab.pyx":271
+          /* "cymodab.pyx":344
  *                     side = -1  # A switching bisection on a plateau starts the A&B phase afresh
  *                 if x3 != x2:
  *                     xr, fr = x2, f2             # <<<<<<<<<<<<<<
@@ -5092,7 +5515,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
           __pyx_v_xr = __pyx_t_14;
           __pyx_v_fr = __pyx_t_2;
 
-          /* "cymodab.pyx":270
+          /* "cymodab.pyx":343
  *                 elif not switching or ay3 <= PLATEAU_RATIO * fabs(yr):
  *                     side = -1  # A switching bisection on a plateau starts the A&B phase afresh
  *                 if x3 != x2:             # <<<<<<<<<<<<<<
@@ -5101,7 +5524,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
         }
 
-        /* "cymodab.pyx":272
+        /* "cymodab.pyx":345
  *                 if x3 != x2:
  *                     xr, fr = x2, f2
  *                 x2, y2, f2, last = x3, y3, y3, -1  # Also store the unmodified y2 value to be used for bisection fallback             # <<<<<<<<<<<<<<
@@ -5121,9 +5544,9 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
         __pyx_v_f2 = __pyx_t_3;
         __pyx_v_last = __pyx_t_13;
       }
-      __pyx_L29:;
+      __pyx_L31:;
 
-      /* "cymodab.pyx":278
+      /* "cymodab.pyx":351
  *             # 4 times for no more than MAX_RESIDUAL_STEPS consecutive steps. Near a root where |f| grows as x^2, a 4x
  *             # smaller residual halves the distance to the root, as bisection does.
  *             if x2 - x1 > threshold:             # <<<<<<<<<<<<<<
@@ -5135,7 +5558,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
       if (__pyx_t_1) {
 
 
-        /* "cymodab.pyx":279
+        /* "cymodab.pyx":352
  *             # smaller residual halves the distance to the root, as bisection does.
  *             if x2 - x1 > threshold:
  *                 y_min = c_min(fabs(yl), fabs(yr))  # Best true residual of the bracket             # <<<<<<<<<<<<<<
@@ -5144,7 +5567,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
         __pyx_v_y_min = __pyx_f_7cymodab_c_min(fabs(__pyx_v_yl), fabs(__pyx_v_yr));
 
-        /* "cymodab.pyx":280
+        /* "cymodab.pyx":353
  *             if x2 - x1 > threshold:
  *                 y_min = c_min(fabs(yl), fabs(yr))  # Best true residual of the bracket
  *                 if 42.0 * ay3 < y_min:             # <<<<<<<<<<<<<<
@@ -5155,10 +5578,10 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 
         if (__pyx_t_1) {
 
-          goto __pyx_L39;
+          goto __pyx_L41;
         }
 
-        /* "cymodab.pyx":282
+        /* "cymodab.pyx":355
  *                 if 42.0 * ay3 < y_min:
  *                     pass  # Fast residual progress: needs no cap
  *                 elif residual_steps < MAX_RESIDUAL_STEPS and 4.0 * ay3 < y_min:             # <<<<<<<<<<<<<<
@@ -5173,18 +5596,18 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 
           __pyx_t_1 = __pyx_t_9;
 
-          goto __pyx_L40_bool_binop_done;
+          goto __pyx_L42_bool_binop_done;
         }
         __pyx_t_9 = ((4.0 * __pyx_v_ay3) < __pyx_v_y_min);
 
 
         __pyx_t_1 = __pyx_t_9;
 
-        __pyx_L40_bool_binop_done:;
+        __pyx_L42_bool_binop_done:;
         if (__pyx_t_1) {
 
 
-          /* "cymodab.pyx":283
+          /* "cymodab.pyx":356
  *                     pass  # Fast residual progress: needs no cap
  *                 elif residual_steps < MAX_RESIDUAL_STEPS and 4.0 * ay3 < y_min:
  *                     residual_steps += 1             # <<<<<<<<<<<<<<
@@ -5193,17 +5616,17 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
           __pyx_v_residual_steps = (__pyx_v_residual_steps + 1);
 
-          /* "cymodab.pyx":282
+          /* "cymodab.pyx":355
  *                 if 42.0 * ay3 < y_min:
  *                     pass  # Fast residual progress: needs no cap
  *                 elif residual_steps < MAX_RESIDUAL_STEPS and 4.0 * ay3 < y_min:             # <<<<<<<<<<<<<<
  *                     residual_steps += 1
  *                 else:
 */
-          goto __pyx_L39;
+          goto __pyx_L41;
         }
 
-        /* "cymodab.pyx":285
+        /* "cymodab.pyx":358
  *                     residual_steps += 1
  *                 else:
  *                     bisection = 1             # <<<<<<<<<<<<<<
@@ -5213,7 +5636,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
         /*else*/ {
           __pyx_v_bisection = 1;
 
-          /* "cymodab.pyx":286
+          /* "cymodab.pyx":359
  *                 else:
  *                     bisection = 1
  *                     side = 0             # <<<<<<<<<<<<<<
@@ -5222,7 +5645,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
           __pyx_v_side = 0;
 
-          /* "cymodab.pyx":287
+          /* "cymodab.pyx":360
  *                     bisection = 1
  *                     side = 0
  *                     margin *= 0.5             # <<<<<<<<<<<<<<
@@ -5231,7 +5654,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
           __pyx_v_margin = (__pyx_v_margin * 0.5);
 
-          /* "cymodab.pyx":288
+          /* "cymodab.pyx":361
  *                     side = 0
  *                     margin *= 0.5
  *                     residual_steps = 0             # <<<<<<<<<<<<<<
@@ -5240,19 +5663,19 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
 */
           __pyx_v_residual_steps = 0;
         }
-        __pyx_L39:;
+        __pyx_L41:;
 
-        /* "cymodab.pyx":278
+        /* "cymodab.pyx":351
  *             # 4 times for no more than MAX_RESIDUAL_STEPS consecutive steps. Near a root where |f| grows as x^2, a 4x
  *             # smaller residual halves the distance to the root, as bisection does.
  *             if x2 - x1 > threshold:             # <<<<<<<<<<<<<<
  *                 y_min = c_min(fabs(yl), fabs(yr))  # Best true residual of the bracket
  *                 if 42.0 * ay3 < y_min:
 */
-        goto __pyx_L38;
+        goto __pyx_L40;
       }
 
-      /* "cymodab.pyx":290
+      /* "cymodab.pyx":363
  *                     residual_steps = 0
  *             else:
  *                 residual_steps = 0             # <<<<<<<<<<<<<<
@@ -5262,13 +5685,13 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
       /*else*/ {
         __pyx_v_residual_steps = 0;
       }
-      __pyx_L38:;
+      __pyx_L40:;
     }
-    __pyx_L27:;
+    __pyx_L29:;
   }
 
 
-  /* "cymodab.pyx":291
+  /* "cymodab.pyx":364
  *             else:
  *                 residual_steps = 0
  *     return NAN             # <<<<<<<<<<<<<<
@@ -5281,7 +5704,7 @@ static double __pyx_f_7cymodab_modAB_root(PyObject *__pyx_v_f, double __pyx_v_x1
   }
   goto __pyx_L0;
 
-  /* "cymodab.pyx":124
+  /* "cymodab.pyx":190
  * 
  * 
  * cpdef double modAB_root(object f, double x1, double x2, double y=0.0,             # <<<<<<<<<<<<<<
@@ -5346,7 +5769,7 @@ PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 PyObject *__pyx_args, PyObject *__pyx_kwds
 #endif
 ); /*proto*/
-PyDoc_STRVAR(__pyx_doc_7cymodab_modAB_root, "\n    Finds the root of \"F(x) = 0\" within the interval [x1, x2]\n    with the specified precisions - absolute: aTol and relative: rTol,\n    using an improved version of the modified Anderson Bjork\047s method:\n        Ganchovski, N.; Smith, O.; Rackauckas, C.; Tomov, L.; Traykov, A.\n        Improvements to the Modified Anderson-Bjorck (modAB) Root-Finding Algorithm.\n        Algorithms 2026, 19, 332. https://doi.org/10.3390/a19050332\n    Additional fixes proposed by L. Tomov are applied in this version:\n        1. The secant point is clamped to the interval [x1, x2] before the X-convergence exit\n        2. The original function values y1 and y2 (without A&B corrections)\n           are stored for later use in bisection fallback\n    The overflow- and NaN-safe form of the interpolation lives in the shared\n    safeguards above; the switching test is written so that it cannot overflow.\n    The A&B phase adds two changes:\n        1. Rational correction: the A&B secant is corrected for curvature by a 3-point rational\n           model through the A&B-corrected bracket and the endpoint it most recently dropped,\n           with the step kept within 0.7 of the distance from the A&B secant point to the\n           nearer endpoint. The plain A&B secant is used when the curvature changes sign\n           within the bracket.\n        2. Closing step: an A&B point is kept at least epsx/2 away from the endpoint that was\n           just evaluated, so that one-sided convergence still closes the bracket.\n    F(x) must be continuous and sign(F(x1)) != sign(F(x2))\n    ");
+PyDoc_STRVAR(__pyx_doc_7cymodab_modAB_root, "\n    Finds the root of \"F(x) = 0\" within the interval [x1, x2]\n    with the specified precisions - absolute: aTol and relative: rTol,\n    using an improved version of the modified Anderson Bjork\047s method:\n        Ganchovski, N.; Smith, O.; Rackauckas, C.; Tomov, L.; Traykov, A.\n        Improvements to the Modified Anderson-Bjorck (modAB) Root-Finding Algorithm.\n        Algorithms 2026, 19, 332. https://doi.org/10.3390/a19050332\n    Additional fixes proposed by L. Tomov are applied in this version:\n        1. The secant point is clamped to the interval [x1, x2] before the X-convergence exit\n        2. The original function values y1 and y2 (without A&B corrections)\n           are stored for later use in bisection fallback\n    The overflow- and NaN-safe form of the interpolation lives in the shared\n    safeguards above; the switching test is written so that it cannot overflow.\n    The A&B phase adds two changes:\n        1. Rational correction: the A&B secant is corrected for curvature by a 4-point rational\n           model through the A&B-corrected bracket and the endpoints last dropped on each side\n           (3 points, with the endpoint most recently dropped, while one side has none yet),\n           with the step kept within 0.7 of the distance from the A&B secant point to the\n           nearer endpoint. The plain A&B secant is used when the curvature changes sign\n           within the bracket.\n        2. Closing step: an A&B point is kept at least epsx/2 away from the endpoint that was\n           just evaluated, so that one-sided convergence still closes the bracket.\n    F(x) must be continuous and sign(F(x1)) != sign(F(x2))\n    ");
 static PyMethodDef __pyx_mdef_7cymodab_1modAB_root = {"modAB_root", (PyCFunction)(void(*)(void))(__Pyx_PyCFunction_FastCallWithKeywords)__pyx_pw_7cymodab_1modAB_root, __Pyx_METH_FASTCALL|METH_KEYWORDS, __pyx_doc_7cymodab_modAB_root};
 static PyObject *__pyx_pw_7cymodab_1modAB_root(PyObject *__pyx_self, 
 #if CYTHON_VECTORCALL
@@ -5384,101 +5807,101 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
   {
     PyObject ** const __pyx_pyargnames[] = {&__pyx_mstate_global->__pyx_n_u_f,&__pyx_mstate_global->__pyx_n_u_x1,&__pyx_mstate_global->__pyx_n_u_x2,&__pyx_mstate_global->__pyx_n_u_y,&__pyx_mstate_global->__pyx_n_u_xtol,&__pyx_mstate_global->__pyx_n_u_ytol,&__pyx_mstate_global->__pyx_n_u_maxiter,0};
     const Py_ssize_t __pyx_kwds_len = (__pyx_kwds) ? __Pyx_NumKwargs_FASTCALL(__pyx_kwds) : 0;
-    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 124, __pyx_L3_error)
+    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 190, __pyx_L3_error)
     if (__pyx_kwds_len > 0) {
       switch (__pyx_nargs) {
         case  7:
         values[6] = __Pyx_ArgRef_FASTCALL(__pyx_args, 6);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[6])) __PYX_ERR(0, 124, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[6])) __PYX_ERR(0, 190, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  6:
         values[5] = __Pyx_ArgRef_FASTCALL(__pyx_args, 5);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[5])) __PYX_ERR(0, 124, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[5])) __PYX_ERR(0, 190, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  5:
         values[4] = __Pyx_ArgRef_FASTCALL(__pyx_args, 4);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[4])) __PYX_ERR(0, 124, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[4])) __PYX_ERR(0, 190, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  4:
         values[3] = __Pyx_ArgRef_FASTCALL(__pyx_args, 3);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[3])) __PYX_ERR(0, 124, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[3])) __PYX_ERR(0, 190, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  3:
         values[2] = __Pyx_ArgRef_FASTCALL(__pyx_args, 2);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[2])) __PYX_ERR(0, 124, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[2])) __PYX_ERR(0, 190, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  2:
         values[1] = __Pyx_ArgRef_FASTCALL(__pyx_args, 1);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 124, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 190, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  1:
         values[0] = __Pyx_ArgRef_FASTCALL(__pyx_args, 0);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 124, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 190, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  0: break;
         default: goto __pyx_L5_argtuple_error;
       }
       const Py_ssize_t kwd_pos_args = __pyx_nargs;
-      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "modAB_root", 0) < (0)) __PYX_ERR(0, 124, __pyx_L3_error)
+      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "modAB_root", 0) < (0)) __PYX_ERR(0, 190, __pyx_L3_error)
       for (Py_ssize_t i = __pyx_nargs; i < 3; i++) {
-        if (unlikely(!values[i])) { __Pyx_RaiseArgtupleInvalid("modAB_root", 0, 3, 7, i); __PYX_ERR(0, 124, __pyx_L3_error) }
+        if (unlikely(!values[i])) { __Pyx_RaiseArgtupleInvalid("modAB_root", 0, 3, 7, i); __PYX_ERR(0, 190, __pyx_L3_error) }
       }
     } else {
       switch (__pyx_nargs) {
         case  7:
         values[6] = __Pyx_ArgRef_FASTCALL(__pyx_args, 6);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[6])) __PYX_ERR(0, 124, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[6])) __PYX_ERR(0, 190, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  6:
         values[5] = __Pyx_ArgRef_FASTCALL(__pyx_args, 5);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[5])) __PYX_ERR(0, 124, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[5])) __PYX_ERR(0, 190, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  5:
         values[4] = __Pyx_ArgRef_FASTCALL(__pyx_args, 4);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[4])) __PYX_ERR(0, 124, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[4])) __PYX_ERR(0, 190, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  4:
         values[3] = __Pyx_ArgRef_FASTCALL(__pyx_args, 3);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[3])) __PYX_ERR(0, 124, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[3])) __PYX_ERR(0, 190, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  3:
         values[2] = __Pyx_ArgRef_FASTCALL(__pyx_args, 2);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[2])) __PYX_ERR(0, 124, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[2])) __PYX_ERR(0, 190, __pyx_L3_error)
         values[1] = __Pyx_ArgRef_FASTCALL(__pyx_args, 1);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 124, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 190, __pyx_L3_error)
         values[0] = __Pyx_ArgRef_FASTCALL(__pyx_args, 0);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 124, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 190, __pyx_L3_error)
         break;
         default: goto __pyx_L5_argtuple_error;
       }
     }
     __pyx_v_f = values[0];
-    __pyx_v_x1 = __Pyx_PyFloat_AsDouble(values[1]); if (unlikely((__pyx_v_x1 == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 124, __pyx_L3_error)
-    __pyx_v_x2 = __Pyx_PyFloat_AsDouble(values[2]); if (unlikely((__pyx_v_x2 == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 124, __pyx_L3_error)
+    __pyx_v_x1 = __Pyx_PyFloat_AsDouble(values[1]); if (unlikely((__pyx_v_x1 == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 190, __pyx_L3_error)
+    __pyx_v_x2 = __Pyx_PyFloat_AsDouble(values[2]); if (unlikely((__pyx_v_x2 == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 190, __pyx_L3_error)
     if (values[3]) {
-      __pyx_v_y = __Pyx_PyFloat_AsDouble(values[3]); if (unlikely((__pyx_v_y == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 124, __pyx_L3_error)
+      __pyx_v_y = __Pyx_PyFloat_AsDouble(values[3]); if (unlikely((__pyx_v_y == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 190, __pyx_L3_error)
     } else {
       __pyx_v_y = ((double)0.0);
     }
     if (values[4]) {
-      __pyx_v_xtol = __Pyx_PyFloat_AsDouble(values[4]); if (unlikely((__pyx_v_xtol == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 125, __pyx_L3_error)
+      __pyx_v_xtol = __Pyx_PyFloat_AsDouble(values[4]); if (unlikely((__pyx_v_xtol == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 191, __pyx_L3_error)
     } else {
       __pyx_v_xtol = ((double)1e-14);
     }
     if (values[5]) {
-      __pyx_v_ytol = __Pyx_PyFloat_AsDouble(values[5]); if (unlikely((__pyx_v_ytol == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 125, __pyx_L3_error)
+      __pyx_v_ytol = __Pyx_PyFloat_AsDouble(values[5]); if (unlikely((__pyx_v_ytol == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 191, __pyx_L3_error)
     } else {
       __pyx_v_ytol = ((double)0.0);
     }
     if (values[6]) {
-      __pyx_v_maxiter = __Pyx_PyLong_As_int(values[6]); if (unlikely((__pyx_v_maxiter == (int)-1) && PyErr_Occurred())) __PYX_ERR(0, 125, __pyx_L3_error)
+      __pyx_v_maxiter = __Pyx_PyLong_As_int(values[6]); if (unlikely((__pyx_v_maxiter == (int)-1) && PyErr_Occurred())) __PYX_ERR(0, 191, __pyx_L3_error)
     } else {
       __pyx_v_maxiter = ((int)0xC8);
     }
   }
   goto __pyx_L6_skip;
   __pyx_L5_argtuple_error:;
-  __Pyx_RaiseArgtupleInvalid("modAB_root", 0, 3, 7, __pyx_nargs); __PYX_ERR(0, 124, __pyx_L3_error)
+  __Pyx_RaiseArgtupleInvalid("modAB_root", 0, 3, 7, __pyx_nargs); __PYX_ERR(0, 190, __pyx_L3_error)
   __pyx_L6_skip:;
   goto __pyx_L4_argument_unpacking_done;
   __pyx_L3_error:;
@@ -5520,8 +5943,8 @@ static PyObject *__pyx_pf_7cymodab_modAB_root(CYTHON_UNUSED PyObject *__pyx_self
   __pyx_t_2.xtol = __pyx_v_xtol;
   __pyx_t_2.ytol = __pyx_v_ytol;
   __pyx_t_2.maxiter = __pyx_v_maxiter;
-  __pyx_t_1 = __pyx_f_7cymodab_modAB_root(__pyx_v_f, __pyx_v_x1, __pyx_v_x2, 1, &__pyx_t_2); if (unlikely(__pyx_t_1 == ((double)-1) && PyErr_Occurred())) __PYX_ERR(0, 124, __pyx_L1_error)
-  __pyx_t_3 = PyFloat_FromDouble(__pyx_t_1); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 124, __pyx_L1_error)
+  __pyx_t_1 = __pyx_f_7cymodab_modAB_root(__pyx_v_f, __pyx_v_x1, __pyx_v_x2, 1, &__pyx_t_2); if (unlikely(__pyx_t_1 == ((double)-1) && PyErr_Occurred())) __PYX_ERR(0, 190, __pyx_L1_error)
+  __pyx_t_3 = PyFloat_FromDouble(__pyx_t_1); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 190, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
 
   {
@@ -5546,7 +5969,7 @@ static PyObject *__pyx_pf_7cymodab_modAB_root(CYTHON_UNUSED PyObject *__pyx_self
   return __pyx_r;
 }
 
-/* "cymodab.pyx":303
+/* "cymodab.pyx":376
  * # ---------------------------------------------------------------------------
  * 
  * cpdef bint t_same_sign(double x, double y):             # <<<<<<<<<<<<<<
@@ -5564,7 +5987,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
 static int __pyx_f_7cymodab_t_same_sign(double __pyx_v_x, double __pyx_v_y, CYTHON_UNUSED int __pyx_skip_dispatch) {
   int __pyx_r;
 
-  /* "cymodab.pyx":304
+  /* "cymodab.pyx":377
  * 
  * cpdef bint t_same_sign(double x, double y):
  *     return same_sign(x, y)             # <<<<<<<<<<<<<<
@@ -5577,7 +6000,7 @@ static int __pyx_f_7cymodab_t_same_sign(double __pyx_v_x, double __pyx_v_y, CYTH
   }
   goto __pyx_L0;
 
-  /* "cymodab.pyx":303
+  /* "cymodab.pyx":376
  * # ---------------------------------------------------------------------------
  * 
  * cpdef bint t_same_sign(double x, double y):             # <<<<<<<<<<<<<<
@@ -5631,39 +6054,39 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
   {
     PyObject ** const __pyx_pyargnames[] = {&__pyx_mstate_global->__pyx_n_u_x,&__pyx_mstate_global->__pyx_n_u_y,0};
     const Py_ssize_t __pyx_kwds_len = (__pyx_kwds) ? __Pyx_NumKwargs_FASTCALL(__pyx_kwds) : 0;
-    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 303, __pyx_L3_error)
+    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 376, __pyx_L3_error)
     if (__pyx_kwds_len > 0) {
       switch (__pyx_nargs) {
         case  2:
         values[1] = __Pyx_ArgRef_FASTCALL(__pyx_args, 1);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 303, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 376, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  1:
         values[0] = __Pyx_ArgRef_FASTCALL(__pyx_args, 0);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 303, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 376, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  0: break;
         default: goto __pyx_L5_argtuple_error;
       }
       const Py_ssize_t kwd_pos_args = __pyx_nargs;
-      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "t_same_sign", 0) < (0)) __PYX_ERR(0, 303, __pyx_L3_error)
+      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "t_same_sign", 0) < (0)) __PYX_ERR(0, 376, __pyx_L3_error)
       for (Py_ssize_t i = __pyx_nargs; i < 2; i++) {
-        if (unlikely(!values[i])) { __Pyx_RaiseArgtupleInvalid("t_same_sign", 1, 2, 2, i); __PYX_ERR(0, 303, __pyx_L3_error) }
+        if (unlikely(!values[i])) { __Pyx_RaiseArgtupleInvalid("t_same_sign", 1, 2, 2, i); __PYX_ERR(0, 376, __pyx_L3_error) }
       }
     } else if (unlikely(__pyx_nargs != 2)) {
       goto __pyx_L5_argtuple_error;
     } else {
       values[0] = __Pyx_ArgRef_FASTCALL(__pyx_args, 0);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 303, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 376, __pyx_L3_error)
       values[1] = __Pyx_ArgRef_FASTCALL(__pyx_args, 1);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 303, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 376, __pyx_L3_error)
     }
-    __pyx_v_x = __Pyx_PyFloat_AsDouble(values[0]); if (unlikely((__pyx_v_x == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 303, __pyx_L3_error)
-    __pyx_v_y = __Pyx_PyFloat_AsDouble(values[1]); if (unlikely((__pyx_v_y == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 303, __pyx_L3_error)
+    __pyx_v_x = __Pyx_PyFloat_AsDouble(values[0]); if (unlikely((__pyx_v_x == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 376, __pyx_L3_error)
+    __pyx_v_y = __Pyx_PyFloat_AsDouble(values[1]); if (unlikely((__pyx_v_y == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 376, __pyx_L3_error)
   }
   goto __pyx_L6_skip;
   __pyx_L5_argtuple_error:;
-  __Pyx_RaiseArgtupleInvalid("t_same_sign", 1, 2, 2, __pyx_nargs); __PYX_ERR(0, 303, __pyx_L3_error)
+  __Pyx_RaiseArgtupleInvalid("t_same_sign", 1, 2, 2, __pyx_nargs); __PYX_ERR(0, 376, __pyx_L3_error)
   __pyx_L6_skip:;
   goto __pyx_L4_argument_unpacking_done;
   __pyx_L3_error:;
@@ -5695,8 +6118,8 @@ static PyObject *__pyx_pf_7cymodab_2t_same_sign(CYTHON_UNUSED PyObject *__pyx_se
   const char *__pyx_filename = NULL;
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("t_same_sign", 0);
-  __pyx_t_1 = __pyx_f_7cymodab_t_same_sign(__pyx_v_x, __pyx_v_y, 1); if (unlikely(__pyx_t_1 == ((int)-1) && PyErr_Occurred())) __PYX_ERR(0, 303, __pyx_L1_error)
-  __pyx_t_2 = __Pyx_PyBool_FromLong(__pyx_t_1); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 303, __pyx_L1_error)
+  __pyx_t_1 = __pyx_f_7cymodab_t_same_sign(__pyx_v_x, __pyx_v_y, 1); if (unlikely(__pyx_t_1 == ((int)-1) && PyErr_Occurred())) __PYX_ERR(0, 376, __pyx_L1_error)
+  __pyx_t_2 = __Pyx_PyBool_FromLong(__pyx_t_1); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 376, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
 
   {
@@ -5721,7 +6144,7 @@ static PyObject *__pyx_pf_7cymodab_2t_same_sign(CYTHON_UNUSED PyObject *__pyx_se
   return __pyx_r;
 }
 
-/* "cymodab.pyx":306
+/* "cymodab.pyx":379
  *     return same_sign(x, y)
  * 
  * cpdef double t_safe_midpoint(double x1, double x2):             # <<<<<<<<<<<<<<
@@ -5739,7 +6162,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
 static double __pyx_f_7cymodab_t_safe_midpoint(double __pyx_v_x1, double __pyx_v_x2, CYTHON_UNUSED int __pyx_skip_dispatch) {
   double __pyx_r;
 
-  /* "cymodab.pyx":307
+  /* "cymodab.pyx":380
  * 
  * cpdef double t_safe_midpoint(double x1, double x2):
  *     return safe_midpoint(x1, x2)             # <<<<<<<<<<<<<<
@@ -5752,7 +6175,7 @@ static double __pyx_f_7cymodab_t_safe_midpoint(double __pyx_v_x1, double __pyx_v
   }
   goto __pyx_L0;
 
-  /* "cymodab.pyx":306
+  /* "cymodab.pyx":379
  *     return same_sign(x, y)
  * 
  * cpdef double t_safe_midpoint(double x1, double x2):             # <<<<<<<<<<<<<<
@@ -5806,39 +6229,39 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
   {
     PyObject ** const __pyx_pyargnames[] = {&__pyx_mstate_global->__pyx_n_u_x1,&__pyx_mstate_global->__pyx_n_u_x2,0};
     const Py_ssize_t __pyx_kwds_len = (__pyx_kwds) ? __Pyx_NumKwargs_FASTCALL(__pyx_kwds) : 0;
-    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 306, __pyx_L3_error)
+    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 379, __pyx_L3_error)
     if (__pyx_kwds_len > 0) {
       switch (__pyx_nargs) {
         case  2:
         values[1] = __Pyx_ArgRef_FASTCALL(__pyx_args, 1);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 306, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 379, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  1:
         values[0] = __Pyx_ArgRef_FASTCALL(__pyx_args, 0);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 306, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 379, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  0: break;
         default: goto __pyx_L5_argtuple_error;
       }
       const Py_ssize_t kwd_pos_args = __pyx_nargs;
-      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "t_safe_midpoint", 0) < (0)) __PYX_ERR(0, 306, __pyx_L3_error)
+      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "t_safe_midpoint", 0) < (0)) __PYX_ERR(0, 379, __pyx_L3_error)
       for (Py_ssize_t i = __pyx_nargs; i < 2; i++) {
-        if (unlikely(!values[i])) { __Pyx_RaiseArgtupleInvalid("t_safe_midpoint", 1, 2, 2, i); __PYX_ERR(0, 306, __pyx_L3_error) }
+        if (unlikely(!values[i])) { __Pyx_RaiseArgtupleInvalid("t_safe_midpoint", 1, 2, 2, i); __PYX_ERR(0, 379, __pyx_L3_error) }
       }
     } else if (unlikely(__pyx_nargs != 2)) {
       goto __pyx_L5_argtuple_error;
     } else {
       values[0] = __Pyx_ArgRef_FASTCALL(__pyx_args, 0);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 306, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 379, __pyx_L3_error)
       values[1] = __Pyx_ArgRef_FASTCALL(__pyx_args, 1);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 306, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 379, __pyx_L3_error)
     }
-    __pyx_v_x1 = __Pyx_PyFloat_AsDouble(values[0]); if (unlikely((__pyx_v_x1 == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 306, __pyx_L3_error)
-    __pyx_v_x2 = __Pyx_PyFloat_AsDouble(values[1]); if (unlikely((__pyx_v_x2 == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 306, __pyx_L3_error)
+    __pyx_v_x1 = __Pyx_PyFloat_AsDouble(values[0]); if (unlikely((__pyx_v_x1 == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 379, __pyx_L3_error)
+    __pyx_v_x2 = __Pyx_PyFloat_AsDouble(values[1]); if (unlikely((__pyx_v_x2 == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 379, __pyx_L3_error)
   }
   goto __pyx_L6_skip;
   __pyx_L5_argtuple_error:;
-  __Pyx_RaiseArgtupleInvalid("t_safe_midpoint", 1, 2, 2, __pyx_nargs); __PYX_ERR(0, 306, __pyx_L3_error)
+  __Pyx_RaiseArgtupleInvalid("t_safe_midpoint", 1, 2, 2, __pyx_nargs); __PYX_ERR(0, 379, __pyx_L3_error)
   __pyx_L6_skip:;
   goto __pyx_L4_argument_unpacking_done;
   __pyx_L3_error:;
@@ -5870,8 +6293,8 @@ static PyObject *__pyx_pf_7cymodab_4t_safe_midpoint(CYTHON_UNUSED PyObject *__py
   const char *__pyx_filename = NULL;
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("t_safe_midpoint", 0);
-  __pyx_t_1 = __pyx_f_7cymodab_t_safe_midpoint(__pyx_v_x1, __pyx_v_x2, 1); if (unlikely(__pyx_t_1 == ((double)-1) && PyErr_Occurred())) __PYX_ERR(0, 306, __pyx_L1_error)
-  __pyx_t_2 = PyFloat_FromDouble(__pyx_t_1); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 306, __pyx_L1_error)
+  __pyx_t_1 = __pyx_f_7cymodab_t_safe_midpoint(__pyx_v_x1, __pyx_v_x2, 1); if (unlikely(__pyx_t_1 == ((double)-1) && PyErr_Occurred())) __PYX_ERR(0, 379, __pyx_L1_error)
+  __pyx_t_2 = PyFloat_FromDouble(__pyx_t_1); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 379, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
 
   {
@@ -5896,7 +6319,7 @@ static PyObject *__pyx_pf_7cymodab_4t_safe_midpoint(CYTHON_UNUSED PyObject *__py
   return __pyx_r;
 }
 
-/* "cymodab.pyx":309
+/* "cymodab.pyx":382
  *     return safe_midpoint(x1, x2)
  * 
  * cpdef double t_safe_secant(double x1, double y1, double x2, double y2):             # <<<<<<<<<<<<<<
@@ -5913,7 +6336,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
 static double __pyx_f_7cymodab_t_safe_secant(double __pyx_v_x1, double __pyx_v_y1, double __pyx_v_x2, double __pyx_v_y2, CYTHON_UNUSED int __pyx_skip_dispatch) {
   double __pyx_r;
 
-  /* "cymodab.pyx":310
+  /* "cymodab.pyx":383
  * 
  * cpdef double t_safe_secant(double x1, double y1, double x2, double y2):
  *     return safe_secant(x1, y1, x2, y2)             # <<<<<<<<<<<<<<
@@ -5924,7 +6347,7 @@ static double __pyx_f_7cymodab_t_safe_secant(double __pyx_v_x1, double __pyx_v_y
   }
   goto __pyx_L0;
 
-  /* "cymodab.pyx":309
+  /* "cymodab.pyx":382
  *     return safe_midpoint(x1, x2)
  * 
  * cpdef double t_safe_secant(double x1, double y1, double x2, double y2):             # <<<<<<<<<<<<<<
@@ -5979,53 +6402,53 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
   {
     PyObject ** const __pyx_pyargnames[] = {&__pyx_mstate_global->__pyx_n_u_x1,&__pyx_mstate_global->__pyx_n_u_y1,&__pyx_mstate_global->__pyx_n_u_x2,&__pyx_mstate_global->__pyx_n_u_y2,0};
     const Py_ssize_t __pyx_kwds_len = (__pyx_kwds) ? __Pyx_NumKwargs_FASTCALL(__pyx_kwds) : 0;
-    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 309, __pyx_L3_error)
+    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 382, __pyx_L3_error)
     if (__pyx_kwds_len > 0) {
       switch (__pyx_nargs) {
         case  4:
         values[3] = __Pyx_ArgRef_FASTCALL(__pyx_args, 3);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[3])) __PYX_ERR(0, 309, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[3])) __PYX_ERR(0, 382, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  3:
         values[2] = __Pyx_ArgRef_FASTCALL(__pyx_args, 2);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[2])) __PYX_ERR(0, 309, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[2])) __PYX_ERR(0, 382, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  2:
         values[1] = __Pyx_ArgRef_FASTCALL(__pyx_args, 1);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 309, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 382, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  1:
         values[0] = __Pyx_ArgRef_FASTCALL(__pyx_args, 0);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 309, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 382, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  0: break;
         default: goto __pyx_L5_argtuple_error;
       }
       const Py_ssize_t kwd_pos_args = __pyx_nargs;
-      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "t_safe_secant", 0) < (0)) __PYX_ERR(0, 309, __pyx_L3_error)
+      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "t_safe_secant", 0) < (0)) __PYX_ERR(0, 382, __pyx_L3_error)
       for (Py_ssize_t i = __pyx_nargs; i < 4; i++) {
-        if (unlikely(!values[i])) { __Pyx_RaiseArgtupleInvalid("t_safe_secant", 1, 4, 4, i); __PYX_ERR(0, 309, __pyx_L3_error) }
+        if (unlikely(!values[i])) { __Pyx_RaiseArgtupleInvalid("t_safe_secant", 1, 4, 4, i); __PYX_ERR(0, 382, __pyx_L3_error) }
       }
     } else if (unlikely(__pyx_nargs != 4)) {
       goto __pyx_L5_argtuple_error;
     } else {
       values[0] = __Pyx_ArgRef_FASTCALL(__pyx_args, 0);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 309, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 382, __pyx_L3_error)
       values[1] = __Pyx_ArgRef_FASTCALL(__pyx_args, 1);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 309, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 382, __pyx_L3_error)
       values[2] = __Pyx_ArgRef_FASTCALL(__pyx_args, 2);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[2])) __PYX_ERR(0, 309, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[2])) __PYX_ERR(0, 382, __pyx_L3_error)
       values[3] = __Pyx_ArgRef_FASTCALL(__pyx_args, 3);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[3])) __PYX_ERR(0, 309, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[3])) __PYX_ERR(0, 382, __pyx_L3_error)
     }
-    __pyx_v_x1 = __Pyx_PyFloat_AsDouble(values[0]); if (unlikely((__pyx_v_x1 == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 309, __pyx_L3_error)
-    __pyx_v_y1 = __Pyx_PyFloat_AsDouble(values[1]); if (unlikely((__pyx_v_y1 == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 309, __pyx_L3_error)
-    __pyx_v_x2 = __Pyx_PyFloat_AsDouble(values[2]); if (unlikely((__pyx_v_x2 == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 309, __pyx_L3_error)
-    __pyx_v_y2 = __Pyx_PyFloat_AsDouble(values[3]); if (unlikely((__pyx_v_y2 == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 309, __pyx_L3_error)
+    __pyx_v_x1 = __Pyx_PyFloat_AsDouble(values[0]); if (unlikely((__pyx_v_x1 == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 382, __pyx_L3_error)
+    __pyx_v_y1 = __Pyx_PyFloat_AsDouble(values[1]); if (unlikely((__pyx_v_y1 == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 382, __pyx_L3_error)
+    __pyx_v_x2 = __Pyx_PyFloat_AsDouble(values[2]); if (unlikely((__pyx_v_x2 == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 382, __pyx_L3_error)
+    __pyx_v_y2 = __Pyx_PyFloat_AsDouble(values[3]); if (unlikely((__pyx_v_y2 == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 382, __pyx_L3_error)
   }
   goto __pyx_L6_skip;
   __pyx_L5_argtuple_error:;
-  __Pyx_RaiseArgtupleInvalid("t_safe_secant", 1, 4, 4, __pyx_nargs); __PYX_ERR(0, 309, __pyx_L3_error)
+  __Pyx_RaiseArgtupleInvalid("t_safe_secant", 1, 4, 4, __pyx_nargs); __PYX_ERR(0, 382, __pyx_L3_error)
   __pyx_L6_skip:;
   goto __pyx_L4_argument_unpacking_done;
   __pyx_L3_error:;
@@ -6059,8 +6482,8 @@ static PyObject *__pyx_pf_7cymodab_6t_safe_secant(CYTHON_UNUSED PyObject *__pyx_
   const char *__pyx_filename = NULL;
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("t_safe_secant", 0);
-  __pyx_t_1 = __pyx_f_7cymodab_t_safe_secant(__pyx_v_x1, __pyx_v_y1, __pyx_v_x2, __pyx_v_y2, 1); if (unlikely(__pyx_t_1 == ((double)-1) && PyErr_Occurred())) __PYX_ERR(0, 309, __pyx_L1_error)
-  __pyx_t_2 = PyFloat_FromDouble(__pyx_t_1); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 309, __pyx_L1_error)
+  __pyx_t_1 = __pyx_f_7cymodab_t_safe_secant(__pyx_v_x1, __pyx_v_y1, __pyx_v_x2, __pyx_v_y2, 1); if (unlikely(__pyx_t_1 == ((double)-1) && PyErr_Occurred())) __PYX_ERR(0, 382, __pyx_L1_error)
+  __pyx_t_2 = PyFloat_FromDouble(__pyx_t_1); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 382, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
 
   {
@@ -6430,64 +6853,64 @@ __Pyx_RefNannySetupContext("PyInit_cymodab", 0);
   if (__Pyx_InitAfterSharedUtility() < (0)) __PYX_ERR(0, 1, __pyx_L1_error)
   /*--- Execution code ---*/
 
-  /* "cymodab.pyx":124
+  /* "cymodab.pyx":190
  * 
  * 
  * cpdef double modAB_root(object f, double x1, double x2, double y=0.0,             # <<<<<<<<<<<<<<
  *                          double xtol=1e-14, double ytol=0.0, int maxiter=200):
  *     """
 */
-  __pyx_t_2 = __Pyx_CyFunction_New(&__pyx_mdef_7cymodab_1modAB_root, 0, __pyx_mstate_global->__pyx_n_u_modAB_root, NULL, __pyx_mstate_global->__pyx_n_u_cymodab, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[0])); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 124, __pyx_L1_error)
+  __pyx_t_2 = __Pyx_CyFunction_New(&__pyx_mdef_7cymodab_1modAB_root, 0, __pyx_mstate_global->__pyx_n_u_modAB_root, NULL, __pyx_mstate_global->__pyx_n_u_cymodab, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[0])); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 190, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
   #if CYTHON_COMPILING_IN_CPYTHON && PY_VERSION_HEX >= 0x030E0000
   PyUnstable_Object_EnableDeferredRefcount(__pyx_t_2);
   #endif
   __Pyx_CyFunction_SetDefaultsTuple(__pyx_t_2, __pyx_mstate_global->__pyx_tuple[0]);
-  if (PyDict_SetItem(__pyx_mstate_global->__pyx_d, __pyx_mstate_global->__pyx_n_u_modAB_root, __pyx_t_2) < (0)) __PYX_ERR(0, 124, __pyx_L1_error)
+  if (PyDict_SetItem(__pyx_mstate_global->__pyx_d, __pyx_mstate_global->__pyx_n_u_modAB_root, __pyx_t_2) < (0)) __PYX_ERR(0, 190, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
 
-  /* "cymodab.pyx":303
+  /* "cymodab.pyx":376
  * # ---------------------------------------------------------------------------
  * 
  * cpdef bint t_same_sign(double x, double y):             # <<<<<<<<<<<<<<
  *     return same_sign(x, y)
  * 
 */
-  __pyx_t_2 = __Pyx_CyFunction_New(&__pyx_mdef_7cymodab_3t_same_sign, 0, __pyx_mstate_global->__pyx_n_u_t_same_sign, NULL, __pyx_mstate_global->__pyx_n_u_cymodab, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[1])); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 303, __pyx_L1_error)
+  __pyx_t_2 = __Pyx_CyFunction_New(&__pyx_mdef_7cymodab_3t_same_sign, 0, __pyx_mstate_global->__pyx_n_u_t_same_sign, NULL, __pyx_mstate_global->__pyx_n_u_cymodab, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[1])); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 376, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
   #if CYTHON_COMPILING_IN_CPYTHON && PY_VERSION_HEX >= 0x030E0000
   PyUnstable_Object_EnableDeferredRefcount(__pyx_t_2);
   #endif
-  if (PyDict_SetItem(__pyx_mstate_global->__pyx_d, __pyx_mstate_global->__pyx_n_u_t_same_sign, __pyx_t_2) < (0)) __PYX_ERR(0, 303, __pyx_L1_error)
+  if (PyDict_SetItem(__pyx_mstate_global->__pyx_d, __pyx_mstate_global->__pyx_n_u_t_same_sign, __pyx_t_2) < (0)) __PYX_ERR(0, 376, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
 
-  /* "cymodab.pyx":306
+  /* "cymodab.pyx":379
  *     return same_sign(x, y)
  * 
  * cpdef double t_safe_midpoint(double x1, double x2):             # <<<<<<<<<<<<<<
  *     return safe_midpoint(x1, x2)
  * 
 */
-  __pyx_t_2 = __Pyx_CyFunction_New(&__pyx_mdef_7cymodab_5t_safe_midpoint, 0, __pyx_mstate_global->__pyx_n_u_t_safe_midpoint, NULL, __pyx_mstate_global->__pyx_n_u_cymodab, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[2])); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 306, __pyx_L1_error)
+  __pyx_t_2 = __Pyx_CyFunction_New(&__pyx_mdef_7cymodab_5t_safe_midpoint, 0, __pyx_mstate_global->__pyx_n_u_t_safe_midpoint, NULL, __pyx_mstate_global->__pyx_n_u_cymodab, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[2])); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 379, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
   #if CYTHON_COMPILING_IN_CPYTHON && PY_VERSION_HEX >= 0x030E0000
   PyUnstable_Object_EnableDeferredRefcount(__pyx_t_2);
   #endif
-  if (PyDict_SetItem(__pyx_mstate_global->__pyx_d, __pyx_mstate_global->__pyx_n_u_t_safe_midpoint, __pyx_t_2) < (0)) __PYX_ERR(0, 306, __pyx_L1_error)
+  if (PyDict_SetItem(__pyx_mstate_global->__pyx_d, __pyx_mstate_global->__pyx_n_u_t_safe_midpoint, __pyx_t_2) < (0)) __PYX_ERR(0, 379, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
 
-  /* "cymodab.pyx":309
+  /* "cymodab.pyx":382
  *     return safe_midpoint(x1, x2)
  * 
  * cpdef double t_safe_secant(double x1, double y1, double x2, double y2):             # <<<<<<<<<<<<<<
  *     return safe_secant(x1, y1, x2, y2)
 */
-  __pyx_t_2 = __Pyx_CyFunction_New(&__pyx_mdef_7cymodab_7t_safe_secant, 0, __pyx_mstate_global->__pyx_n_u_t_safe_secant, NULL, __pyx_mstate_global->__pyx_n_u_cymodab, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[3])); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 309, __pyx_L1_error)
+  __pyx_t_2 = __Pyx_CyFunction_New(&__pyx_mdef_7cymodab_7t_safe_secant, 0, __pyx_mstate_global->__pyx_n_u_t_safe_secant, NULL, __pyx_mstate_global->__pyx_n_u_cymodab, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[3])); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 382, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
   #if CYTHON_COMPILING_IN_CPYTHON && PY_VERSION_HEX >= 0x030E0000
   PyUnstable_Object_EnableDeferredRefcount(__pyx_t_2);
   #endif
-  if (PyDict_SetItem(__pyx_mstate_global->__pyx_d, __pyx_mstate_global->__pyx_n_u_t_safe_secant, __pyx_t_2) < (0)) __PYX_ERR(0, 309, __pyx_L1_error)
+  if (PyDict_SetItem(__pyx_mstate_global->__pyx_d, __pyx_mstate_global->__pyx_n_u_t_safe_secant, __pyx_t_2) < (0)) __PYX_ERR(0, 382, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
 
   /* "cymodab.pyx":1
@@ -6556,7 +6979,7 @@ static int __Pyx_InitCachedConstants(__pyx_mstatetype *__pyx_mstate) {
   CYTHON_UNUSED_VAR(__pyx_mstate);
   __Pyx_RefNannySetupContext("__Pyx_InitCachedConstants", 0);
 
-  /* "cymodab.pyx":124
+  /* "cymodab.pyx":190
  * 
  * 
  * cpdef double modAB_root(object f, double x1, double x2, double y=0.0,             # <<<<<<<<<<<<<<
@@ -6565,7 +6988,7 @@ static int __Pyx_InitCachedConstants(__pyx_mstatetype *__pyx_mstate) {
 */
   {
     PyObject* __pyx_temp[4] = {__pyx_mstate_global->__pyx_float_0_0, __pyx_mstate_global->__pyx_float_1eneg_14, __pyx_mstate_global->__pyx_float_0_0, __pyx_mstate_global->__pyx_int_200};
-    __pyx_mstate_global->__pyx_tuple[0] = __Pyx_PyTuple_FromArray(__pyx_temp, 4); if (unlikely(!__pyx_mstate_global->__pyx_tuple[0])) __PYX_ERR(0, 124, __pyx_L1_error)
+    __pyx_mstate_global->__pyx_tuple[0] = __Pyx_PyTuple_FromArray(__pyx_temp, 4); if (unlikely(!__pyx_mstate_global->__pyx_tuple[0])) __PYX_ERR(0, 190, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_mstate_global->__pyx_tuple[0]);
   }
   __Pyx_GIVEREF(__pyx_mstate_global->__pyx_tuple[0]);
@@ -6607,30 +7030,30 @@ static int __Pyx_InitConstants(__pyx_mstatetype *__pyx_mstate) {
   CYTHON_UNUSED_VAR(__pyx_mstate);
   {
     const struct { const unsigned int length: 5; } str_length_index[] = {{1},{11},{20},{12},{8},{8},{10},{8},{12},{8},{13},{18},{18},{7},{1},{5},{7},{10},{3},{10},{15},{13},{11},{6},{1},{2},{2},{4},{1},{2},{2},{4}};
-    const struct { const unsigned int length: 11; } bytes_length_index[] = {{16},{1064},{20},{16}};
+    const struct { const unsigned int length: 11; } bytes_length_index[] = {{16},{1106},{20},{16}};
     #ifndef CYTHON_COMPRESS_STRINGS
       #define CYTHON_COMPRESS_STRINGS 90
     #endif
-    #if (CYTHON_COMPRESS_STRINGS) == 1 /* compression: zlib (885 bytes) */
-static const char cstring[] = "x\332\205S=o\343F\020%-*Vb9&-\312\216\225\017\204:\371\2004\007P\246\200;\004A@EF\220&8\331\272&AB\254H*\020\"\211\226\270\n\304T.\267\334r\313-Y\262T\251\362J\225[\362\047\350\047d\226\262\235\003.\310\251\230\235\035\r\337\274\2317\373\275\237L\243\000\r_\334%+\317{\r\346u\322\033\373\330\3739\\\341\233p\344yh6\2130\302\241\007\277\321r\346\313s\212\306\263\342\214\202\345\244\370g\206\246\3059_\242\311\243\217\303\030\3031\216=?ZDK<\236\205(Nf\3768z\361\024\210\375\tX\017\340\360\002\371\341\020\371\177>0\032\215q8\215\247h\005\347\002\"n\327[D\021\276\213\356\342\020\007\341\010-\047\030{1\032\205\336t\034\334E\343\331\3435\016}\264\277\000\217x\374\307\354/4Y\206\361je\257\332+\034M\222\304N\332\t8[\345\214\"\241\035\221W\324\245\267L\335*\347\333swc\210\313\227\333\227?\2755vm\245\\\247n\256\231\322\324\351/\354\357\264\221\331\273\217\224\262\305Uy4\230!\264&\267\204\366\025C\271vx\037\223&qE\245J\256\251I\3739`w\350\001\275\244s\2461\227\r8\244\177L\014b\021\207,(\\\016\3571\261I\217\226\250-*\047d\236\377\377\337\273\212R\256\334/\211K\006\264F\257\231\301Z\314\347\027\251\225:\351\374_\000\2617G\304\026\232NUiJ\264M\373B\253\2202yC-\twLn\201\232%*2\255j\320/\031b\230\203[\243\035v\300.\331\234k\334\345oRk\367\211r\254oO.y\237\007i+\r\262V\026\254[\353`c\t\275N\177\345*7\371 5\323\2760\316\250\017#\201\350o\334\342\016\307\300\013gN6\317\337\017\375W\241\212rlP\215vA\226\352\tY\322\037\350\\\3505zE\207\254\304\332\354\006\010^\361az\2206SW\230\027\254\306\272\014\t\303\204/|v\n\031\003^\343\335\"\243\340v\013\370V\016\035^\021\037\346\t\025\355\274\002j>5m\300,\034\272\000\316p\251=\026^\201^\252\320\317\nP\207-@6\335\244=\000k\301\220b\336\344\256\014t\201\226\232\003?\007\362K\357T\327R7\035d\247Y;\273\311\360\332^_oN7\2660\277\346\352\2239(@\240\005\2430\260L\307:\211\3513\020\tx\367eOE\363\340\313\331\365)\242\030*\364\363*d\347\225OI\260W\361\010V\005\027\332\002o\014\223BB?\247\363|\337j\321\345\tI\230\312L\326\227\234\257\037\235\036;\204i:\034\244y/""\332I\325\274\252\3232\035\310\301\274\363\275T\254\304\240\225\006\373\206\333\274\227\252\242~\301\032 J\220>K\177_\267\327\203\215\001ka~\016I\205pr\035\314\317X\271\330\375\242\200\306~|X\203y^\000\302\313\3700\340\027\220\364\001\300N\246\356\252\37316axRT]&\366Y\000\233\327)Ty\350A\n9\344j^o\361\356\366\371\253\265\teN7\316f\361\026\300\237s\224\357e\222]\230\360\262\205\t\273\237\353\026\337?\252\255\322`\226\364\276-Tq\344\263\331*\222!\304\276\333\317\352\037\307\006\017{";
-    PyObject *data = __Pyx_DecompressString(cstring, 885, 1);
+    #if (CYTHON_COMPRESS_STRINGS) == 1 /* compression: zlib (911 bytes) */
+static const char cstring[] = "x\332\205T\317o\342F\024\306\3014T!\215\r&i\350\017\325,Yi/+\231\200\264\253\252\252L\211\252^\252%!\227V]k\260M\205\026p\300C\005=\3458\3079\316q\216>\372\310\221\343\0369\316\321\177\002\177B\337\014I\272\322V]\016o\336\274y\376\346\275\357{\303\217\376j\022\005h\360\362n\265\364\2747`\336\254\272#\037{\277\206K|\035\016=\017M\247\021F8\364\3407\\L}\271N\320h\252\326(X\214\325\311\024M\324:[\240\361\243\217\303\030\3032\212=?\232G\013<\232\206(^M\375Q\364\362)\020\373c\260\036\300\3419\362\303\001\362\337=T4\034\341p\022O\320\022\3269D\334\2167\217\"|\027\335\305!\016\302!Z\2141\366b4\014\275\311(\270\213F\323\307m\034\372h\277\201:\342\321\237\323\277\320x\021\306\313\245\263l.q4^\255\234Us\005\3166wJ\221\320\217\310k\352\322\033\246msg\3333wc\212\213W\333W\277\2747w\255\\\241J\335L\267\244\251\322\337\330\337I-uv\237\345\n6\327\344Rc\246\320\353\334\026\372\267\014e\372\341}L\352\304\025\305\022\271\242\026\355e\200\335\246\007\364\202\316\230\316\\\326\347\220\37691\211MZdNasx\217\211C\2724O\035Q<!\263\354\377\217w\305\\\241x\277 .\351\323\n\275b&k0\237\237\047v\322Jf\377\002\210\2759\"\216\320\r\252I\223\247M\332\023z\221\024\310-\265%\3341\271\201\322lQ\224i%\223~\303\020\303\034\334\nm\263\003v\301f\\\347.\277M\354]9wllO.x\217\007I#\t\322F\032\254\033\353`c\013\243J\177\347\032\267x?\261\222\2360\253\364\226\331\254\005@-\276H\\\010A\306[\356\360n\242\047\335TO\273k}\335\335h\302<\245>\220\007\247\177p\033\2221t\200\323V:\313>\016\375WI\305\334\261Iu\332\001\001K\047dA\177\2423aT\350%\035\260<k\262k\250\340\222\017\222\203\244\236\270\302:g\025\326aH\230\026|\341\2632d\364y\205wT\206\352\342\006\360\355\014\270\270$>0\0177:Y\021t\177\242\307\004\326Zt\0165\303\246\362x\361\022\224\325\204q\252@[l\016\002\033\026\355\002X\003\350\214y\235\2732\320\201\262\264\014\352kA~\376\203\333u\340\250\237\226\323fz\235\342\265\263\276\332\2247\216\260\276\343\332\2239P \320\202\251\014\214\335\261Ab\372\214*n{\262\047\325<\370\222\273\036E\024\303\r\275\254\004\331Y""\361\013\022\354\365>\202\241\302j\n\240n\014L!a\234\321Y\266oUuyBVLc\026\353\311\232\257\036\235.;Tz\2024\037E\333\211\226\225\014Z\240}I\314\007\337K\305\362\014Z\251\261\027J~MT\317Y\rD\t\222g\311\333us\335\337\2300@\326W\220\244\204\223\343`}\311\n\352\225\250\013t\366\363\303\030\3142\005\010o\350\323\200_C\322\047\000\333\251\266+\355i\254\003yRTC&\366X\000\223\327V\252<\364 \205\034p-\2536xg\373\374\365\332\202k\312\233\326f\376\036\300\237s\224\355e\222]X\360\037 ,x%\231a\363\375\363\333\346j\314\226\336\367J\025\371. &+\204\330\017{\256\376\001\330\346!\035";
+    PyObject *data = __Pyx_DecompressString(cstring, 911, 1);
     #define __Pyx_DecompressString_LZSS_UNUSED
     if (unlikely(!data)) __PYX_ERR(0, 1, __pyx_L1_error)
     const char* const bytes = __Pyx_PyBytes_AsString(data);
     #if !CYTHON_ASSUME_SAFE_MACROS
     if (likely(bytes)); else { Py_DECREF(data); __PYX_ERR(0, 1, __pyx_L1_error) }
     #endif
-    #elif (CYTHON_COMPRESS_STRINGS) > 0 && (CYTHON_COMPRESS_STRINGS) <= 90 /* compression: lzss (1099 bytes) */
-static const char cstring[] = "\377?cymodab\177.pyx__P\002\000\377PyDict_N\377extRef__\377annotate\377____func\336\004\001main\003\002od\273ul\025\002nam\035\002q\367ual\004\005test\3763\000is_coro\377utineasy\337ncio.\010\006sc\365l\024\000_L\000trac\337eback\213\004fi\177temsmax\005\000\375r\241\000AB_roo\377tpopsetd\377efaultt_\377safe_mid\357poin\007\005sec\371a\007\003\221\000signv\377aluesxx1\377x2xtolyy\3571y2y\006\000\320\000\026\377\220a\330\004\013\2109\220\377A\220S\230\001\320\000\027\377\320\027A\300\021\330%8\377\3208I\310\021\3602\000\177\005\025\220A\340\004\024\001\001\377\025\220Z\230z\250\032\260\3771\360\006\000\005!\240\001\376\003\001\032\230\021\330\004\"\240\377!\330\004\036\230a\340\004\377\007\200s\210\"\210A\330\377\010\014\210E\220\024\220Q\375\340Y\0005\220\002\220%\220\377q\230\004\230A\230T\240\376,\000\t\210\021\210!\2104\367\210r\2209\000\007\200t\210\3771\210D\220\003\2201\330\277\010\017\210q\340\004\002\032\360\377\010\000\005\010\200u\210A\377\210T\220\023\220E\230\021\377\230$\230c\240\031\250!/\2504\250q7\007\330B\001\325\001\2771\330\004\020\220\001\001\001\003\377\2202\220Q\330\004\010\210\337\005\210U\220!j\001\r\210\375S\230\000!\330\010\013\2101\377\330\014\021\220\035\230a\230\373t\240\010\000\023\2205\230\002\377\230%\230q\240\004\240A\377\240U\250!\360\n\000\r\377\020\320\017%\240Q\240d\377\250$\250d\260$\260d\377\270$\270d\300!\330\020\377\025\220[\240\001\240\024\240\377T\250\024\250Q\330\021\026\363\220c\220 \023\000]\240!\240\3674\240t\225\000t\2604\260\333q\340\001\017\330\014W\017\010\000\277\r\021\220\004\220B\224@\014\377\017\210u\220C\220q\330\377\020\023\2203\220b\230\003\357\2302\230R\236\0003\240b\377\250\002\250\"\250A\330\024\377\031\230\023\230B\230a\330\273\021\024/\000c\230\022\037\000TO\240\023\240B\035\002\227\002S\306\000;!\340\337\0003\210c\354 o\000\2471\340\010\313@\354\006\021\211 4S\220r\304@\377\000\023q\005x\255@\367\001\330\020\311\001\022\2304\230\275r\264@\020\024\220D\223 $~\242 s\240\"\240A\330\016\000\255B\224\000""\001\340\235\0004\335@\003\376s\010\004\250A\250T\260\022\377\2602\260R\260t\2701\377\270E\300\022\3001\330\024\047 \240\001\000\002\006\001\002@\002\300\000\365\021\304\001\021\321`\r\020\210s\243\220#\242@\321 \307 \024\367\003\025\274\303`\r\001\220a\220t\377\000Q\377\340\014\031\230\021\340\010\016+\210d\300C\013\307`t\327B\256 \375t\247 a\330\020\027\220q\371\340\345\003\326B\017\210y\230\001\257\230\024\230Q\260\001E\001\005D\333\230\007\354@4\240\230@\024\220\376\007\0145\250\001\340\014\020\220\307\005\220T\225!5\010\227a\003\230\376\310\000\032\230)\2401\240D\377\250\001\330\025\031\230\032\240\3753\226`#\250^\2702\2707T\300\021\224`\024\033\"\000\264B\236\213a\024\030\230\005\367\204\002\300\"\004c\230G\223d\223`\350a\004\230\311@\3621\035\034\"\0002\0345\260\001\360K\014\000\302\"\"\267`\321A\020v\001\377Q\230d\240!\2405\250\370\222A\201 \331\204\003$\230b\240\001\377\340\025$\240B\320&9\373\270\024\265\000\022\3004\300r=\310\214@&\240a\340\246C\302\001\373\024\036\337`\024%\240Q\340\373\020!\273\206\001\013\2101\320\000W\032\230!\264\207\001;\221B4\263\205\001{\320\000\236\001\004\013\210=\346#";
-    PyObject *data = __Pyx_DecompressString_LZSS(cstring, 1099, 1369);
+    #elif (CYTHON_COMPRESS_STRINGS) > 0 && (CYTHON_COMPRESS_STRINGS) <= 90 /* compression: lzss (1134 bytes) */
+static const char cstring[] = "\377?cymodab\177.pyx__P\002\000\377PyDict_N\377extRef__\377annotate\377____func\336\004\001main\003\002od\273ul\025\002nam\035\002q\367ual\004\005test\3763\000is_coro\377utineasy\337ncio.\010\006sc\365l\024\000_L\000trac\337eback\213\004fi\177temsmax\005\000\375r\241\000AB_roo\377tpopsetd\377efaultt_\377safe_mid\357poin\007\005sec\371a\007\003\221\000signv\377aluesxx1\377x2xtolyy\3571y2y\006\000\320\000\026\377\220a\330\004\013\2109\220\377A\220S\230\001\320\000\027\377\320\027A\300\021\330%8\377\3208I\310\021\3604\000\177\005\025\220A\340\004\024\001\001\377\025\220Z\230z\250\032\260\3771\360\006\000\005!\240\001\376\003\001\032\230\021\330\004\"\240\377!\330\004\036\230a\340\004\377\007\200s\210\"\210A\330\377\010\014\210E\220\024\220Q\375\340Y\0005\220\002\220%\220\377q\230\004\230A\230T\240\376,\000\t\210\021\210!\2104\367\210r\2209\000\007\200t\210\3771\210D\220\003\2201\330\277\010\017\210q\340\004\002\032\360\377\010\000\005\010\200u\210A\377\210T\220\023\220E\230\021\377\230$\230c\240\031\250!/\2504\250q7\007\330B\001\325\001\2771\330\004\020\220\001\001\001\003\377\2202\220Q\330\004\010\210\337\005\210U\220!j\001\r\210\375S\230\000!\330\010\013\2101\377\330\014\021\220\035\230a\230\373t\240\010\000\023\2205\230\002\377\230%\230q\240\004\240A\377\240U\250!\360\022\000\r\377\020\320\017%\240Q\240d\377\250$\250d\260$\260d\377\270$\270d\300!\330\020\377\025\220[\240\001\240\024\240\377T\250\024\250Q\330\021\025\277\220U\230!\2304F\0004\317\240u\250A\020\000\037\000^\240\3771\240D\250\004\250D\260\377\004\260D\270\004\270D\300?\001\330\021\026\220c\272 =\000\177]\240!\2404\240t\277\000\277t\2604\260q\340\001\017\330\375\014\201\017\010\000\r\021\220\004\373\220B\276@\014\017\210u\220\377C\220q\330\020\023\2203\377\220b\230\003\2302\230R\376\310\0003\240b\250\002\250\"\377\250A\330\024\031\230\023\230\277B\230a\330\021\024/\000c\373\230\022\037\000T\240\023\240B\264\035\002\301\002S\360\000!\340\211 3s\210c\226@o\0001\340\010\365@:\226&\021\263 4\220r\356@\251 u""\023q\005x\327@\001\330\020\311\001\365\022\364\000r\336@\020\024\220D\372\275 $\314 s\240\"\240A\265\330\016\000B\224\000\001\340\235\0004\352\207`\003s\010\004\241 T\260\022\377\2602\260R\260t\2701\377\270E\300\022\3001\330\024\047 \240\001\000\002\006\001\002@\002\300\000\365\021\304\001\021\373`\r\020\210s\243\220#\314@\373 \361 \024\367\003\025\274\355`\r\001\220a\220t\377\000Q\377\340\014\031\230\021\340\010\016+\210d\352C\013\361`t\201b\256 \375t\247 a\330\020\027\220q\371\340\345\003\200b\017\210y\230\001\257\230\024\230Q\260\001E\001\005D\263\230\007\313B\230@\024\220\007\0145\377\250\001\340\014\020\220\005\220\261T\225!5\010\301a\003\230\310\000\032\373\230)\372B\001\330\025\031\230\367\032\2403\300`#\250^\270\3372\270T\300\021\276`\024\033x\"\000\264B\213a\024\030\230\005\241\205\002\216\300\"\004\230G\223d\223`\222\204\001\004\311\230\311@1\035\034\"\0002\0345\260/\001\360\014\000\302\"\"\267`\321A\375\020v\001Q\230d\240!\240\3475\250\004\264\204\003\203\205\003$\230b\377\240\001\340\025$\240B\320\357&9\270\024\265\000\022\3004\367\300r\310\214@&\240a\340\354\246C\302\001\024\036\337`\024%\240\357Q\340\020!\345\206\001\013\2101_\320\000\032\230!\336\207\001;\221Bx\224\205\001\021\000\236\001\004\013\210=\346#";
+    PyObject *data = __Pyx_DecompressString_LZSS(cstring, 1134, 1411);
     #define __Pyx_DecompressString_UNUSED
     if (unlikely(!data)) __PYX_ERR(0, 1, __pyx_L1_error)
     const char* const bytes = __Pyx_PyBytes_AsString(data);
     #if !CYTHON_ASSUME_SAFE_MACROS
     if (likely(bytes)); else { Py_DECREF(data); __PYX_ERR(0, 1, __pyx_L1_error) }
     #endif
-    #else /* compression: none (1369 bytes) */
-static const char bytes[] = "?cymodab.pyx__Pyx_PyDict_NextRef__annotate____func____main____module____name____qualname____test___is_coroutineasyncio.coroutinescline_in_tracebackcymodabfitemsmaxitermodAB_rootpopsetdefaultt_safe_midpointt_safe_secantt_same_signvaluesxx1x2xtolyy1y2ytol\320\000\026\220a\330\004\013\2109\220A\220S\230\001\320\000\027\320\027A\300\021\330%8\3208I\310\021\3602\000\005\025\220A\340\004\024\220A\340\004\025\220Z\230z\250\032\2601\360\006\000\005!\240\001\360\006\000\005\032\230\021\330\004\"\240!\330\004\036\230a\340\004\007\200s\210\"\210A\330\010\014\210E\220\024\220Q\340\004\013\2105\220\002\220%\220q\230\004\230A\230T\240\021\330\004\t\210\021\210!\2104\210r\220\021\330\004\007\200t\2101\210D\220\003\2201\330\010\017\210q\340\004\t\210\021\210!\2104\210r\220\021\330\004\007\200t\2101\210D\220\003\2201\330\010\017\210q\360\010\000\005\010\200u\210A\210T\220\023\220E\230\021\230$\230c\240\031\250!\2504\250q\330\010\017\210q\340\004\t\210\021\330\004\t\210\021\330\004\013\2101\330\004\020\220\001\330\004\020\220\003\2202\220Q\330\004\010\210\005\210U\220!\2201\330\010\r\210S\220\002\220!\330\010\013\2101\330\014\021\220\035\230a\230t\2401\330\014\023\2205\230\002\230%\230q\240\004\240A\240U\250!\360\n\000\r\020\320\017%\240Q\240d\250$\250d\260$\260d\270$\270d\300!\330\020\025\220[\240\001\240\024\240T\250\024\250Q\330\021\026\220c\230\021\330\020\025\220]\240!\2404\240t\2504\250t\2604\260q\340\020\025\220]\240!\2404\240t\2504\250t\2604\260q\330\014\023\2205\230\002\230%\230q\240\004\240A\240U\250!\360\010\000\r\021\220\004\220B\220a\330\014\017\210u\220C\220q\330\020\023\2203\220b\230\003\2302\230R\230t\2403\240b\250\002\250\"\250A\330\024\031\230\023\230B\230a\330\021\024\220B\220c\230\022\2302\230T\240\023\240B\240b\250\002\250!\330\020\025\220S\230\002\230!\340\010\013\2103\210c\220\021\330\014\023\2201\340\010\024\220A\330\010\013\2101\330\014\021\220\021\220!\2204\220r\230\021\330\014\021\220\023\220B\220a\330\014\017\210x\220q\230\001\330\020\026\220c\230\022\2304""\230r\240\021\330\020\024\220D\230\002\230$\230a\230s\240\"\240A\330\020\024\220B\220b\230\001\340\020\023\2204\220q\230\003\2302\230T\240\023\240B\240b\250\004\250A\250T\260\022\2602\260R\260t\2701\270E\300\022\3001\330\024 \240\001\330\024 \240\001\330\024 \240\002\240\"\240A\330\024\031\230\021\330\024\031\230\021\360\006\000\r\020\210s\220#\220Q\330\020\025\220Q\330\021\024\220C\220q\330\020\025\220Q\340\020\025\220Q\220a\220t\2302\230Q\340\014\031\230\021\340\010\016\210d\220!\2201\330\010\013\2104\210t\2202\220Q\330\014\017\210t\2203\220a\330\020\027\220q\340\014\023\2201\340\010\013\2101\330\014\017\210y\230\001\230\024\230Q\330\020\024\220E\230\024\230Q\330\020\024\220D\230\007\230t\2404\240q\340\020\024\220E\230\024\230Q\330\020\024\220D\230\007\230t\2405\250\001\340\014\020\220\005\220T\230\021\330\014\017\210y\230\001\230\024\230Q\330\020\023\2205\230\003\2301\330\024\032\230)\2401\240D\250\001\330\025\031\230\032\2403\240d\250#\250^\2702\270T\300\021\300!\330\024\033\2301\330\020\023\2203\220c\230\021\330\024\030\230\005\230T\240\021\330\020\024\220D\230\004\230G\2404\240t\2504\250q\340\020\023\2205\230\004\230A\330\024\032\230)\2401\240D\250\001\330\025\031\230\032\2403\240d\250#\250^\2702\270T\300\021\300!\330\024\034\230A\330\020\023\2203\220c\230\021\330\024\030\230\005\230T\240\021\330\020\024\220D\230\004\230G\2404\240t\2505\260\001\360\014\000\r\020\210s\220\"\220C\220r\230\021\330\020\030\230\005\230Q\230d\240!\2405\250\004\250A\250Q\330\020\023\2205\230\002\230$\230b\240\001\340\025$\240B\320&9\270\024\270T\300\022\3004\300r\310\021\330\024&\240a\340\024 \240\001\330\024\033\2301\330\024\036\230a\330\024%\240Q\340\020!\240\021\330\004\013\2101\320\000\032\230!\330\004\013\210;\220a\220t\2304\230t\2401\320\000\034\230A\330\004\013\210=\230\001\230\024\230Q";
+    #else /* compression: none (1411 bytes) */
+static const char bytes[] = "?cymodab.pyx__Pyx_PyDict_NextRef__annotate____func____main____module____name____qualname____test___is_coroutineasyncio.coroutinescline_in_tracebackcymodabfitemsmaxitermodAB_rootpopsetdefaultt_safe_midpointt_safe_secantt_same_signvaluesxx1x2xtolyy1y2ytol\320\000\026\220a\330\004\013\2109\220A\220S\230\001\320\000\027\320\027A\300\021\330%8\3208I\310\021\3604\000\005\025\220A\340\004\024\220A\340\004\025\220Z\230z\250\032\2601\360\006\000\005!\240\001\360\006\000\005\032\230\021\330\004\"\240!\330\004\036\230a\340\004\007\200s\210\"\210A\330\010\014\210E\220\024\220Q\340\004\013\2105\220\002\220%\220q\230\004\230A\230T\240\021\330\004\t\210\021\210!\2104\210r\220\021\330\004\007\200t\2101\210D\220\003\2201\330\010\017\210q\340\004\t\210\021\210!\2104\210r\220\021\330\004\007\200t\2101\210D\220\003\2201\330\010\017\210q\360\010\000\005\010\200u\210A\210T\220\023\220E\230\021\230$\230c\240\031\250!\2504\250q\330\010\017\210q\340\004\t\210\021\330\004\t\210\021\330\004\013\2101\330\004\020\220\001\330\004\020\220\003\2202\220Q\330\004\010\210\005\210U\220!\2201\330\010\r\210S\220\002\220!\330\010\013\2101\330\014\021\220\035\230a\230t\2401\330\014\023\2205\230\002\230%\230q\240\004\240A\240U\250!\360\022\000\r\020\320\017%\240Q\240d\250$\250d\260$\260d\270$\270d\300!\330\020\025\220[\240\001\240\024\240T\250\024\250Q\330\021\025\220U\230!\2304\230t\2404\240u\250A\250Q\330\020\025\220^\2401\240D\250\004\250D\260\004\260D\270\004\270D\300\001\330\021\026\220c\230\021\330\020\025\220]\240!\2404\240t\2504\250t\2604\260q\340\020\025\220]\240!\2404\240t\2504\250t\2604\260q\330\014\023\2205\230\002\230%\230q\240\004\240A\240U\250!\360\010\000\r\021\220\004\220B\220a\330\014\017\210u\220C\220q\330\020\023\2203\220b\230\003\2302\230R\230t\2403\240b\250\002\250\"\250A\330\024\031\230\023\230B\230a\330\021\024\220B\220c\230\022\2302\230T\240\023\240B\240b\250\002\250!\330\020\025\220S\230\002\230!\340\010\013\2103\210c\220\021\330\014\023\2201\340\010\024\220A\330\010\013\2101\330""\014\021\220\021\220!\2204\220r\230\021\330\014\021\220\023\220B\220a\330\014\017\210x\220q\230\001\330\020\026\220c\230\022\2304\230r\240\021\330\020\024\220D\230\002\230$\230a\230s\240\"\240A\330\020\024\220B\220b\230\001\340\020\023\2204\220q\230\003\2302\230T\240\023\240B\240b\250\004\250A\250T\260\022\2602\260R\260t\2701\270E\300\022\3001\330\024 \240\001\330\024 \240\001\330\024 \240\002\240\"\240A\330\024\031\230\021\330\024\031\230\021\360\006\000\r\020\210s\220#\220Q\330\020\025\220Q\330\021\024\220C\220q\330\020\025\220Q\340\020\025\220Q\220a\220t\2302\230Q\340\014\031\230\021\340\010\016\210d\220!\2201\330\010\013\2104\210t\2202\220Q\330\014\017\210t\2203\220a\330\020\027\220q\340\014\023\2201\340\010\013\2101\330\014\017\210y\230\001\230\024\230Q\330\020\024\220E\230\024\230Q\330\020\024\220D\230\007\230t\2404\240q\340\020\024\220E\230\024\230Q\330\020\024\220D\230\007\230t\2405\250\001\340\014\020\220\005\220T\230\021\330\014\017\210y\230\001\230\024\230Q\330\020\023\2205\230\003\2301\330\024\032\230)\2401\240D\250\001\330\025\031\230\032\2403\240d\250#\250^\2702\270T\300\021\300!\330\024\033\2301\330\020\023\2203\220c\230\021\330\024\030\230\005\230T\240\021\330\020\024\220D\230\004\230G\2404\240t\2504\250q\340\020\023\2205\230\004\230A\330\024\032\230)\2401\240D\250\001\330\025\031\230\032\2403\240d\250#\250^\2702\270T\300\021\300!\330\024\034\230A\330\020\023\2203\220c\230\021\330\024\030\230\005\230T\240\021\330\020\024\220D\230\004\230G\2404\240t\2505\260\001\360\014\000\r\020\210s\220\"\220C\220r\230\021\330\020\030\230\005\230Q\230d\240!\2405\250\004\250A\250Q\330\020\023\2205\230\002\230$\230b\240\001\340\025$\240B\320&9\270\024\270T\300\022\3004\300r\310\021\330\024&\240a\340\024 \240\001\330\024\033\2301\330\024\036\230a\330\024%\240Q\340\020!\240\021\330\004\013\2101\320\000\032\230!\330\004\013\210;\220a\220t\2304\230t\2401\320\000\034\230A\330\004\013\210=\230\001\230\024\230Q";
     PyObject *data = NULL;
     #define __Pyx_DecompressString_UNUSED
     #define __Pyx_DecompressString_LZSS_UNUSED
@@ -6761,22 +7184,22 @@ static int __Pyx_CreateCodeObjects(__pyx_mstatetype *__pyx_mstate) {
   PyObject* tuple_dedup_map = PyDict_New();
   if (unlikely(!tuple_dedup_map)) return -1;
   {
-    const __Pyx_PyCode_New_function_description descr = {7, 0, 0, 7, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 124};
+    const __Pyx_PyCode_New_function_description descr = {7, 0, 0, 7, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 190};
     PyObject* const varnames[] = {__pyx_mstate->__pyx_n_u_f, __pyx_mstate->__pyx_n_u_x1, __pyx_mstate->__pyx_n_u_x2, __pyx_mstate->__pyx_n_u_y, __pyx_mstate->__pyx_n_u_xtol, __pyx_mstate->__pyx_n_u_ytol, __pyx_mstate->__pyx_n_u_maxiter};
-    __pyx_mstate_global->__pyx_codeobj_tab[0] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_cymodab_pyx, __pyx_mstate->__pyx_n_u_modAB_root, __pyx_mstate->__pyx_kp_b_iso88591_A_88I_2_A_A_Zz_1_a_s_A_E_Q_5_q, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[0])) goto bad;
+    __pyx_mstate_global->__pyx_codeobj_tab[0] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_cymodab_pyx, __pyx_mstate->__pyx_n_u_modAB_root, __pyx_mstate->__pyx_kp_b_iso88591_A_88I_4_A_A_Zz_1_a_s_A_E_Q_5_q, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[0])) goto bad;
   }
   {
-    const __Pyx_PyCode_New_function_description descr = {2, 0, 0, 2, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 303};
+    const __Pyx_PyCode_New_function_description descr = {2, 0, 0, 2, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 376};
     PyObject* const varnames[] = {__pyx_mstate->__pyx_n_u_x, __pyx_mstate->__pyx_n_u_y};
     __pyx_mstate_global->__pyx_codeobj_tab[1] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_cymodab_pyx, __pyx_mstate->__pyx_n_u_t_same_sign, __pyx_mstate->__pyx_kp_b_iso88591_a_9AS, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[1])) goto bad;
   }
   {
-    const __Pyx_PyCode_New_function_description descr = {2, 0, 0, 2, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 306};
+    const __Pyx_PyCode_New_function_description descr = {2, 0, 0, 2, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 379};
     PyObject* const varnames[] = {__pyx_mstate->__pyx_n_u_x1, __pyx_mstate->__pyx_n_u_x2};
     __pyx_mstate_global->__pyx_codeobj_tab[2] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_cymodab_pyx, __pyx_mstate->__pyx_n_u_t_safe_midpoint, __pyx_mstate->__pyx_kp_b_iso88591_A_Q, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[2])) goto bad;
   }
   {
-    const __Pyx_PyCode_New_function_description descr = {4, 0, 0, 4, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 309};
+    const __Pyx_PyCode_New_function_description descr = {4, 0, 0, 4, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 382};
     PyObject* const varnames[] = {__pyx_mstate->__pyx_n_u_x1, __pyx_mstate->__pyx_n_u_y1, __pyx_mstate->__pyx_n_u_x2, __pyx_mstate->__pyx_n_u_y2};
     __pyx_mstate_global->__pyx_codeobj_tab[3] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_cymodab_pyx, __pyx_mstate->__pyx_n_u_t_safe_secant, __pyx_mstate->__pyx_kp_b_iso88591_at4t1, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[3])) goto bad;
   }

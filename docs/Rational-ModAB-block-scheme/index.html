@@ -80,7 +80,7 @@ const CAT = {
   ret:  {f:'#f3f4f6', s:'#8a93a0'}
 };
 
-// ---------- diagram data (after C#/Root/Solvers/RModAB.cs, commit 2bce648) ----------
+// ---------- diagram data (after C#/Root/Solvers/RModAB.cs, commit 703cd03) ----------
 const n = (id, t, r, c, lines, cat = 'gen', o = {}) => ({id, t, r, c, lines, cat, ...o});
 const blk = (id, shape, r, c, cat, title, notes, child, o = {}) => ({id, t:'block', shape, r, c, cat, title, notes, child, ...o});
 const e = (a, as, b, bs, label = null, route = null) => ({a, as, b, bs, label, route});
@@ -92,7 +92,7 @@ const CCS = {entry:'c_w', exits:{e:'c_d', s:'c_d'}, nodes:[
  edges:[e('c_w','s','c_p','n'), e('c_p','s','c_d','n')]};
 
 const RAT = {entry:'r_p', exits:{s:'r_j'}, nodes:[
-  n('r_p','proc',0,0,['(x_p, y_p) = (x_l, y_l) if lastMoved = LEFT,','otherwise (x_r, y_r)      (dropped endpoint)'],'ab'),
+  n('r_p','proc',0,0,['(x_p, y_p) = (x_l, y_l) if lastMoved = LEFT,','otherwise (x_r, y_r)      (the only dropped endpoint)'],'ab'),
   n('r_k','proc',1,0,['k = 1/f_2'],'ab'),
   n('r_d1','dec',2,0,['k finite ?'],'ab'),
   n('r_q','proc',3,0,['q_1 = f_1·k,    q_p = y_p·k,    c = 1 − q_1','w = x_2 − x_1,    u = x_p − x_1','t = w·u·q_1(q_p − 1) / [w(q_p − q_1) − u·q_p·c]'],'ab'),
@@ -121,16 +121,34 @@ const CLOSE = {entry:'k_e', exits:{s:'k_j'}, nodes:[
   e('k_A','e','k_pA','w','yes'), e('k_A','s','k_j','n','no'), e('k_pA','s','k_j','n'),
   e('k_B','s','k_pB','n','yes'), e('k_B','e','k_j','n','no','bus'), e('k_pB','s','k_j','n')]};
 
+const RAT4 = {entry:'q_m', exits:{s:'q_j'}, nodes:[
+  n('q_m','proc',0,0,['Model  f(x) = (x − r) / (p·x^2 + q·x + s)','through p_1, p_2, (x_l, y_l) and (x_r, y_r)'],'ab'),
+  n('q_k','proc',1,0,['k = 1/f_2'],'ab'),
+  n('q_d1','dec',2,0,['k finite ?'],'ab'),
+  n('q_q','proc',3,0,['q_1 = f_1·k,    q_l = y_l·k,    q_r = y_r·k,    c = 1 − q_1','w = x_2 − x_1,    u = (x_1 − x_l)/w,    v = (x_r − x_2)/w'],'ab'),
+  n('q_abc','proc',4,0,['A = q_r·(q_l·c·u + q_l − q_1)','B = q_l·(q_1·(1 − q_r) + q_r·c·v)','C = q_1·(q_l·(1 − q_r)·(1 + u) + q_r·(1 − q_l)·v)','t = w·C·u·(1 + v) / [B·u·(1 + u) + A·v·(1 + v)]'],'ab'),
+  n('q_d2','dec',5,0,['t finite ?'],'ab'),
+  n('q_cl','proc',6,0,['Clamp within 0.7·d of the A&B secant point','lim = 0.7·w·min(|q_1|, 1),    dev = t·c + w·q_1','if |dev| > lim:    t = (sign(dev)·lim − w·q_1) / c'],'ab',{bold:1}),
+  n('q_x','proc',7,0,['x_3 = min(x_1 + t, x_2)'],'ab'),
+  n('q_sec','proc',7,1,['x_3 = SafeSecant(x_1, f_1, x_2, f_2)'],'ab'),
+  n('q_j','join',8,0,[])],
+ edges:[e('q_m','s','q_k','n'), e('q_k','s','q_d1','n'), e('q_d1','s','q_q','n','yes'), e('q_d1','e','q_sec','n','no'),
+  e('q_q','s','q_abc','n'), e('q_abc','s','q_d2','n'), e('q_d2','s','q_cl','n','yes'), e('q_d2','e','q_sec','n','no'),
+  e('q_cl','s','q_x','n'), e('q_x','s','q_j','n'), e('q_sec','s','q_j','n')]};
+
 const INTERP = {entry:'i_mode', exits:{s:'i_j'}, nodes:[
   n('i_mode','dec',0,0,['Anderson–Björck mode','(isAB) ?']),
-  n('i_mid','proc',2,0,['x_3 = SafeMidpoint(p_1, p_2)','= 0.5·x_1 + 0.5·x_2','eps = aTol + rTol·|x_3|'],'bis'),
   blk('i_ccs','dec',1,1,'ab','CurvatureChangesSign',['curvature changes sign','within the bracket ?'],CCS),
-  blk('i_rat','proc',2,1,'ab','RationalStep',['3-point rational model through','p_1, p_2 and the dropped endpoint'],RAT),
-  blk('i_sec','proc',2,2,'ab','SafeSecant',['x_3 = (|f_2|·x_1 + |f_1|·x_2) / (|f_1| + |f_2|)'],SEC),
-  blk('i_close','proc',3,1,'safe','Closing step',['keep x_3 at least eps/2 away','from the endpoint moved last'],CLOSE),
-  n('i_j','join',4,0,[])],
+  n('i_both','dec',2,1,['x_l and x_r both known ?','(an endpoint dropped on each side)'],'ab'),
+  blk('i_sec','proc',2,3,'ab','SafeSecant',['x_3 = (|f_2|·x_1 + |f_1|·x_2) / (|f_1| + |f_2|)'],SEC),
+  n('i_mid','proc',3,0,['x_3 = SafeMidpoint(p_1, p_2)','= 0.5·x_1 + 0.5·x_2','eps = aTol + rTol·|x_3|'],'bis'),
+  blk('i_rat4','proc',3,1,'ab','RationalStep4',['4-point rational model through p_1, p_2','and the endpoints dropped on both sides'],RAT4),
+  blk('i_rat','proc',3,2,'ab','RationalStep',['3-point rational model through p_1, p_2','and the endpoint dropped last'],RAT),
+  blk('i_close','proc',4,1,'safe','Closing step',['keep x_3 at least eps/2 away','from the endpoint moved last'],CLOSE),
+  n('i_j','join',5,0,[])],
  edges:[e('i_mode','s','i_mid','n','no'), e('i_mode','e','i_ccs','n','yes'), e('i_ccs','e','i_sec','n','yes'),
-  e('i_ccs','s','i_rat','n','no'), e('i_rat','s','i_close','n'), e('i_sec','s','i_close','n'),
+  e('i_ccs','s','i_both','n','no'), e('i_both','s','i_rat4','n','yes'), e('i_both','e','i_rat','n','no'),
+  e('i_rat4','s','i_close','n'), e('i_rat','s','i_close','n'), e('i_sec','s','i_close','n'),
   e('i_mid','s','i_j','n'), e('i_close','s','i_j','n')]};
 
 const CONV = {entry:'v_d1', exits:{e:'v_j', s:'v_d3'}, nodes:[
@@ -144,9 +162,9 @@ const CONV = {entry:'v_d1', exits:{e:'v_j', s:'v_d3'}, nodes:[
   e('v_d2','e','v_j','w','yes'), e('v_d2','s','v_d3','n','no'), e('v_d3','e','v_nan','w','yes')]};
 
 const SWITCH = {entry:'w_0', exits:{e:'w_s', s:'w_d'}, nodes:[
-  n('w_0','proc',0,0,['switching = false','(reset on every iteration)']),
+  n('w_0','proc',0,0,['switching = false','(reset on every iteration;  margin = 1 at start)']),
   n('w_1','proc',1,0,['dy = y_2 − y_1,    y_m = (y_1 + y_2)/2','r = 1 − |y_m / dy|,    k = r^2'],'bis'),
-  n('w_d','dec',2,0,['dy finite and |y_m − y_3| <','2^{−fallbacks}·(k·|y_m| + k·|y_3|) ?'],'bis'),
+  n('w_d','dec',2,0,['dy finite and |y_m − y_3| <','margin·(k·|y_m| + k·|y_3|) ?'],'bis'),
   n('w_s','proc',2,1,['Switch to A&B','isAB = true,    switching = true','fallbackThreshold = 2·dx','f_1 = y_1,    f_2 = y_2'],'safe',{bold:1})],
  edges:[e('w_0','s','w_1','n'), e('w_1','s','w_d','n'), e('w_d','e','w_s','w','yes')]};
 
@@ -186,7 +204,7 @@ const FALLBACK = {entry:'f_dx', exits:{s:'f_h'}, nodes:[
   n('f_d2','dec',3,0,['42·|y_3| < y_{min} ?'],'safe'),
   n('f_d3','dec',4,0,['residualSteps < 3 and','4·|y_3| < y_{min} ?'],'safe'),
   n('f_r1','proc',4,1,['++residualSteps'],'safe'),
-  n('f_fb','proc',5,0,['Fall back to bisection','isAB = false,    sideMoved = 0','++fallbacks,    residualSteps = 0'],'safe',{bold:1}),
+  n('f_fb','proc',5,0,['Fall back to bisection','isAB = false,    sideMoved = 0','margin = margin/2,    residualSteps = 0'],'safe',{bold:1}),
   n('f_j','join',6,0,[]),
   n('f_h','proc',7,0,['fallbackThreshold = fallbackThreshold/2'],'safe')],
  edges:[e('f_dx','s','f_d1','n'), e('f_d1','e','f_r0','w','no'), e('f_d1','s','f_ym','n','yes'), e('f_ym','s','f_d2','n'),
@@ -198,7 +216,7 @@ const TOP = {nodes:[
   n('start','term',0,0,['Start:  bracket [x_1, x_2],  bisection mode'],'term'),
   n('loop','loop',1,0,['for i = 1 … MaxIterations'],'loop'),
   n('rmax','ret',1,1,['return NaN','(MaxIterationsExceeded)'],'ret'),
-  blk('B1','proc',2,0,'gen','Interpolation',['bisection:  midpoint of [x_1, x_2]','A&B:  rational step or A&B secant + closing step'],INTERP),
+  blk('B1','proc',2,0,'gen','Interpolation',['bisection:  midpoint of [x_1, x_2]','A&B:  3- or 4-point rational step or A&B secant,','then closing step'],INTERP),
   blk('B2','dec',3,0,'gen','Convergence check',['dx ≤ eps  or  F(x_3) = 0 ?'],CONV),
   n('rx','ret',3,1,['return x_3'],'ret'),
   n('mode','dec',4,0,['Anderson–Björck mode','(isAB) ?']),
@@ -458,7 +476,7 @@ function render() {
   svg.innerHTML = `<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#3d4450"/></marker></defs>` +
     `<rect width="${W}" height="${H}" fill="#fff"/>` +
     `<text x="${MX}" y="42" font-size="22" font-weight="700">Rational ModAB (RModAB) — block scheme</text>` +
-    `<text xml:space="preserve" x="${MX}" y="66" font-size="13" fill="#5b6472">${rich('After C#/Root/Solvers/RModAB.cs (commit 2bce648).', 13)}</text>` +
+    `<text xml:space="preserve" x="${MX}" y="66" font-size="13" fill="#5b6472">${rich('After C#/Root/Solvers/RModAB.cs (commit 703cd03).', 13)}</text>` +
     `<text xml:space="preserve" x="${MX}" y="86" font-size="13" fill="#5b6472">${rich('p_1 = (x_1, y_1), p_2 = (x_2, y_2): bracket nodes with true residuals;   f_1, f_2: A&B-scaled ordinates;   LEFT = −1, RIGHT = 1.', 13)}</text>` +
     legend + renderDiagram(TOP, L, ox, MY);
   fresh = null;

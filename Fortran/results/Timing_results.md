@@ -5,7 +5,7 @@ Wall-clock time of the root-fortran solvers over the same problem set as the
 parameter values and brackets. Each method solves every case with the same settings as
 `root_tests`: `atol = 1e-15`, `rtol = 1e-13`, `ftol = 1e-15`, `maxiter = 1000` and
 `bisect_on_failure = .true.`. Every timed run reproduced the evaluation counts of the
-summary table exactly (modab: 2522).
+summary table exactly (modab: 2451).
 
 Times are the sum, over the 223 cases, of the time per call, in µs. For each case all
 20 methods are timed back to back (200 calls each, timed with `system_clock`), so slow
@@ -20,26 +20,26 @@ interleaved, with 7 passes over the problem set per run: 35 passes per method in
 
 | Method | Evals | Median | Mean | StdDev | Min | Rel | Rel range | ns/eval |
 |---|--:|--:|--:|--:|--:|--:|:-:|--:|
-| **modab** | **2522** | **69.0** | **69.1** | **2.1** | **65.2** | **1.00** | **1.00–1.00** | **27.4** |
-| chandr | 2634 | 70.5 | 70.7 | 2.1 | 67.3 | 1.02 | 1.01–1.03 | 26.8 |
-| brenth | 3167 | 80.5 | 81.0 | 2.5 | 77.0 | 1.17 | 1.16–1.19 | 25.4 |
-| brentq | 3227 | 81.8 | 81.8 | 2.6 | 76.9 | 1.19 | 1.18–1.21 | 25.3 |
-| brent | 3229 | 85.8 | 86.4 | 2.4 | 81.8 | 1.24 | 1.23–1.28 | 26.6 |
-| zhang | 3884 | 89.6 | 89.5 | 2.8 | 84.1 | 1.30 | 1.28–1.31 | 23.1 |
-| ridders | 3489 | 91.2 | 91.1 | 3.1 | 86.9 | 1.32 | 1.28–1.34 | 26.1 |
-| bdqrf | 3503 | 102.6 | 103.0 | 2.8 | 99.5 | 1.49 | 1.47–1.52 | 29.3 |
-| abkk | 5080 | 120.1 | 120.5 | 3.9 | 113.4 | 1.74 | 1.73–1.76 | 23.6 |
-| toms748 | 3482 | 123.0 | 123.3 | 3.6 | 117.0 | 1.78 | 1.76–1.81 | 35.3 |
-| blendtf | 6322 | 128.1 | 129.3 | 4.3 | 123.3 | 1.86 | 1.85–1.90 | 20.3 |
-| illinois | 5319 | 146.9 | 147.2 | 4.6 | 139.0 | 2.13 | 2.11–2.16 | 27.6 |
-| muller | 4371 | 150.4 | 151.1 | 4.4 | 143.9 | 2.18 | 2.18–2.21 | 34.4 |
-| itp | 3925 | 173.7 | 174.7 | 5.4 | 166.1 | 2.52 | 2.53–2.55 | 44.2 |
-| barycentr | 8605 | 177.2 | 178.6 | 5.5 | 169.3 | 2.57 | 2.57–2.62 | 20.6 |
-| pegasus | 5995 | 199.4 | 199.3 | 5.7 | 191.3 | 2.89 | 2.87–2.91 | 33.3 |
-| bisection | 10130 | 220.2 | 220.8 | 5.9 | 211.8 | 3.19 | 3.16–3.26 | 21.7 |
-| A&B | 13968 | 434.5 | 435.2 | 11.5 | 414.7 | 6.30 | 6.25–6.52 | 31.1 |
-| rbp | 24279 | 801.6 | 806.6 | 19.5 | 773.3 | 11.62 | 11.51–11.91 | 33.0 |
-| false pos | 89207 | 2674.6 | 2694.9 | 70.2 | 2589.3 | 38.77 | 38.39–39.77 | 30.0 |
+| chandr | 2634 | 69.1 | 69.6 | 3.7 | 66.4 | 0.96 | 0.95–0.97 | 26.2 |
+| **modab** | **2451** | **71.9** | **72.6** | **3.6** | **69.6** | **1.00** | **1.00–1.00** | **29.3** |
+| brenth | 3167 | 78.6 | 79.5 | 4.6 | 75.5 | 1.09 | 1.08–1.11 | 24.8 |
+| brentq | 3227 | 79.9 | 80.6 | 4.5 | 76.4 | 1.11 | 1.10–1.12 | 24.7 |
+| brent | 3229 | 85.1 | 85.5 | 4.3 | 81.9 | 1.18 | 1.17–1.18 | 26.3 |
+| zhang | 3884 | 87.3 | 88.2 | 4.8 | 83.6 | 1.22 | 1.20–1.25 | 22.5 |
+| ridders | 3489 | 88.4 | 89.4 | 4.9 | 84.6 | 1.23 | 1.22–1.24 | 25.3 |
+| bdqrf | 3503 | 100.5 | 101.8 | 4.6 | 97.3 | 1.40 | 1.38–1.41 | 28.7 |
+| abkk | 5080 | 116.9 | 118.9 | 6.4 | 114.0 | 1.63 | 1.62–1.65 | 23.0 |
+| toms748 | 3482 | 120.7 | 121.5 | 6.2 | 116.2 | 1.68 | 1.66–1.69 | 34.7 |
+| blendtf | 6322 | 125.9 | 128.4 | 13.5 | 120.4 | 1.75 | 1.73–1.77 | 19.9 |
+| illinois | 5319 | 142.9 | 144.6 | 6.6 | 138.2 | 1.99 | 1.97–2.01 | 26.9 |
+| muller | 4371 | 147.4 | 148.4 | 6.9 | 142.4 | 2.05 | 2.03–2.06 | 33.7 |
+| itp | 3925 | 170.6 | 172.8 | 10.8 | 165.9 | 2.37 | 2.36–2.39 | 43.5 |
+| barycentr | 8605 | 172.9 | 175.5 | 10.7 | 168.0 | 2.41 | 2.39–2.42 | 20.1 |
+| pegasus | 5995 | 194.3 | 196.3 | 8.6 | 187.5 | 2.70 | 2.69–2.72 | 32.4 |
+| bisection | 10130 | 214.6 | 216.8 | 12.3 | 205.2 | 2.99 | 2.92–3.03 | 21.2 |
+| A&B | 13968 | 423.7 | 428.8 | 20.0 | 409.7 | 5.90 | 5.84–5.92 | 30.3 |
+| rbp | 24279 | 781.9 | 792.8 | 42.0 | 763.3 | 10.88 | 10.79–10.98 | 32.2 |
+| false pos | 89207 | 2596.3 | 2631.5 | 146.0 | 2538.1 | 36.13 | 35.82–36.44 | 29.1 |
 
 These times are for the solvers themselves, with the call overhead described below
 removed. For this measurement, the bisection fallback in `root_solver%solve` was moved
@@ -47,7 +47,11 @@ into a separate, non-inlined subroutine; all else is the code in `src/root_modul
 The solvers are allocated and initialised once and called through `solve`.
 
 Most methods take 20–35 ns per evaluation, test function included, so the times
-mostly follow the number of evaluations.
+mostly follow the number of evaluations. The 4-point rational step of modab saves 1.9 %
+of its evaluations (2451 against 2498 with the 3-point step), but makes each step dearer:
+29.3 ns per evaluation against 27.4 ns for the 3-point step timed on 08.11.2026 (2522
+evaluations at the time). With these cheap test functions modab
+is now 4 % slower than chandrupatla (Rel 0.96 for chandr), where it was 2 % faster (1.02).
 Methods with a costlier iteration (`toms748`, `itp`, `muller`) need more time per
 evaluation.
 
@@ -55,26 +59,26 @@ evaluation.
 
 | Method | Evals | `root_scalar` median | Rel | OO `solve` median | Rel |
 |---|--:|--:|--:|--:|--:|
-| **modab** | **2522** | **1578** | **1.00** | **765** | **1.00** |
-| chandr | 2634 | 1658 | 1.05 | 760 | 0.99 |
-| brenth | 3167 | 1579 | 1.00 | 771 | 1.01 |
-| brentq | 3227 | 1582 | 1.00 | 768 | 1.00 |
-| brent | 3229 | 1578 | 1.00 | 771 | 1.01 |
-| zhang | 3884 | 1592 | 1.01 | 781 | 1.02 |
-| ridders | 3489 | 1591 | 1.01 | 780 | 1.02 |
-| bdqrf | 3503 | 1598 | 1.01 | 790 | 1.03 |
-| abkk | 5080 | 1621 | 1.03 | 813 | 1.06 |
-| toms748 | 3482 | 1627 | 1.03 | 814 | 1.06 |
-| blendtf | 6322 | 1658 | 1.05 | 830 | 1.08 |
-| illinois | 5319 | 1657 | 1.05 | 842 | 1.10 |
-| muller | 4371 | 1649 | 1.04 | 846 | 1.11 |
-| itp | 3925 | 1688 | 1.07 | 874 | 1.14 |
-| barycentr | 8605 | 1787 | 1.13 | 884 | 1.16 |
-| pegasus | 5995 | 1694 | 1.07 | 894 | 1.17 |
-| bisection | 10130 | 1813 | 1.15 | 932 | 1.22 |
-| A&B | 13968 | 2043 | 1.29 | 1142 | 1.49 |
-| rbp | 24279 | 2328 | 1.48 | 1543 | 2.02 |
-| false pos | 89207 | 4340 | 2.75 | 3548 | 4.64 |
+| chandr | 2634 | 1524 | 1.05 | 696 | 1.00 |
+| **modab** | **2451** | **1449** | **1.00** | **699** | **1.00** |
+| brenth | 3167 | 1447 | 1.00 | 703 | 1.01 |
+| brentq | 3227 | 1456 | 1.01 | 705 | 1.01 |
+| brent | 3229 | 1441 | 0.99 | 709 | 1.01 |
+| zhang | 3884 | 1464 | 1.01 | 715 | 1.02 |
+| ridders | 3489 | 1459 | 1.01 | 714 | 1.02 |
+| bdqrf | 3503 | 1462 | 1.01 | 723 | 1.03 |
+| abkk | 5080 | 1495 | 1.03 | 740 | 1.06 |
+| toms748 | 3482 | 1510 | 1.04 | 746 | 1.07 |
+| blendtf | 6322 | 1521 | 1.05 | 754 | 1.08 |
+| illinois | 5319 | 1515 | 1.05 | 765 | 1.09 |
+| muller | 4371 | 1511 | 1.04 | 771 | 1.10 |
+| itp | 3925 | 1545 | 1.07 | 796 | 1.14 |
+| barycentr | 8605 | 1637 | 1.13 | 805 | 1.15 |
+| pegasus | 5995 | 1556 | 1.07 | 816 | 1.17 |
+| bisection | 10130 | 1653 | 1.14 | 846 | 1.21 |
+| A&B | 13968 | 1880 | 1.30 | 1050 | 1.50 |
+| rbp | 24279 | 2156 | 1.49 | 1417 | 2.03 |
+| false pos | 89207 | 4096 | 2.83 | 3301 | 4.72 |
 
 These are medians in µs for the code as shipped, called the two ways a user can call it:
 
@@ -99,11 +103,11 @@ evaluation counts are unchanged and modab is level with chandrupatla.
 
 ### Setup
 
-* Intel Core i7-1065G7 @ 1.30 GHz, 16 GB RAM, Windows 11 Home 10.0.26200, on mains power.
-  (`% Processor Performance` 193–247 %, mean 226 %, during the runs)
+* Intel Core i7-1065G7 @ 1.30 GHz, 16 GB RAM, Windows 11 Home 10.0.26300, on mains power.
+  (`% Processor Performance` 209–257 %, mean 239 %, during the runs)
 * GNU Fortran (GCC) 16.1.0, fpm 0.13.0, `--profile release`:
   `-O3 -funroll-loops -fPIC -fcoarray=single -fimplicit-none`
-* Source: commit `acccfe7` plus the rational modab (RModAB) changes to `ModAB`, 2026-11-08
+* Source: commit `703cd03` plus the 4-point rational step in `ModAB`, 2026-12-12
 
 The timing program is `root_tests` with three changes. `problems` and `func` are moved
 into a module, so that passing `func` costs no trampoline. The case list `ns = [...]` is

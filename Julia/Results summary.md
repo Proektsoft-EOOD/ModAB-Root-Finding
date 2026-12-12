@@ -7,12 +7,13 @@ registered package. See `Project.toml` / `setup_env.jl` for the wiring.
 Two modAB columns are reported side by side in the same run:
 
 - `RModAB` — the rational modab: `NonlinearSolve.jl/modAB.jl` from this repository, loaded
-  over the local checkout (branch `fix-modab-units-and-stagnation` at `1f0f49fe`). On top of
+  over the local checkout (branch `fix-modab-units-and-stagnation` at `7dbd599f`). On top of
   the residual test `42|y3| >= min(|yl|, |yr|)`, the halved switching margin after each
   fallback and the plateau rule of the previous version (`modAB_sg`), it changes the A&B step
   in two ways. A rational correction bends the secant step to follow the curvature of the
-  function, using a 3-point model through the A&B-corrected bracket and the endpoint it dropped
-  last, with the step kept within 0.7 of the distance from the A&B secant point to the nearer
+  function, using a 4-point model through the A&B-corrected bracket and the endpoints it last
+  dropped on each side (3 points, with the endpoint dropped last, while one side has none yet),
+  with the step kept within 0.7 of the distance from the A&B secant point to the nearer
   endpoint; the plain A&B secant is used when the curvature changes sign within the bracket.
   A closing step keeps each A&B point at least `ϵ` away from the endpoint
   just evaluated, so a one-sided convergence still closes the bracket.
@@ -32,9 +33,9 @@ counterexample, which the factor of 42 in the residual test of `RModAB` sends ba
 
 Func | bisect | brent | ridder | alefeld |  ITP | modAB_rel | RModAB
 ---  | -----: | ----: | -----: | ------: | ---: | --------: | ----:
-SUM  |   4941 |  3118 |   4094 |   72940 | 2834 |      2146 |  1912
-AVE  |   48,9 |  30,9 |   40,5 |   722,2 | 28,1 |      21,2 |  18,9
-REL  |   258% |  163% |   214% |   3815% | 148% |      112% |  100%
+SUM  |   4941 |  3118 |   4094 |   72940 | 2834 |      2146 |  1891
+AVE  |   48,9 |  30,9 |   40,5 |   722,2 | 28,1 |      21,2 |  18,7
+REL  |   261% |  165% |   216% |   3857% | 150% |      113% |  100%
 
 Failures: `alefeld` returns `NaN` on f100. `RModAB` solves all 101. `modAB_rel` hits
 `maxiters = 200` on f101 (201 evaluations); the point it returns is within 1e-41 of the root,
@@ -46,17 +47,22 @@ but the solve ends with `ReturnCode.MaxIters`.
 
 Func | bisect | brent | ridder | alefeld |  ITP |  A42 | modAB_rel | RModAB
 ---  | -----: | ----: | -----: | ------: | ---: | ---: | --------: | ----:
-SUM  |   4789 |  1950 |   3272 |    1829 | 2544 | 2072 |      2146 |  1912
-AVE  |   47,4 |  19,3 |   32,4 |    18,1 | 25,2 | 20,5 |      21,2 |  18,9
-REL  |   250% |  102% |   171% |     96% | 133% | 108% |      112% |  100%
+SUM  |   4789 |  1950 |   3272 |    1829 | 2544 | 2072 |      2146 |  1891
+AVE  |   47,4 |  19,3 |   32,4 |    18,1 | 25,2 | 20,5 |      21,2 |  18,7
+REL  |   253% |  103% |   173% |     97% | 135% | 110% |      113% |  100%
 
 Failures: `ridder` returns `NaN` on f72 and f73; on f100 `alefeld` and `A42` return `NaN`,
 while `brent`, `ridder` and `ITP` return the right endpoint `ℯ`, which is not a root.
 `modAB_rel` hits `maxiters` on f101, as above.
 
-Across the 101 problems `RModAB` and `modAB_rel` differ on 66 evaluation counts. `RModAB` is
-cheaper on 61 of them and needs more on 5: one more on f15, f42, f65 and f85, three more on
-f100. f101 accounts for most of the difference, 201→56.
+Across the 101 problems `RModAB` and `modAB_rel` differ on 68 evaluation counts. `RModAB` is
+cheaper on 62 of them and needs more on 6: one more on f15, f17, f42, f60 and f65, two more on
+f23. f101 accounts for most of the difference, 201→56.
+
+The 4-point model of 12.12.2026 saves 21 evaluations, 1.1 %, against the 3-point model
+(1912): 26 problems need fewer (23 one fewer, 2 two fewer, 1 three fewer) and 7 need more
+(one more on f41, f46, f59, f60 and f63, two more on f17 and f23). In C# it saves 26, 1.4 %.
+Only the `RModAB` columns were updated; the other solvers are as recorded on 09.11.2026.
 
 Against the previous version `modAB_sg` (1974 evaluations on 03.11.2026), `RModAB` saves 62
 evaluations, 3.1 %: 50 problems need fewer (32 one fewer, 14 two fewer, 4 three fewer) and 7
@@ -72,24 +78,25 @@ fewer, 6 need more).
 `NonlinearSolve.jl/nonlinearsolve_modab__speed_benchmark.jl` → `NonlinearSolve.jl/Benchmark Results.txt`
 
 Median of `@belapsed` over `solve()` only, with the problem constructed outside the
-timing loop. Each entry is the smallest of the medians from two runs on 09.11.2026, on mains
-power with `% Processor Performance` between 225 % and 254 %. The solvers that did not change
-match the runs of 08.11.2026 to within 0,7 % in total (`modAB_rel` 33,6 μs in both).
+timing loop. Each entry is the smallest of the medians from two runs on 12.12.2026, on mains
+power with `% Processor Performance` at a mean of 252 % (3 of 249 samples below 200 %). The
+solvers that did not change match the runs of 09.11.2026 to within 0,9 % in total (`modAB_rel`
+33,6 μs in both).
 
 Func | bisect   | brent   | ridder  | alefeld   |   ITP   | modAB_rel |  RModAB
 ---- | -------: | ------: | ------: | --------: | ------: | --------: | ------:
-SUM  |  95,8 μs | 98,7 μs | 52,1 μs | 325,5 μs* | 78,8 μs |   33,6 μs | 28,7 μs
-AVE  |   949 ns |  977 ns |  516 ns |  3255 ns* |  780 ns |    332 ns |  285 ns
-REL  |     333% |    343% |    181% |    1133%* |    274% |      117% |    100%
+SUM  |  95,7 μs | 98,6 μs | 52,2 μs | 326,2 μs* | 79,5 μs |   33,6 μs | 29,9 μs
+AVE  |   947 ns |  977 ns |  517 ns |  3262 ns* |  787 ns |    333 ns |  296 ns
+REL  |     320% |    330% |    175% |    1091%* |    266% |      112% |    100%
 
 \* `alefeld` errors on f100, so its total covers only the 100 problems it solved
 and understates the true cost. Every other solver completed all 101.
 
-`RModAB` is 14,4 % faster than the v1.12.8 release over all 101 problems, and 3,7 % faster
-without f101. It is faster on 43 problems, within ±3 % on 17 and slower on 41, by 3–56 %; the
-largest are f42 (93 ns → 145 ns), f10 (115 ns → 150 ns) and f11 (83 ns → 107 ns). Per
-function evaluation the release costs 15,6 ns and `RModAB` 15,0 ns. The previous version
-`modAB_sg` took 27,8 μs on 03.11.2026 (14,1 ns per evaluation): the rational correction
-saves 3,1 % of the evaluations but makes each step a little dearer, so `RModAB` is 3,4 %
-slower than `modAB_sg` on these cheap test functions. The first `RModAB` of 08.11.2026 took
-28,5 μs, 0,7 % less, about as much as the unchanged solvers moved between the two days.
+`RModAB` is 11,0 % faster than the v1.12.8 release over all 101 problems, and as fast
+without f101. It is faster on 30 problems, within ±3 % on 18 and slower on 53, by 3–94 %; the
+largest are f42 (93 ns → 180 ns), f11 (83 ns → 147 ns) and f23 (169 ns → 297 ns). Per
+function evaluation the release costs 15,7 ns and `RModAB` 15,8 ns. The 4-point rational
+step saves 1,1 % of the evaluations (1891 against 1912 with the 3-point step), but makes each
+step dearer: in two alternating pairs of runs on 12.12.2026, the 3-point `RModAB` took 0,857
+of the release's time in both, and the 4-point one 0,893 in both, so on these cheap test
+functions the 4-point step is about 4 % slower.

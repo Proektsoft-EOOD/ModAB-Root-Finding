@@ -168,7 +168,7 @@ canvas#conv { width: 100%; height: clamp(170px, 18vw, 240px); display: block; cu
   <div class="legend" aria-label="Plot legend">
     <span><svg viewBox="0 0 18 14"><circle cx="9" cy="7" r="4.5" fill="var(--muted)"/></svg>bracket ends (p1/p2, b/c, a/b)</span>
     <span><svg viewBox="0 0 18 14"><rect x="4" y="2" width="10" height="10" fill="none" stroke="var(--x3)" stroke-width="1.6"/></svg>working ordinates (A&amp;B corrected)</span>
-    <span><svg viewBox="0 0 18 14"><circle cx="9" cy="7" r="4" fill="none" stroke="var(--muted)" stroke-width="1.6"/></svg>third point (dropped end, or c)</span>
+    <span><svg viewBox="0 0 18 14"><circle cx="9" cy="7" r="4" fill="none" stroke="var(--muted)" stroke-width="1.6"/></svg>dropped ends (3- or 4-point model), or c</span>
     <span><svg viewBox="0 0 18 14"><path d="M1 12 Q9 1 17 6" fill="none" stroke="var(--ym)" stroke-width="1.6" stroke-dasharray="4 3"/></svg>interpolating model</span>
     <span><svg viewBox="0 0 18 14"><line x1="9" y1="0" x2="9" y2="14" stroke="var(--brent)" stroke-width="1.5" stroke-dasharray="2 2"/></svg>candidate point</span>
     <span><svg viewBox="0 0 18 14"><rect x="2" y="3" width="14" height="8" fill="var(--ym)" opacity="0.25"/></svg>allowed band</span>
@@ -392,6 +392,7 @@ function traceRModAB(f, a, b, y = 0, xtol = 1e-14, ytol = 0, maxiter = 200) {
       switching: false, plateau: null, shrink: null, keep: false, tier: null,
       resIn: residualSteps,
       xs: null, xp: null, fp: null, curveSign: false, ratClamp: false, closing: false,
+      four: false, pts4: null, uv: null, ratNaN: false,
       lim: null, dev: null, pl: null, pr: null, tRaw: null, model: null };
 
     if (bisection) {
@@ -408,25 +409,49 @@ function traceRModAB(f, a, b, y = 0, xtol = 1e-14, ytol = 0, maxiter = 200) {
       if ((pl < 0 && 0 < pr) || (pr < 0 && 0 < pl)) {
         x3 = xsec; s.curveSign = true;
       } else {
-        const xp = last === 1 ? xl : xr, fp = last === 1 ? fl : fr;
-        s.xp = xp; s.fp = fp;
-        x3 = x2;
+        // 4-point model (x - r)/(p*x^2 + q*x + s) once an endpoint has been dropped on each
+        // side, else the 3-point (x - r)/(p*x + q) through the one dropped last.
+        let t = NAN, q1 = NAN, c = NAN;
+        const four = !Number.isNaN(xl) && !Number.isNaN(xr);
+        s.four = four;
         if (y2 !== 0) {
-          const k = 1 / y2, q1 = y1 * k, qp = fp * k, c = 1 - q1, u = xp - x1;
-          const num = dx * u * q1 * (qp - 1), den = dx * (qp - q1) - u * qp * c;
-          let t;
-          if (den !== 0) t = num / den;
-          else if (num !== 0) t = copysign(INF, num) * copysign(1, den);
-          else t = NAN;
-          s.tRaw = t;
+          const k = 1 / y2;
+          if (isFinite(k)) {
+            q1 = y1 * k;
+            c = 1 - q1;
+            if (four) {
+              const ql = fl * k, qr = fr * k, sc = 1 / dx;
+              const u = (x1 - xl) * sc, v = (xr - x2) * sc;
+              const ga = qr * (ql * c * u + (ql - q1));
+              const qr1 = 1 - qr, u1 = 1 + u, v1 = 1 + v;
+              const gb = ql * (q1 * qr1 + qr * c * v);
+              const gc = q1 * (ql * qr1 * u1 + qr * (1 - ql) * v);
+              const den = gb * u * u1 + ga * v * v1;
+              if (den !== 0) t = dx * gc * u * v1 / den;
+              s.pts4 = [[xl, fl], [xr, fr]];
+              s.uv = [u, v];
+              s.model = [q1, ql, qr, c];
+            } else {
+              const xp = last === 1 ? xl : xr, fp = last === 1 ? fl : fr;
+              s.xp = xp; s.fp = fp;
+              const qp = fp * k, u = xp - x1;
+              const den = dx * (qp - q1) - u * qp * c;
+              if (den !== 0) t = dx * u * q1 * (qp - 1) / den;
+              s.model = [q1, qp, c, u];
+            }
+          }
+        }
+        s.tRaw = t;
+        if (isFinite(t)) {
           const aq = Math.abs(q1);
           const lim = 0.7 * (aq < 1 ? dx * aq : dx);
           const dev = t * c + dx * q1;
           s.lim = lim; s.dev = dev;
           if (Math.abs(dev) > lim) { t = (copysign(lim, dev) - dx * q1) / c; s.ratClamp = true; }
           t += x1;
-          if (t < x2) x3 = t;
-          s.model = [q1, qp, c, u];
+          x3 = t < x2 ? t : x2;
+        } else {
+          x3 = xsec; s.ratNaN = true;
         }
       }
       epsx = xtol * Math.max(Math.abs(x3), 1);
@@ -756,19 +781,37 @@ function label(ctx, text, x, y, color, align = "left") {
 
 // ------------------------------------------------------------ interpolating models
 // Linear-fractional model y = (x - r)/(p*x + q) through three points, solved by Cramer.
+// Linear-fractional model through the given points, solved by Gaussian elimination.
+// Three points give y = (x - r)/(p*x + q); four give y = (x - r)/(p*x^2 + q*x + s).
+// Both come from y*(poly) = x - r, i.e. rows [x^j*y ..., y, 1] against x.
 function rationalModel(P) {
-  const [[xa, ya], [xb, yb], [xc, yc]] = P;
-  const M = [[xa * ya, ya, 1], [xb * yb, yb, 1], [xc * yc, yc, 1]];
-  const v = [xa, xb, xc];
-  const det3 = (m) => m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1])
-                    - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
-                    + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
-  const D = det3(M);
-  if (!isFinite(D) || D === 0) return null;
-  const col = (j) => { const m = M.map((r) => r.slice()); for (let i = 0; i < 3; i++) m[i][j] = v[i]; return det3(m); };
-  const p = col(0) / D, q = col(1) / D, r = col(2) / D;
-  if (![p, q, r].every(isFinite)) return null;
-  return { kind: "x", at: (x) => { const d = p * x + q; return d === 0 ? NaN : (x - r) / d; } };
+  const n = P.length;                       // 3 or 4
+  if (!P.every(([x, y]) => isFinite(x) && isFinite(y))) return null;
+  const A = P.map(([x, y]) => {
+    const row = [];
+    for (let j = n - 2; j >= 0; j--) row.push(Math.pow(x, j) * y);
+    row.push(1); row.push(x);               // last column is the right-hand side
+    return row;
+  });
+  for (let i = 0; i < n; i++) {             // partial pivoting
+    let piv = i;
+    for (let r = i + 1; r < n; r++) if (Math.abs(A[r][i]) > Math.abs(A[piv][i])) piv = r;
+    if (!(Math.abs(A[piv][i]) > 0)) return null;
+    [A[i], A[piv]] = [A[piv], A[i]];
+    for (let r = 0; r < n; r++) {
+      if (r === i) continue;
+      const m = A[r][i] / A[i][i];
+      for (let c = i; c <= n; c++) A[r][c] -= m * A[i][c];
+    }
+  }
+  const sol = A.map((row, i) => row[n] / A[i][i]);
+  if (!sol.every(isFinite)) return null;
+  const coef = sol.slice(0, n - 1), r = sol[n - 1];   // denominator coefficients, then r
+  return { kind: "x", at: (x) => {
+    let d = 0;
+    for (const c of coef) d = d * x + c;    // Horner over the denominator
+    return d === 0 ? NaN : (x - r) / d;
+  } };
 }
 // Inverse quadratic x = Q(y) through three points, as a function of y.
 function iqiModel(P) {
@@ -794,7 +837,11 @@ function buildMarks(key, s, C) {
     } else {
       if (s.xs !== null) v.push([s.xs, "A&B sec", C.chandr]);
       chord = [s.x1, s.y1, s.x2, s.y2, C.chandr];
-      if (s.xp !== null && isFinite(s.xp)) {
+      if (s.four && s.pts4) {
+        pts.push([s.pts4[0][0], s.pts4[0][1], "dropped L", C.muted, "o"]);
+        pts.push([s.pts4[1][0], s.pts4[1][1], "dropped R", C.muted, "o"]);
+        model = rationalModel([[s.x1, s.y1], [s.x2, s.y2], s.pts4[0], s.pts4[1]]);
+      } else if (s.xp !== null && isFinite(s.xp)) {
         pts.push([s.xp, s.fp, "dropped", C.muted, "o"]);
         model = rationalModel([[s.x1, s.y1], [s.x2, s.y2], [s.xp, s.fp]]);
       }
@@ -946,6 +993,7 @@ function drawPanel(key, s) {
   ctx.textBaseline = "bottom";
   for (const [px, py, lab, c, shape] of M.pts) {
     if (!isFinite(px) || !isFinite(py)) continue;
+    if (px < lo || px > hi) continue;   // off-screen: its label would bleed into the plot
     if (shape === "x") {
       ctx.strokeStyle = c; ctx.lineWidth = 2.4;
       ctx.beginPath();
@@ -1157,7 +1205,11 @@ function readoutRModAB(P, s, res, done, fin) {
     ? `Iteration <b>${s.it}</b>: <b>bisection</b>, x3 = mid`
     : s.curveSign
     ? `Iteration <b>${s.it}</b>: <b>A&amp;B secant</b> (curvature changes sign)`
-    : `Iteration <b>${s.it}</b>: <b>rational</b> step through the dropped end`;
+    : s.ratNaN
+    ? `Iteration <b>${s.it}</b>: <b>A&amp;B secant</b> (the rational step was not finite)`
+    : s.four
+    ? `Iteration <b>${s.it}</b>: <b>4-point rational</b> step through both dropped ends`
+    : `Iteration <b>${s.it}</b>: <b>3-point rational</b> step through the dropped end`;
   let h = "<dl>";
   h += row("Bracket", bracketText(s.x1, s.x2));
   h += row("Width", fmt(s.width, 4));
@@ -1171,8 +1223,15 @@ function readoutRModAB(P, s, res, done, fin) {
     h += row("Deviation k", `${fmt(s.lastK, 5)} (from the last bisection step, iteration ${s.lastKit})`);
   if (s.mode === "secant") {
     h += row("Curvature", `pl = ${fmt(s.pl, 4)}, pr = ${fmt(s.pr, 4)} → ${s.curveSign ? "opposite signs, plain A&amp;B secant" : "same sign, rational step"}`);
-    if (!s.curveSign && s.xp !== null) {
-      h += row("Dropped end", `(${fmt(s.xp, 8)}, ${fmt(s.fp, 4)}), the end the last update replaced`);
+    if (!s.curveSign && (s.four || s.xp !== null)) {
+      if (s.four) {
+        h += row("Dropped ends", `L (${fmt(s.pts4[0][0], 8)}, ${fmt(s.pts4[0][1], 4)}) &nbsp; R (${fmt(s.pts4[1][0], 8)}, ${fmt(s.pts4[1][1], 4)})`);
+        h += row("Distances", `u = (x1 − xl)/w = ${fmt(s.uv[0], 5)}, &nbsp; v = (xr − x2)/w = ${fmt(s.uv[1], 5)}`);
+        h += row("Model", `(x − r)/(p·x² + q·x + s), 4 points — contains the 3-point model and the secant`);
+      } else {
+        h += row("Dropped end", `(${fmt(s.xp, 8)}, ${fmt(s.fp, 4)}), the end the last update replaced`);
+        h += row("Model", `(x − r)/(p·x + q), 3 points — the other side has dropped none yet`);
+      }
       h += row("A&amp;B secant", fmt(s.xs, 10));
       if (s.dev !== null) h += row("Clamp test", `|t·c + w·q1| = ${fmt(Math.abs(s.dev), 4)} ${Math.abs(s.dev) > s.lim ? "&gt;" : "≤"} 0.7·w·min(|q1|, 1) = ${fmt(s.lim, 4)}`);
     }
@@ -1193,6 +1252,7 @@ function readoutRModAB(P, s, res, done, fin) {
   h += row("Evaluations", String(s.nfev));
   h += "</dl>";
   if (s.ratClamp) h += note("plain", "The rational step left the allowed band, so it is clamped to 0.7 of the distance from the A&amp;B secant point to the nearer end.");
+  if (s.ratNaN) h += note("plain", "The rational step was not finite (a zero or subnormal y2, or a zero denominator), so the plain A&amp;B secant is used.");
   if (s.closing) h += note("plain", "Closing step: the point landed within epsx/2 of the end just evaluated, so it is pushed epsx/2 towards the far side to close the bracket.");
   if (s.sw) h += note("ok", "The curve is close to the chord at mid, so ModAB switches to A&amp;B: this same point becomes the first A&amp;B step, the working ordinates are reseeded to the true residuals and threshold = C(x2 − x1), C = 2.");
   else if (s.ym !== null && s.ym !== undefined) h += note("plain", "The curve deviates from the chord, so ModAB keeps bisecting.");

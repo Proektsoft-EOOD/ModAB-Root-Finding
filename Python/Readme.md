@@ -89,28 +89,28 @@ The modAB algorithm is benchmarked against the available algorithms in Python/Sc
 
   Func|   bisect|   brentq|   brenth|   ridder|   chandr| cybrentq| modAB_ct| <mark>**RModAB**</mark>|
 ----- | ------: | ------: | ------: | ------: | ------: | ------: | ------: | ------: |
-   SUM|     4883|     2810|     2769|     3425|     2112|     2810|     1993| <mark>**1870**</mark>| 
-   AVG|       48|       28|       27|       34|       21|       28|       20| <mark>**19**</mark>| 
+   SUM|     4883|     2810|     2769|     3425|     2112|     2810|     1993| <mark>**1842**</mark>| 
+   AVG|       48|       28|       27|       34|       21|       28|       20| <mark>**18**</mark>| 
 MEDIAN|       49|       13|       12|       16|       12|       13|       13| <mark>**11**</mark>| 
    MIN|        3|        4|        4|        3|        3|        4|        3| <mark>**3**</mark>| 
    MAX|       53|      102|      102|      202|       70|      102|       78| <mark>**56**</mark>| 
-FACTOR|   2.611x|   1.503x|   1.481x|   1.832x|   1.129x|   1.503x|   1.066x| <mark>**1.000x**</mark>| 
+FACTOR|   2.651x|   1.526x|   1.503x|   1.859x|   1.147x|   1.526x|   1.082x| <mark>**1.000x**</mark>| 
 
 
 #### Execution times  (ms per problem, 200 iterations)
 
   Func|   bisect|   brentq|   brenth|   ridder|   chandr| cybrentq| modAB_ct| <mark>**RModAB**</mark>|
 ----- | ------: | ------: | ------: | ------: | ------: | ------: | ------: | ------: |
-   SUM|  1391.32|   835.48|   858.20|  1032.86| 57706.69|   113.17|   175.57| <mark>**84.23**</mark>| 
-   AVG|  13.7755|   8.2721|   8.4970|  10.2264| 571.3533|   1.1204|   1.7383| <mark>**0.8339**</mark>| 
-MEDIAN|  13.6447|   4.5126|   4.1708|   5.3115| 342.9902|   0.6397|   1.3843| <mark>**0.6200**</mark>| 
-   MIN|   1.4040|   1.6441|   1.8657|   1.3201|  66.3280|   0.1948|   0.5811| <mark>**0.1695**</mark>| 
-   MAX|  26.0941|  35.8400|  85.4255|  89.4150| 1952.4837|   5.7567|   4.9504| <mark>**2.8539**</mark>| 
-FACTOR|  16.519x|   9.919x|  10.189x|  12.263x| 685.129x|   1.344x|   2.084x| <mark>**1.000x**</mark>| 
+   SUM|  1303.85|   791.93|   772.24|   923.24| 53644.78|   110.69|   166.43| <mark>**80.17**</mark>| 
+   AVG|  12.9094|   7.8409|   7.6459|   9.1410| 531.1364|   1.0960|   1.6478| <mark>**0.7937**</mark>| 
+MEDIAN|  13.1224|   4.0630|   4.0778|   5.0796| 306.8648|   0.6165|   1.2839| <mark>**0.6142**</mark>| 
+   MIN|   1.4222|   1.5422|   1.8839|   1.4045|  66.5092|   0.2350|   0.5485| <mark>**0.1640**</mark>| 
+   MAX|  15.9013|  29.5304|  29.3203|  51.3805| 1828.4041|   5.8780|   4.4759| <mark>**2.7698**</mark>| 
+FACTOR|  16.264x|   9.879x|   9.633x|  11.516x| 669.163x|   1.381x|   2.076x| <mark>**1.000x**</mark>| 
 
 #### Notes:
 
-Last Run on: 09.11.2026  
+Last Run on: 12.12.2026  
 Intel(R) Core(TM) i7-1065G7 CPU @ 1.30GHz (1.50 GHz) with 16.0 GB RAM  
 Windows 11 Home  
 Python Version: 3.14.7  
@@ -118,7 +118,7 @@ numpy Version: 2.4.6
 scipy Version: 1.18.0  
 cybrentq Version: 0.1.5 - by Gledis Caushaj (https://github.com/gledi-ai/cybrentq)  
 modAB_ct: pymodab version 1.0.5 from PyPI - the previous implementation with ctypes  
-RModAB: pymodab version 1.2.3 - the latest implementation, rational modab (RModAB), as native C extension  
+RModAB: pymodab version 1.2.4 - the latest implementation, rational modab (RModAB), as native C extension  
 
 The complete source code to reproduce the above benchmarks is available in [RootBenchmarkSciPy.py](RootBenchmarkSciPy.py).  
 Detailed benchmark results are listed in [BenchmarkResultsSciPy.md](BenchmarkResultsSciPy.md).  

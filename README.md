@@ -24,7 +24,7 @@ The ModAB algorithm combines the reliability of bisection with the speed of the 
 2. **Linearity detection** - Monitors when the function behavior is close enough to linear
 3. **False-position acceleration** - Switches to false-position method when conditions are favorable
 4. **Anderson-Björck correction** - Applies A&B corrections to prevent stalling
-5. **[Rational interpolation](Notes_On_The_Rational_ModAB.pdf)** - Bends the secant step to follow the curvature of the function, using a rational model through the A&B-corrected bracket endpoints and the endpoints it dropped: a 3-point model with the last dropped endpoint, or in C# a 4-point model with the last endpoint dropped on each side; the step is kept within 0.7 of the distance from the A&B secant point to the nearer endpoint
+5. **[Rational interpolation](Notes_On_The_Rational_ModAB.pdf)** - Bends the secant step to follow the curvature of the function, using a rational model through the A&B-corrected bracket endpoints and the endpoints it dropped: a 4-point model with the last endpoint dropped on each side, or a 3-point model with the last dropped endpoint while one side has none yet; the step is kept within 0.7 of the distance from the A&B secant point to the nearer endpoint
 6. **Closing step** - Keeps each new point at least half the tolerance away from the endpoint just evaluated, so a one-sided convergence still closes the bracket
 7. **Adaptive fallback** - Returns to bisection if progress slows
 
@@ -53,15 +53,15 @@ Sources in [`docs/`](docs).
 
 | Method        | Mean      | Error    | StdDev   |
 |-------------- |----------:|---------:|---------:|
-| Bisection     |  95.58 us | 1.845 us | 1.725 us |
-| FalsePosition | 369.17 us | 5.127 us | 4.796 us |
-| Illinois      | 153.80 us | 2.510 us | 2.225 us |
-| AndersonBjork | 221.04 us | 2.798 us | 2.617 us |
-| ITP           | 246.53 us | 3.791 us | 3.361 us |
-| Ridders       | 106.44 us | 1.815 us | 1.609 us |
-| Brent         | 120.44 us | 2.259 us | 2.113 us |
-| ModAB         |  58.04 us | 0.832 us | 0.778 us |
-|**RModAB**     |**56.90 us**|**0.739 us**|**0.617 us**|
+| Bisection     |  91.06 us | 1.421 us | 1.259 us |
+| FalsePosition | 369.86 us | 3.857 us | 3.419 us |
+| Illinois      | 154.06 us | 1.957 us | 1.635 us |
+| AndersonBjork | 219.20 us | 3.701 us | 3.462 us |
+| ITP           | 238.97 us | 4.452 us | 4.165 us |
+| Ridders       | 105.17 us | 2.015 us | 2.156 us |
+| Brent         | 120.57 us | 2.048 us | 1.916 us |
+| ModAB         |  58.04 us | 0.614 us | 0.574 us |
+|**RModAB**     |**55.94 us**|**0.295 us**|**0.276 us**|
 
 *BenchmarkDotNet v0.15.8, .NET 10.0.12 x64 RyuJIT x86-64-v4  
 Windows 11 (10.0.26300.10251)  
