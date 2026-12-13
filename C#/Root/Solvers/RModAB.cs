@@ -202,44 +202,52 @@ namespace Proektsoft.Root
         // (x1, y1), (x2, y2) and a third point (x3, y3) outside it. The bracket ordinates are the
         // AB-scaled residuals and y3 is the true residual of the dropped endpoint. The model fits
         // both nearly-quadratic shapes and functions with a pole; for a straight line it gives the
-        // secant point. With w = x2 - x1, u = x3 - x1 and the residuals relative to y2,
-        // q1 = y1/y2 and q3 = y3/y2 (so the step does not depend on the scale of f), and
-        // c = 1 - q1 > 1, the root is
-        //     r = x1 + t,   t = w*u*q1*(q3 - 1) / (w*(q3 - q1) - u*q3*c),
-        // two divisions per step, 1/y2 and this one. The AB secant point is xs = x1 - w*q1/c and
-        // its distance to the nearer endpoint is d = w*min(|q1|, 1)/c. The step is kept within
-        // 0.7*d of xs (on a plateau the model degenerates towards a step function), so it stays
-        // at least 0.3*d inside the bracket. Multiplied by c, the test reads
-        //     |t*c + w*q1| <= 0.7*w*min(|q1|, 1),
+        // secant point. With w = x2 - x1, u = x3 - x1, the residuals scaled exactly by a power
+        // of 2, z = y*2^-e(y2) where e(a) is the binary exponent of a (InvPow2), so that |z2| is
+        // 1 to 2 in size and the step does not depend on the scale of f, and c = z2 - z1, which
+        // has the sign of z2 and |c| = |z1| + |z2|, the root is
+        //     r = x1 + t,   t = w*u*z1*(z3 - z2) / (w*(z3 - z1)*z2 - u*z3*c),
+        // one division per step. With q = y/y2 in place of z (q1 = y1/y2, q3 = y3/y2), this is
+        // t = w*u*q1*(q3 - 1) / (w*(q3 - q1) - u*q3*(1 - q1)), as in the earlier form, which needed
+        // a second division for 1/y2. The scaling gives the same t as unscaled residuals wherever
+        // those do not underflow or overflow, and is taken from the exponent bits, with no
+        // division.
+        // The AB secant point is xs = x1 - w*z1/c and its distance to the nearer endpoint is
+        // d = w*min(|z1|, |z2|)/|c|. The step is kept within 0.7*d of xs (on a plateau the model
+        // degenerates towards a step function), so it stays at least 0.3*d inside the bracket.
+        // Multiplied by c, the test reads
+        //     |t*c + w*z1| <= 0.7*w*min(|z1|, |z2|),
         // with no division. A step outside it is clamped to xs ± 0.7*d on the side the model
         // points to; this did better than the AB secant in randomized-bracket tests and on
         // 200,000 random functions, where factors 0.6 to 0.9 differed little.
-        // A non-finite 1/y2 (a zero or subnormal y2) or a non-finite t (overflow in its terms, or a
-        // NaN third point when no endpoint was dropped on that side yet) falls back to the AB
-        // secant. A step that rounds onto x2 returns x2. Its residual is already stored, so the
-        // caller reuses it instead of evaluating f; the closing step may first move the point to
-        // x2 - eps/2.
+        // A y2 that is zero, at least 2^1023 in size (its factor 2^-1023 is subnormal) or not
+        // finite, or a non-finite t (overflow in its terms, or a NaN third point when no endpoint
+        // was dropped on that side yet), falls back to the AB secant. A subnormal y2 is scaled
+        // exactly by 2^1023. A step that rounds onto x2 returns x2. Its residual is already stored,
+        // so the caller reuses it instead of evaluating f; the closing step may first move the
+        // point to x2 - eps/2.
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static double RationalStep(double x1, double y1, double x2, double y2, double x3, double y3)
         {
-            var k = 1.0 / y2;
-            if (!double.IsFinite(k))
+            var a = Math.Abs(y2);
+            if (!(a > 0.0 && a < MaxScalable))
                 return Node.SafeSecant(x1, y1, x2, y2);
 
-            double q1 = y1 * k, q3 = y3 * k;
-            var c = 1.0 - q1;
+            var sy = InvPow2(y2); // Exact scale factor for f.
+            double z1 = y1 * sy, z2 = y2 * sy, z3 = y3 * sy;
+            var c = z2 - z1;
             double w = x2 - x1, u = x3 - x1;
-            var D = w * (q3 - q1) - u * q3 * c;
-            var t = w * u * q1 * (q3 - 1.0) / D;
+            var D = w * (z3 - z1) * z2 - u * z3 * c;
+            var t = w * u * z1 * (z3 - z2) / D;
             if (!double.IsFinite(t))
                 return Node.SafeSecant(x1, y1, x2, y2);
 
-            var a = Math.Abs(q1);
-            var lim = 0.7 * (a < 1.0 ? w * a : w); // c * 0.7 * d
-            var dev = t * c + w * q1;              // c * (x - xs)
+            double a1 = Math.Abs(z1), a2 = Math.Abs(z2);
+            var lim = 0.7 * w * (a1 < a2 ? a1 : a2); // |c| * 0.7 * d
+            var dev = t * c + w * z1;                // c * (x - xs)
             // Clamp: t = ts ± 0.7*d.
             if (Math.Abs(dev) > lim)
-                t = (Math.CopySign(lim, dev) - w * q1) / c;
+                t = (Math.CopySign(lim, dev) - w * z1) / c;
 
             var x = x1 + t;
             // Rounding can put x on x2 when the bracket is a few ulps wide.
@@ -254,59 +262,71 @@ namespace Proektsoft.Root
         // (t⁴ = t³ + t² + t + 1) against 1.839 for three; here the dropped endpoints can be older.
         // With h = 1/f, the condition that (x - r)*h is a quadratic gives
         //     r = x1 + h[x2, xl, xr] / h[x1, x2, xl, xr].
-        // The root does not change when all h are multiplied by one factor. With the residuals
-        // relative to y2 as in RationalStep (q1 = y1/y2, ql = yl/y2, qr = yr/y2, c = 1 - q1) and h
-        // multiplied by q1*ql*qr, every h becomes a product of q's and needs no division. With the
-        // distances u = (x1 - xl)/w and v = (xr - x2)/w in units of w = x2 - x1, this is r = x1 + t,
-        //     A = qr*(ql*c*u + ql - q1),   B = ql*(q1*(1 - qr) + qr*c*v),
-        //     C = q1*(ql*(1 - qr)*(1 + u) + qr*(1 - ql)*v),
-        //     t = w*C*u*(1 + v) / (B*u*(1 + u) + A*v*(1 + v)),
-        // where -A and B are the left and right second divided differences of h, scaled. Three
-        // divisions: 1/y2 and 1/w, which are independent, and the one for t. The distances are taken
-        // in units of w so that the products of up to four of them do not underflow or overflow for
-        // brackets far from 1 in size (with w itself, the step broke when x was scaled by 2^±300).
+        // With the origin at x1, the recurrence h[x1, x2, xl, xr] = (N - M)/(xr - x1), where
+        // N = h[x2, xl, xr] and M = h[x1, x2, xl], gives r = x1 + t with
+        //     t = (xr - x1)*N / (N - M).
+        // With N and M multiplied by their common denominators, and with U = x1 - xl, V = xr - x2,
+        // w = x2 - x1,
+        //     n = yl*(y2 - yr)*(x2 - xl) + yr*V*(y2 - yl),
+        //     m = U*yl*(y1 - y2) + w*y2*(y1 - yl),
+        //     g = n*U*w*y1,
+        //     t = (xr - x1)*g / (g - m*V*yr*(xr - xl)),
+        // one division in all. g and the subtracted term are products of three residuals and three
+        // distances, and the root does not change when all residuals are multiplied by one factor
+        // and all distances by another. The residuals are therefore scaled by 2^-e(y2) and the
+        // distances in g and in the subtracted term by 2^-e(w), where e(a) is the binary exponent
+        // of a, so that |y2| and w become 1 to 2 in size and the products do not underflow or
+        // overflow for brackets or residuals far from 1 in size (unscaled, the benchmark took 48 %
+        // more evaluations with x scaled by 2^-300, and 34 % more with x and f both scaled by
+        // 2^-150). (xr - x1) is not scaled, so t needs no scaling back. Scaling by a power of 2 is
+        // exact, so the step is the same as unscaled wherever that does not underflow or overflow.
+        // The factors are taken from the exponent bits (InvPow2), as in RationalStep: the earlier
+        // form, with the residuals relative to y2 (q = y/y2) and the distances in units of w,
+        // needed two divisions before the one for t.
         // The step is clamped as in RationalStep, within 0.7 of the distance from the AB secant point
-        // to the nearer endpoint.
-        // On the 101 benchmark problems: 1844 evaluations against 1870 with three points; on
-        // 200,000 random functions -0.76 %, with no failures, and on random sub-brackets -1.2 %.
-        // A non-finite 1/y2 or t (a zero or subnormal y2 after AB scaling, or overflow) falls back to
-        // the AB secant.
-        // The dropped endpoints can lie from 1e-16 to 1e15 bracket widths away (u, v). A point very
-        // close to the bracket makes the divided difference sensitive to errors in f, but the 3-point
-        // step has the same exposure through the same point, and the clamp bounds the damage; a very
-        // distant point fixes only the model's far-field behaviour (p -> 0 as xr -> infinity while
-        // f(xr) stays away from 0), so the step tends to the 3-point one through the other dropped
-        // endpoint. Guards that skip such points (u or v outside [1e-8, inf),
-        // [1e-4, inf), [0, 1e4], [1e-6, 1e6], ...) were neutral or worse on the benchmark, on random
-        // brackets and functions, and on the benchmark with noise of 1e-14 to 1e-8 added to f.
+        // to the nearer endpoint, with the same test, which needs no division.
+        // On the 101 benchmark problems: 1840 evaluations (1844 with the earlier forms of both
+        // steps, which round differently). Measured with the earlier forms: 1870 with three points
+        // only, and against that -0.76 % on 200,000 random functions, with no failures, and -1.2 %
+        // on random sub-brackets. With x, f or both scaled by 2^k for |k| <= 300, the count on the
+        // benchmark stays at 1840.
+        // A y2 that is zero, at least 2^1023 in size (its factor 2^-1023 is subnormal) or not
+        // finite, and a non-finite t (overflow), fall back to the AB secant. A subnormal y2 is
+        // scaled exactly by 2^1023.
+        // The dropped endpoints can lie from 1e-16 to 1e15 bracket widths away (U/w, V/w). A point
+        // very close to the bracket makes the divided difference sensitive to errors in f, but the
+        // 3-point step has the same exposure through the same point, and the clamp bounds the
+        // damage; a very distant point fixes only the model's far-field behaviour (p -> 0 as
+        // xr -> infinity while f(xr) stays away from 0), so the step tends to the 3-point one
+        // through the other dropped endpoint. Guards that skip such points (U/w or V/w outside
+        // [1e-8, inf), [1e-4, inf), [0, 1e4], [1e-6, 1e6], ...) were neutral or worse on the
+        // benchmark, on random brackets and functions, and on the benchmark with noise of 1e-14 to
+        // 1e-8 added to f.
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static double RationalStep4(double x1, double y1, double x2, double y2,
             double xl, double yl, double xr, double yr)
         {
-            var k = 1.0 / y2;
-            if (!double.IsFinite(k))
+            var a = Math.Abs(y2);
+            if (!(a > 0.0 && a < MaxScalable))
                 return Node.SafeSecant(x1, y1, x2, y2);
 
-            double q1 = y1 * k, ql = yl * k, qr = yr * k;
-            var c = 1.0 - q1;
             var w = x2 - x1;
-            var s = 1.0 / w;
-            double u = (x1 - xl) * s, v = (xr - x2) * s;
-            var A = qr * (ql * c * u + (ql - q1));
-            var qr1 = 1.0 - qr;
-            var u1 = 1.0 + u;
-            var v1 = 1.0 + v;
-            var B = ql * (q1 * qr1 + qr * c * v);
-            var C = q1 * (ql * qr1 * u1 + qr * (1.0 - ql) * v);
-            var t = w * C * u * v1 / (B * u * u1 + A * v * v1);
+            double sy = InvPow2(y2), sx = InvPow2(w); // Exact scale factors for f and x.
+            double z1 = y1 * sy, z2 = y2 * sy, zl = yl * sy, zr = yr * sy;
+            double W = w * sx, U = (x1 - xl) * sx, V = (xr - x2) * sx;
+            var n = zl * (z2 - zr) * ((x2 - xl) * sx) + zr * V * (z2 - zl);
+            var m = U * zl * (z1 - z2) + W * z2 * (z1 - zl);
+            var g = n * (U * W * z1);
+            var t = (xr - x1) * g / (g - m * (V * zr * ((xr - xl) * sx)));
             if (!double.IsFinite(t))
                 return Node.SafeSecant(x1, y1, x2, y2);
 
-            var a = Math.Abs(q1);
-            var lim = 0.7 * (a < 1.0 ? w * a : w); // c * 0.7 * d, see RationalStep
-            var dev = t * c + w * q1;              // c * (x - xs)
+            var c = z2 - z1;
+            double a1 = Math.Abs(z1), a2 = Math.Abs(z2);
+            var lim = 0.7 * w * (a1 < a2 ? a1 : a2); // |c| * 0.7 * d, see RationalStep
+            var dev = t * c + w * z1;                // c * (x - xs)
             if (Math.Abs(dev) > lim)
-                t = (Math.CopySign(lim, dev) - w * q1) / c;
+                t = (Math.CopySign(lim, dev) - w * z1) / c;
 
             var x = x1 + t;
             return x < x2 ? x : x2;
@@ -328,6 +348,17 @@ namespace Proektsoft.Root
             var pr = (yr - y2) * w - dy * (xr - x2);
             return (pl < 0.0 && pr > 0.0) || (pl > 0.0 && pr < 0.0);
         }
+
+        // 2^1023: from this size up, the factor 2^-1023 of InvPow2 would be subnormal.
+        private const double MaxScalable = 8.98846567431158E+307;
+
+        // 2^-e for a = m*2^e with 1 <= |m| < 2, from the exponent bits of a: exact, with no
+        // division. Valid for a normal a below 2^1023 in size; for a subnormal a it gives 2^1023,
+        // which still scales a exactly.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static double InvPow2(double a) =>
+            BitConverter.Int64BitsToDouble(0x7FE0_0000_0000_0000L -
+                (BitConverter.DoubleToInt64Bits(a) & 0x7FF0_0000_0000_0000L));
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static double GetABFactor(double y3, double yMoved)
