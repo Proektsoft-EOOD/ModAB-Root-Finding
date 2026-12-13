@@ -298,9 +298,10 @@ namespace Proektsoft.Root
         // 3-point step has the same exposure through the same point, and the clamp bounds the
         // damage; a very distant point fixes only the model's far-field behaviour (p -> 0 as
         // xr -> infinity while f(xr) stays away from 0), so the step tends to the 3-point one
-        // through the other dropped endpoint. Guards that skip such points (u or v outside [1e-8, inf),
-        // [1e-4, inf), [0, 1e4], [1e-6, 1e6], ...) were neutral or worse on the benchmark, on random
-        // brackets and functions, and on the benchmark with noise of 1e-14 to 1e-8 added to f.
+        // through the other dropped endpoint. Guards that skip such points (U/w or V/w outside
+        // [1e-8, inf), [1e-4, inf), [0, 1e4], [1e-6, 1e6], ...) were neutral or worse on the
+        // benchmark, on random brackets and functions, and on the benchmark with noise of 1e-14 to
+        // 1e-8 added to f.
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static double RationalStep4(double x1, double y1, double x2, double y2,
             double xl, double yl, double xr, double yr)
