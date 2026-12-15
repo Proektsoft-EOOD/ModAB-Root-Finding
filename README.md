@@ -18,7 +18,7 @@ Available in **C**, **C#**, **C++ (ROOT.CERN framework)**, **Python**, **Julia**
 
 ## 📕 Algorithm Overview
 
-The ModAB algorithm combines the reliability of bisection with the speed of the secant method:
+The ModAB algorithm combines the reliability of bisection with the speed of the Anderson-Björck method:
 
 1. **Bisection phase** - Starts with bisection to ensure stability
 2. **Linearity detection** - Monitors when the function behavior is close enough to linear
