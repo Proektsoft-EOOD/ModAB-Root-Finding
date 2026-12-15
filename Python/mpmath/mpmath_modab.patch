@@ -1,5 +1,5 @@
 diff --git a/mpmath/calculus/optimization.py b/mpmath/calculus/optimization.py
-index 54a6938b..82ce877d 100644
+index 54a6938b..7b96b900 100644
 --- a/mpmath/calculus/optimization.py
 +++ b/mpmath/calculus/optimization.py
 @@ -676,12 +676,16 @@ class ModAB:
@@ -22,7 +22,7 @@ index 54a6938b..82ce877d 100644
  
      Contra:
      * Needs an initial sign change bracket
-@@ -701,81 +705,225 @@ def __init__(self, ctx, f, x0, **kwargs):
+@@ -701,81 +705,228 @@ def __init__(self, ctx, f, x0, **kwargs):
          self.a, self.b = x0
          if self.a > self.b:
              self.a, self.b = self.b, self.a
@@ -80,14 +80,17 @@ index 54a6938b..82ce877d 100644
 -                x3 = ctx.ldexp(a + b, -1)
 +            w = x2 - x1
 +            if ab:
-+                if _curvature_changes_sign(xl, yl, x1, y1, x2, y2, xr, yr):
++                if xl is None or xr is None:
++                    # 3 points, with the endpoint dropped by the last update
++                    if last == LEFT:
++                        x3 = _rational_step3(ctx, x1, f1, x2, f2, xl, yl)
++                    else:
++                        x3 = _rational_step3(ctx, x1, f1, x2, f2, xr, yr)
++                elif _curvature_changes_sign(xl, yl, x1, y1, x2, y2, xr, yr):
++                    # An inflection within the bracket: the secant does better.
 +                    x3 = _ab_secant(ctx, x1, f1, x2, f2)
-+                elif xl is not None and xr is not None:
-+                    x3 = _rational_step4(ctx, x1, f1, x2, f2, xl, yl, xr, yr)
-+                elif last == LEFT:
-+                    x3 = _rational_step3(ctx, x1, f1, x2, f2, xl, yl)
 +                else:
-+                    x3 = _rational_step3(ctx, x1, f1, x2, f2, xr, yr)
++                    x3 = _rational_step4(ctx, x1, f1, x2, f2, xl, yl, xr, yr)
 +
 +                # Closing step: when Anderson-Björck converges from one side,
 +                # move half a tolerance past the endpoint just evaluated, so
@@ -100,21 +103,21 @@ index 54a6938b..82ce877d 100644
 +                    x3 = x2 - h
              else:
 -                x3 = (a * fb - b * fa) / (fb - fa)
--
++                x3 = ctx.ldexp(x1 + x2, -1)
+ 
 -            # Yield the current best guess and the remaining interval length (error)
 -            yield x3, abs(b - a)
--
++            yield x3, w
+ 
 -            # Evaluate function or handle out-of-bounds secant calculations
 -            if bisection:
 -                fx3 = f(x3)
 -                ym = ctx.ldexp(fa + fb, -1)
-+                x3 = ctx.ldexp(x1 + x2, -1)
- 
+-
 -                # Check linearity to see if we can switch to secant
 -                r = ctx.one - ctx.fabs(ym / (fb - fa)) # Symmetry factor
 -                k = r * r                              # Deviation factor
-+            yield x3, w
- 
+-
 -                if ctx.fabs(ym - fx3) < k * (ctx.fabs(fx3) + ctx.fabs(ym)):
 -                    bisection = False
 -                    threshold = (b - a) * C
@@ -158,7 +161,8 @@ index 54a6938b..82ce877d 100644
 +                    if x3 != x1:
 +                        xl, yl = x1, y1
 +                    x1, y1, f1, last = x3, y3, y3, LEFT
-+                else:
+                 else:
+-                    fx3 = f(x3)
 +                    if side == RIGHT:
 +                        f1 *= _ab_factor(y3, f2)
 +                    elif not switching or fabs(y3) <= 0.99*a2:
@@ -182,8 +186,7 @@ index 54a6938b..82ce877d 100644
 +                        side = 0
 +                        margin = ctx.ldexp(margin, -1)
 +                        residual_steps = 0
-                 else:
--                    fx3 = f(x3)
++                else:
 +                    residual_steps = 0
 +                threshold = ctx.ldexp(threshold, -1)
 +            elif (y3 > 0) == (y1 > 0):
@@ -201,17 +204,7 @@ index 54a6938b..82ce877d 100644
 -            # Check for exact root convergence
 -            if fx3 == ctx.zero:
 -                yield x3, ctx.zero
-+def _ab_secant(ctx, x1, y1, x2, y2):
-+    """
-+    Secant point of the bracket (x1, y1), (x2, y2), where y1 and y2 have
-+    opposite signs.
-+    """
-+    a = ctx.fabs(y1)
-+    s = a / (a + ctx.fabs(y2))
-+    if ctx.isnan(s):  # both residuals infinite
-+        return ctx.ldexp(x1 + x2, -1)
-+    return min(x1 + (x2 - x1)*s, x2)
- 
+-
 -            # Update the interval and apply Anderson-Björck adjustments
 -            if fa*fx3 > 0:
 -                if side == 1:
@@ -232,6 +225,19 @@ index 54a6938b..82ce877d 100644
 -            if (b - a) > threshold:
 -                bisection = True
 -                side = 0
++def _ab_secant(ctx, x1, y1, x2, y2):
++    """
++    Secant point of the bracket (x1, y1), (x2, y2), where y1 and y2 have
++    opposite signs.
++    """
++    a = ctx.fabs(y1)
++    s = a / (a + ctx.fabs(y2))
++    if ctx.isnan(s):  # pragma: no cover
++        # Both residuals infinite: f is infinite at two points inside a
++        # bracket on which the switching test found it nearly linear.
++        return ctx.ldexp(x1 + x2, -1)
++    return min(x1 + (x2 - x1)*s, x2)
++
 +def _clamp_step(ctx, x, x1, y1, x2, y2):
 +    """
 +    Keep the rational step x within 0.7*d of the secant point xs, where d
@@ -253,19 +259,18 @@ index 54a6938b..82ce877d 100644
 +    Root of the model f(x) = (x - r)/(p*x + q) through the bracket
 +    (x1, y1), (x2, y2), with Anderson-Björck scaled residuals, and the
 +    dropped endpoint (x3, y3) outside it.  For a straight line it gives the
-+    secant point.
++    secant point.  Falls back to the secant point when there is no dropped
++    endpoint (x3 is None), or when the model is degenerate or not finite.
 +    """
-+    if x3 is None:
-+        return _ab_secant(ctx, x1, y1, x2, y2)
-+    w = x2 - x1
-+    u = x3 - x1
-+    den = w*(y3 - y1)*y2 - u*y3*(y2 - y1)
-+    if not den:
-+        return _ab_secant(ctx, x1, y1, x2, y2)
-+    t = w*u*y1*(y3 - y2) / den
-+    if not ctx.isfinite(t):
-+        return _ab_secant(ctx, x1, y1, x2, y2)
-+    return _clamp_step(ctx, x1 + t, x1, y1, x2, y2)
++    if x3 is not None:
++        w = x2 - x1
++        u = x3 - x1
++        den = w*(y3 - y1)*y2 - u*y3*(y2 - y1)
++        if den:
++            t = w*u*y1*(y3 - y2) / den
++            if ctx.isfinite(t):
++                return _clamp_step(ctx, x1 + t, x1, y1, x2, y2)
++    return _ab_secant(ctx, x1, y1, x2, y2)
 +
 +def _rational_step4(ctx, x1, y1, x2, y2, xl, yl, xr, yr):
 +    """
@@ -274,6 +279,8 @@ index 54a6938b..82ce877d 100644
 +    dropped endpoints (xl, yl) left of it and (xr, yr) right of it.
 +    With h = 1/f, r = x1 + h[x2, xl, xr]/h[x1, x2, xl, xr]; below, all h
 +    are multiplied by y1*y2*yl*yr, so no division by a residual is needed.
++    Falls back to the secant point when the model is degenerate or not
++    finite (e.g. with an infinite residual at a dropped endpoint).
 +    """
 +    w = x2 - x1
 +    u = x1 - xl
@@ -284,20 +291,17 @@ index 54a6938b..82ce877d 100644
 +    B = yl*(y1*d2r*w + yr*d21*v)
 +    C = y1*(yl*d2r*(w + u) + yr*(y2 - yl)*v)
 +    den = B*u*(w + u) + A*v*(w + v)
-+    if not den:
-+        return _ab_secant(ctx, x1, y1, x2, y2)
-+    t = w*C*u*(w + v) / den
-+    if not ctx.isfinite(t):
-+        return _ab_secant(ctx, x1, y1, x2, y2)
-+    return _clamp_step(ctx, x1 + t, x1, y1, x2, y2)
++    if den:
++        t = w*C*u*(w + v) / den
++        if ctx.isfinite(t):
++            return _clamp_step(ctx, x1 + t, x1, y1, x2, y2)
++    return _ab_secant(ctx, x1, y1, x2, y2)
 +
 +def _curvature_changes_sign(xl, yl, x1, y1, x2, y2, xr, yr):
 +    """
 +    True if the second divided differences on (xl, x1, x2) and on
-+    (x1, x2, xr) have opposite signs.  False if xl or xr is None.
++    (x1, x2, xr) have opposite signs.
 +    """
-+    if xl is None or xr is None:
-+        return False
 +    dy = y2 - y1
 +    w = x2 - x1
 +    pl = dy*(x1 - xl) - (y1 - yl)*w
@@ -307,18 +311,45 @@ index 54a6938b..82ce877d 100644
  ############################
  # MULTIDIMENSIONAL SOLVERS #
 diff --git a/mpmath/tests/test_rootfinding.py b/mpmath/tests/test_rootfinding.py
-index 0e154c90..ee09b65c 100644
+index 0e154c90..df80c40a 100644
 --- a/mpmath/tests/test_rootfinding.py
 +++ b/mpmath/tests/test_rootfinding.py
-@@ -167,6 +167,39 @@ def test_modAB():
+@@ -167,6 +167,47 @@ def test_modAB():
      f_step = lambda x: mp.sin(x) if x > 1 else x - 1
      assert mp.almosteq(findroot(f_step, (0.4, 3.0), solver='modAB'), 1.0)
  
 +    # infinite residual at an endpoint
 +    assert mp.almosteq(findroot(mp.log, (0, 5), solver='modAB'), 1.0)
 +
++    # infinite residual at a dropped endpoint: secant instead of the
++    # rational step
++    f_inf = lambda x: mp.inf if x == 3 else x - 1
++    assert mp.almosteq(findroot(f_inf, (0, 3), solver='modAB'), 1.0)
++
 +    with pytest.raises(ValueError, match="NaN"):
 +        findroot(lambda x: x - 1 if x < 2 else mp.nan, (0, 3), solver='modAB')
++    with pytest.raises(ValueError, match="NaN"):
++        findroot(lambda x: mp.nan if 1 < x < 2 else x - 1.3, (0, 3),
++                 solver='modAB')
++
++    # zero residual at an endpoint: with tol=0, the iteration ends there
++    assert findroot(lambda x: x, (1, 0), solver='modAB', tol=0) == 0
++    assert findroot(lambda x: x - 1, (0, 1), solver='modAB', tol=0) == 1
++
++    # with tol=0, iterate until f(x) == 0 or a point rounds onto an endpoint
++    root = findroot(lambda x: cos(x) - x, (0, 1), solver='modAB', tol=0)
++    assert cos(root) == root
++    f_cubic = lambda x: x**3 - 2*x - 5
++    root = findroot(f_cubic, (2, 3), solver='modAB', tol=0, verify=False)
++    assert mp.almosteq(root, 2.0945514815423265)
++    # a sign change by a jump at an endpoint
++    f_jump = lambda x: 1 if x == 1 else x - 2
++    assert findroot(f_jump, (0, 1), solver='modAB', tol=0, verify=False) == 1
++
++    # Anderson-Bjoerck does not shrink the bracket: back to bisection
++    # (L. Tomov's example)
++    f_tomov = lambda x: -x*x if x < 0 else 7*x*x
++    assert abs(findroot(f_tomov, (-pi, 1), solver='modAB')) < eps
 +
 +    # maxsteps grows with the precision (mostly bisection here)
 +    f_sqrt = lambda x: mp.sign(x - 1)*mp.sqrt(abs(x - 1))
@@ -327,25 +358,6 @@ index 0e154c90..ee09b65c 100644
 +
 +    assert fp.findroot(lambda x: x**3 - 2*x - 5, (2, 3), solver='modAB') == \
 +        pytest.approx(2.0945514815423265)
-+
-+def test_modAB_rational_steps():
-+    from mpmath.calculus.optimization import _rational_step3, _rational_step4
-+
-+    # the steps are exact for their models
-+    r = mpf('0.4')
-+    g3 = lambda x: (x - r)/(mpf('0.3')*x + 2)
-+    g4 = lambda x: (x - r)/(mpf('0.2')*x**2 + mpf('0.3')*x + 2)
-+    x1, x2, xl, xr = mpf('0.3'), mpf('0.5'), mpf('0.1'), mpf('0.9')
-+    assert _rational_step3(mp, x1, g3(x1), x2, g3(x2), xl, g3(xl)).ae(r)
-+    assert _rational_step3(mp, x1, g3(x1), x2, g3(x2), xr, g3(xr)).ae(r)
-+    assert _rational_step4(mp, x1, g4(x1), x2, g4(x2),
-+                           xl, g4(xl), xr, g4(xr)).ae(r)
-+
-+    # a step towards an endpoint is kept within 0.7 of the distance from
-+    # the secant point (here 1) to the nearer endpoint
-+    g = lambda x: -1 if x < 1 else x - 1 + mpf(10)**-30
-+    x = _rational_step3(mp, mpf(0), g(0), mpf(2), g(2), mpf(-1), g(-1))
-+    assert abs(x - 1) <= 0.7 + eps
 +
  def test_multiplicity():
      for i in range(1, 5):

@@ -1,0 +1,24 @@
+In MATLAB or GNU Octave, from this folder:
+
+ModAB_test
+ModAB_edge_test
+ModAB_benchmark         % modAB_root vs fzero: evaluations, residuals, time
+
+From a shell:
+
+matlab -batch "ModAB_test; exit(~ModAB_edge_test)"
+octave-cli --eval "ModAB_test; exit(~ModAB_edge_test)"
+octave-cli --eval "ModAB_benchmark" > "Benchmark results.txt"
+
+Benchmark results.txt was made with Octave 11.3.0, whose fzero is the
+Alefeld-Potra-Shi method; MATLAB's fzero is Brent-Dekker, so a MATLAB run
+gives other fzero counts. Octave's times include its interpreter overhead
+of tens of microseconds per call of f.
+
+Usage:
+
+[x, evals] = modAB_root(@(x) x^3 - 2*x - 5, 2, 3)
+x = modAB_root(f, x1, x2, y, xtol, ytol, maxiter)   % defaults: y = 0, xtol = 1e-14, ytol = 0, maxiter = 200
+
+The helpers same_sign, safe_midpoint, safe_secant and ab_factor are in private/,
+so only modAB_root is added to the path.

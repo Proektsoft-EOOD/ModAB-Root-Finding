@@ -91,14 +91,17 @@ class ModAB:
         while True:
             w = x2 - x1
             if ab:
-                if _curvature_changes_sign(xl, yl, x1, y1, x2, y2, xr, yr):
+                if xl is None or xr is None:
+                    # 3 points, with the endpoint dropped by the last update
+                    if last == LEFT:
+                        x3 = _rational_step3(ctx, x1, f1, x2, f2, xl, yl)
+                    else:
+                        x3 = _rational_step3(ctx, x1, f1, x2, f2, xr, yr)
+                elif _curvature_changes_sign(xl, yl, x1, y1, x2, y2, xr, yr):
+                    # An inflection within the bracket: the secant does better.
                     x3 = _ab_secant(ctx, x1, f1, x2, f2)
-                elif xl is not None and xr is not None:
-                    x3 = _rational_step4(ctx, x1, f1, x2, f2, xl, yl, xr, yr)
-                elif last == LEFT:
-                    x3 = _rational_step3(ctx, x1, f1, x2, f2, xl, yl)
                 else:
-                    x3 = _rational_step3(ctx, x1, f1, x2, f2, xr, yr)
+                    x3 = _rational_step4(ctx, x1, f1, x2, f2, xl, yl, xr, yr)
 
                 # Closing step: when Anderson-Björck converges from one side,
                 # move half a tolerance past the endpoint just evaluated, so
@@ -194,7 +197,9 @@ def _ab_secant(ctx, x1, y1, x2, y2):
     """
     a = ctx.fabs(y1)
     s = a / (a + ctx.fabs(y2))
-    if ctx.isnan(s):  # both residuals infinite
+    if ctx.isnan(s):  # pragma: no cover
+        # Both residuals infinite: f is infinite at two points inside a
+        # bracket on which the switching test found it nearly linear.
         return ctx.ldexp(x1 + x2, -1)
     return min(x1 + (x2 - x1)*s, x2)
 
@@ -219,19 +224,18 @@ def _rational_step3(ctx, x1, y1, x2, y2, x3, y3):
     Root of the model f(x) = (x - r)/(p*x + q) through the bracket
     (x1, y1), (x2, y2), with Anderson-Björck scaled residuals, and the
     dropped endpoint (x3, y3) outside it.  For a straight line it gives the
-    secant point.
+    secant point.  Falls back to the secant point when there is no dropped
+    endpoint (x3 is None), or when the model is degenerate or not finite.
     """
-    if x3 is None:
-        return _ab_secant(ctx, x1, y1, x2, y2)
-    w = x2 - x1
-    u = x3 - x1
-    den = w*(y3 - y1)*y2 - u*y3*(y2 - y1)
-    if not den:
-        return _ab_secant(ctx, x1, y1, x2, y2)
-    t = w*u*y1*(y3 - y2) / den
-    if not ctx.isfinite(t):
-        return _ab_secant(ctx, x1, y1, x2, y2)
-    return _clamp_step(ctx, x1 + t, x1, y1, x2, y2)
+    if x3 is not None:
+        w = x2 - x1
+        u = x3 - x1
+        den = w*(y3 - y1)*y2 - u*y3*(y2 - y1)
+        if den:
+            t = w*u*y1*(y3 - y2) / den
+            if ctx.isfinite(t):
+                return _clamp_step(ctx, x1 + t, x1, y1, x2, y2)
+    return _ab_secant(ctx, x1, y1, x2, y2)
 
 def _rational_step4(ctx, x1, y1, x2, y2, xl, yl, xr, yr):
     """
@@ -240,6 +244,8 @@ def _rational_step4(ctx, x1, y1, x2, y2, xl, yl, xr, yr):
     dropped endpoints (xl, yl) left of it and (xr, yr) right of it.
     With h = 1/f, r = x1 + h[x2, xl, xr]/h[x1, x2, xl, xr]; below, all h
     are multiplied by y1*y2*yl*yr, so no division by a residual is needed.
+    Falls back to the secant point when the model is degenerate or not
+    finite (e.g. with an infinite residual at a dropped endpoint).
     """
     w = x2 - x1
     u = x1 - xl
@@ -250,20 +256,17 @@ def _rational_step4(ctx, x1, y1, x2, y2, xl, yl, xr, yr):
     B = yl*(y1*d2r*w + yr*d21*v)
     C = y1*(yl*d2r*(w + u) + yr*(y2 - yl)*v)
     den = B*u*(w + u) + A*v*(w + v)
-    if not den:
-        return _ab_secant(ctx, x1, y1, x2, y2)
-    t = w*C*u*(w + v) / den
-    if not ctx.isfinite(t):
-        return _ab_secant(ctx, x1, y1, x2, y2)
-    return _clamp_step(ctx, x1 + t, x1, y1, x2, y2)
+    if den:
+        t = w*C*u*(w + v) / den
+        if ctx.isfinite(t):
+            return _clamp_step(ctx, x1 + t, x1, y1, x2, y2)
+    return _ab_secant(ctx, x1, y1, x2, y2)
 
 def _curvature_changes_sign(xl, yl, x1, y1, x2, y2, xr, yr):
     """
     True if the second divided differences on (xl, x1, x2) and on
-    (x1, x2, xr) have opposite signs.  False if xl or xr is None.
+    (x1, x2, xr) have opposite signs.
     """
-    if xl is None or xr is None:
-        return False
     dy = y2 - y1
     w = x2 - x1
     pl = dy*(x1 - xl) - (y1 - yl)*w
