@@ -6,8 +6,14 @@ function ok = ModAB_edge_test()
 %
 %   Expected values come from the C# reference in C#/Root/Node.cs and
 %   C#/Root/Solvers/RModAB.cs; every language port is held to the same table
-%   (Python/Native/ModAB_edge_test.py). The helpers live in private/, which
-%   functions in this folder can call.
+%   (Python/Native/ModAB_edge_test.py). The helpers live in code/private/, which
+%   only code/ can see, so the helper checks run with code/private as the
+%   current folder.
+
+code_dir = fullfile(fileparts(mfilename('fullpath')), '..', 'code');
+addpath(code_dir);
+old_dir = cd(fullfile(code_dir, 'private'));
+restore_dir = onCleanup(@() cd(old_dir));
 
 passed = 0;
 total = 0;
@@ -69,6 +75,8 @@ ck('safe_secant', 7, safe_secant(0, NaN, 1, 1), 0.5);
 ck('safe_secant', 8, safe_secant(0, -1e-300, 1, 1e+300), 0);
 ck('safe_secant', 9, safe_secant(0, -1e+300, 1, 1e-300), 1);
 ck('safe_secant', 10, safe_secant(1e+308, -1, 1.7e+308, 1), 1.35e+308);
+
+cd(old_dir);
 
 % --- solver-level regression: x1 + x2 overflows, this returned inf before ---
 total = total + 1;

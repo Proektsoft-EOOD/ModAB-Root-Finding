@@ -2,6 +2,7 @@ function ModAB_test()
 %MODAB_TEST Runs modAB_root on the 101 benchmark problems and prints the results.
 %   The same problems as Python/Native/ModAB_test.py.
 
+addpath(fullfile(fileparts(mfilename('fullpath')), '..', 'code'));
 problems = benchmark_problems();
 
 tol = 1e-14;

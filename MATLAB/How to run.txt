@@ -1,24 +1,36 @@
-In MATLAB or GNU Octave, from this folder:
+Folders:
+
+code/   modAB_root.m, with its helpers in code/private/
+test/   ModAB_test, ModAB_edge_test, ModAB_benchmark and benchmark_problems
+doc/    test and benchmark results
+
+The test scripts add code/ to the path themselves.
+
+In MATLAB or GNU Octave, from the test/ folder:
 
 ModAB_test
 ModAB_edge_test
 ModAB_benchmark         % modAB_root vs fzero: evaluations, residuals, time
 
-From a shell:
+From a shell, in this folder:
 
-matlab -batch "ModAB_test; exit(~ModAB_edge_test)"
-octave-cli --eval "ModAB_test; exit(~ModAB_edge_test)"
-octave-cli --eval "ModAB_benchmark" > "Benchmark results.txt"
+matlab -batch "cd test; ModAB_test; exit(~ModAB_edge_test)"
+octave-cli --eval "cd test; ModAB_test; exit(~ModAB_edge_test)"
+matlab -batch "cd test; ModAB_benchmark" > "doc/Benchmark results MATLAB.txt"
+octave-cli --eval "cd test; ModAB_benchmark" > "doc/Benchmark results Octave.txt"
 
-Benchmark results.txt was made with Octave 11.3.0, whose fzero is the
-Alefeld-Potra-Shi method; MATLAB's fzero is Brent-Dekker, so a MATLAB run
-gives other fzero counts. Octave's times include its interpreter overhead
-of tens of microseconds per call of f.
+ModAB_edge_test briefly changes to code/private to reach the helpers, so add
+test/ by its full path, not a relative one, if you run it from another folder.
 
-Usage:
+doc/Benchmark results Octave.txt was made with Octave 11.3.0, whose fzero is
+the Alefeld-Potra-Shi method; MATLAB's fzero is Brent-Dekker, so
+doc/Benchmark results MATLAB.txt has other fzero counts. Octave's times include
+its interpreter overhead of tens of microseconds per call of f.
+
+Usage, with code/ on the path (addpath('code') from this folder):
 
 [x, evals] = modAB_root(@(x) x^3 - 2*x - 5, 2, 3)
 x = modAB_root(f, x1, x2, y, xtol, ytol, maxiter)   % defaults: y = 0, xtol = 1e-14, ytol = 0, maxiter = 200
 
-The helpers same_sign, safe_midpoint, safe_secant and ab_factor are in private/,
-so only modAB_root is added to the path.
+The helpers same_sign, safe_midpoint, safe_secant and ab_factor are in
+code/private/, so only modAB_root is added to the path.

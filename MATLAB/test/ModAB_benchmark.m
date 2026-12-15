@@ -24,6 +24,7 @@ function results = ModAB_benchmark(min_time)
 %   the problems that both solvers solved.
 
 if nargin < 1 || isempty(min_time), min_time = 0.02; end
+addpath(fullfile(fileparts(mfilename('fullpath')), '..', 'code'));
 
 xtol = 1e-14;
 is_octave = exist('OCTAVE_VERSION', 'builtin') ~= 0;
