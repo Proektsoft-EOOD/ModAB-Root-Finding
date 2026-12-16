@@ -27,7 +27,7 @@ modab_rational.py.
 | weak | 0 | 1 | 0 | 0 | 3 | 0 | 0 | 0 |
 | fail | 0 | 16 | 16 | 23 | 14 | 0 | 0 | 0 |
 | over default maxsteps | 0 | 33 | 34 | 33 | 18 | 23 | 0 | 0 |
-| time, s | 0.39 | 0.21 | 0.26 | 0.52 | 0.17 | 0.46 | 0.17 | 0.22 |
+| time, s | 0.39 | 0.21 | 0.23 | 0.49 | 0.16 | 0.44 | 0.17 | 0.22 |
 
 <details><summary>Per problem (w = weak, F = fail, * = over default maxsteps)</summary>
 
@@ -147,7 +147,7 @@ modab_rational.py.
 | weak | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | fail | 0 | 16 | 16 | 23 | 15 | 0 | 0 | 0 |
 | over default maxsteps | 0 | 35 | 34 | 34 | 25 | 34 | 19 | 0 |
-| time, s | 1.35 | 0.55 | 0.69 | 1.20 | 0.39 | 1.25 | 0.43 | 0.51 |
+| time, s | 1.30 | 0.55 | 0.65 | 1.23 | 0.40 | 1.31 | 0.45 | 0.53 |
 
 <details><summary>Per problem (w = weak, F = fail, * = over default maxsteps)</summary>
 
@@ -267,7 +267,7 @@ modab_rational.py.
 | weak | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
 | fail | 0 | 16 | 16 | 23 | 14 | 0 | 0 | 0 |
 | over default maxsteps | 0 | 37 | 36 | 35 | 43 | 41 | 21 | 0 |
-| time, s | 5.66 | 1.74 | 2.31 | 3.86 | 1.52 | 4.92 | 1.59 | 1.61 |
+| time, s | 5.77 | 1.81 | 2.25 | 3.82 | 1.63 | 5.17 | 1.45 | 1.58 |
 
 <details><summary>Per problem (w = weak, F = fail, * = over default maxsteps)</summary>
 
@@ -387,7 +387,7 @@ modab_rational.py.
 | weak | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 0 |
 | fail | 0 | 16 | 16 | 23 | 15 | 0 | 0 | 0 |
 | over default maxsteps | 0 | 39 | 36 | 36 | 56 | 41 | 22 | 0 |
-| time, s | 116.55 | 25.94 | 34.72 | 46.20 | 20.67 | 58.81 | 19.36 | 18.34 |
+| time, s | 97.32 | 17.95 | 32.60 | 87.90 | 30.89 | 101.22 | 28.37 | 25.46 |
 
 <details><summary>Per problem (w = weak, F = fail, * = over default maxsteps)</summary>
 

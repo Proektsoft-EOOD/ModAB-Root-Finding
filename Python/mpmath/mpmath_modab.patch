@@ -1,5 +1,5 @@
 diff --git a/mpmath/calculus/optimization.py b/mpmath/calculus/optimization.py
-index 54a6938b..7b96b900 100644
+index 54a6938b..ee689a9d 100644
 --- a/mpmath/calculus/optimization.py
 +++ b/mpmath/calculus/optimization.py
 @@ -676,12 +676,16 @@ class ModAB:
@@ -8,7 +8,7 @@ index 54a6938b..7b96b900 100644
      Uses the Modified Anderson-Björck (modAB) hybrid method to find
 -    a root of f in [a, b]. It dynamically switches between Bisection
 -    and False Position (Secant) while correcting for stagnant endpoints.
-+    a root of f in [a, b]. It switches between Bisection and an
++    a root of f in [a, b]. It dynamically switches between Bisection and an
 +    Anderson-Björck phase, and falls back to Bisection when the
 +    Anderson-Björck phase stops shrinking the bracket.  In the
 +    Anderson-Björck phase the secant point is corrected for curvature by
@@ -22,7 +22,7 @@ index 54a6938b..7b96b900 100644
  
      Contra:
      * Needs an initial sign change bracket
-@@ -701,81 +705,228 @@ def __init__(self, ctx, f, x0, **kwargs):
+@@ -701,81 +705,225 @@ def __init__(self, ctx, f, x0, **kwargs):
          self.a, self.b = x0
          if self.a > self.b:
              self.a, self.b = self.b, self.a
@@ -36,7 +36,6 @@ index 54a6938b..7b96b900 100644
          ctx = self.ctx
          f = self.f
 +        tol = self.tol
-+        fabs = ctx.fabs
  
 -        a = self.a
 -        b = self.b
@@ -95,7 +94,7 @@ index 54a6938b..7b96b900 100644
 +                # Closing step: when Anderson-Björck converges from one side,
 +                # move half a tolerance past the endpoint just evaluated, so
 +                # that the bracket closes over the root.
-+                h = ctx.ldexp(tol * max(1, fabs(x3)), -1)
++                h = ctx.ldexp(tol * max(1, abs(x3)), -1)
 +                if last == LEFT:
 +                    if x3 - x1 < h and x1 + h < x2:
 +                        x3 = x1 + h
@@ -103,21 +102,21 @@ index 54a6938b..7b96b900 100644
 +                    x3 = x2 - h
              else:
 -                x3 = (a * fb - b * fa) / (fb - fa)
-+                x3 = ctx.ldexp(x1 + x2, -1)
- 
+-
 -            # Yield the current best guess and the remaining interval length (error)
 -            yield x3, abs(b - a)
-+            yield x3, w
- 
+-
 -            # Evaluate function or handle out-of-bounds secant calculations
 -            if bisection:
 -                fx3 = f(x3)
 -                ym = ctx.ldexp(fa + fb, -1)
--
++                x3 = ctx.ldexp(x1 + x2, -1)
+ 
 -                # Check linearity to see if we can switch to secant
 -                r = ctx.one - ctx.fabs(ym / (fb - fa)) # Symmetry factor
 -                k = r * r                              # Deviation factor
--
++            yield x3, w
+ 
 -                if ctx.fabs(ym - fx3) < k * (ctx.fabs(fx3) + ctx.fabs(ym)):
 -                    bisection = False
 -                    threshold = (b - a) * C
@@ -143,29 +142,28 @@ index 54a6938b..7b96b900 100644
 +            if not ab:
 +                # Switch to Anderson-Björck where f looks close to linear.
 +                ym = ctx.ldexp(y1 + y2, -1)
-+                r = 1 - fabs(ym / (y2 - y1))  # symmetry factor
++                r = 1 - abs(ym / (y2 - y1))  # symmetry factor
 +                k = r*r                       # deviation factor
-+                if fabs(ym - y3) < k*(fabs(ym) + fabs(y3))*margin:
++                if abs(ym - y3) < k*(abs(ym) + abs(y3))*margin:
 +                    ab = switching = True
 +                    threshold = 2*w
 +                    f1, f2 = y1, y2
 +
 +            if ab:
-+                a1, a2 = fabs(y1), fabs(y2)
++                a1, a2 = abs(y1), abs(y2)
 +                if (y3 > 0) == (y1 > 0):
 +                    if side == LEFT:
 +                        f2 *= _ab_factor(y3, f1)
-+                    elif not switching or fabs(y3) <= 0.99*a1:
++                    elif not switching or abs(y3) <= 0.99*a1:
 +                        # A switching bisection on a plateau starts afresh.
 +                        side = LEFT
 +                    if x3 != x1:
 +                        xl, yl = x1, y1
 +                    x1, y1, f1, last = x3, y3, y3, LEFT
-                 else:
--                    fx3 = f(x3)
++                else:
 +                    if side == RIGHT:
 +                        f1 *= _ab_factor(y3, f2)
-+                    elif not switching or fabs(y3) <= 0.99*a2:
++                    elif not switching or abs(y3) <= 0.99*a2:
 +                        side = RIGHT
 +                    if x3 != x2:
 +                        xr, yr = x2, y2
@@ -175,7 +173,7 @@ index 54a6938b..7b96b900 100644
 +                # enough, unless the residual still drops more than 42 times,
 +                # or more than 4 times for at most 3 consecutive steps.
 +                if x2 - x1 > threshold:
-+                    a3 = fabs(y3)
++                    a3 = abs(y3)
 +                    ymin = min(a1, a2)
 +                    if 42*a3 < ymin:
 +                        pass
@@ -186,7 +184,8 @@ index 54a6938b..7b96b900 100644
 +                        side = 0
 +                        margin = ctx.ldexp(margin, -1)
 +                        residual_steps = 0
-+                else:
+                 else:
+-                    fx3 = f(x3)
 +                    residual_steps = 0
 +                threshold = ctx.ldexp(threshold, -1)
 +            elif (y3 > 0) == (y1 > 0):
@@ -204,7 +203,17 @@ index 54a6938b..7b96b900 100644
 -            # Check for exact root convergence
 -            if fx3 == ctx.zero:
 -                yield x3, ctx.zero
--
++def _ab_secant(ctx, x1, y1, x2, y2):
++    """
++    Secant point of the bracket (x1, y1), (x2, y2), where y1 and y2 have
++    opposite signs.
++    """
++    a = abs(y1)
++    s = a / (a + abs(y2))
++    if ctx.isnan(s):  # both residuals infinite
++        return ctx.ldexp(x1 + x2, -1)
++    return min(x1 + (x2 - x1)*s, x2)
+ 
 -            # Update the interval and apply Anderson-Björck adjustments
 -            if fa*fx3 > 0:
 -                if side == 1:
@@ -225,26 +234,13 @@ index 54a6938b..7b96b900 100644
 -            if (b - a) > threshold:
 -                bisection = True
 -                side = 0
-+def _ab_secant(ctx, x1, y1, x2, y2):
-+    """
-+    Secant point of the bracket (x1, y1), (x2, y2), where y1 and y2 have
-+    opposite signs.
-+    """
-+    a = ctx.fabs(y1)
-+    s = a / (a + ctx.fabs(y2))
-+    if ctx.isnan(s):  # pragma: no cover
-+        # Both residuals infinite: f is infinite at two points inside a
-+        # bracket on which the switching test found it nearly linear.
-+        return ctx.ldexp(x1 + x2, -1)
-+    return min(x1 + (x2 - x1)*s, x2)
-+
-+def _clamp_step(ctx, x, x1, y1, x2, y2):
++def _clamp_step(x, x1, y1, x2, y2):
 +    """
 +    Keep the rational step x within 0.7*d of the secant point xs, where d
 +    is the distance from xs to the nearer endpoint.
 +    """
-+    a = ctx.fabs(y1)
-+    s = a / (a + ctx.fabs(y2))
++    a = abs(y1)
++    s = a / (a + abs(y2))
 +    w = x2 - x1
 +    xs = x1 + w*s
 +    d = 0.7 * w * min(s, 1 - s)
@@ -269,7 +265,7 @@ index 54a6938b..7b96b900 100644
 +        if den:
 +            t = w*u*y1*(y3 - y2) / den
 +            if ctx.isfinite(t):
-+                return _clamp_step(ctx, x1 + t, x1, y1, x2, y2)
++                return _clamp_step(x1 + t, x1, y1, x2, y2)
 +    return _ab_secant(ctx, x1, y1, x2, y2)
 +
 +def _rational_step4(ctx, x1, y1, x2, y2, xl, yl, xr, yr):
@@ -294,7 +290,7 @@ index 54a6938b..7b96b900 100644
 +    if den:
 +        t = w*C*u*(w + v) / den
 +        if ctx.isfinite(t):
-+            return _clamp_step(ctx, x1 + t, x1, y1, x2, y2)
++            return _clamp_step(x1 + t, x1, y1, x2, y2)
 +    return _ab_secant(ctx, x1, y1, x2, y2)
 +
 +def _curvature_changes_sign(xl, yl, x1, y1, x2, y2, xr, yr):
@@ -311,10 +307,28 @@ index 54a6938b..7b96b900 100644
  ############################
  # MULTIDIMENSIONAL SOLVERS #
 diff --git a/mpmath/tests/test_rootfinding.py b/mpmath/tests/test_rootfinding.py
-index 0e154c90..df80c40a 100644
+index 0e154c90..621a2615 100644
 --- a/mpmath/tests/test_rootfinding.py
 +++ b/mpmath/tests/test_rootfinding.py
-@@ -167,6 +167,47 @@ def test_modAB():
+@@ -2,7 +2,7 @@
+ 
+ from mpmath import (cos, eps, findroot, fp, inf, iv, jacobian, matrix, mnorm,
+                     mp, mpc, mpf, multiplicity, norm, pi, polyval, sin, sqrt,
+-                    workprec)
++                    tanh, workprec)
+ from mpmath.calculus.optimization import (Anderson, ANewton, Bisection, Brent,
+                                           Halley, Illinois, MDNewton, MNewton,
+                                           ModAB, Muller, Newton, Pegasus,
+@@ -145,6 +145,8 @@ def test_modAB():
+ 
+     with pytest.raises(ValueError, match="Function must have opposite signs"):
+         findroot(lambda x: x**2 - 1, (2, 4), solver='modAB')
++    with pytest.raises(ValueError, match="Function must have opposite signs"):
++        findroot(lambda x: x - 2, (1, 1), solver='modAB')
+ 
+     # test exact zero hit
+     assert findroot(lambda x: x, (-1, 1), solver='modAB') == 0.0
+@@ -167,6 +169,57 @@ def test_modAB():
      f_step = lambda x: mp.sin(x) if x > 1 else x - 1
      assert mp.almosteq(findroot(f_step, (0.4, 3.0), solver='modAB'), 1.0)
  
@@ -323,8 +337,13 @@ index 0e154c90..df80c40a 100644
 +
 +    # infinite residual at a dropped endpoint: secant instead of the
 +    # rational step
-+    f_inf = lambda x: mp.inf if x == 3 else x - 1
++    f_inf = lambda x: inf if x == 3 else x - 1
 +    assert mp.almosteq(findroot(f_inf, (0, 3), solver='modAB'), 1.0)
++    # infinite residuals on both sides of the root: midpoint instead of
++    # the secant
++    f_inf2 = lambda x: x - 1 if abs(x - 1) > 0.01 else (inf if x > 1 else -inf)
++    assert mp.almosteq(findroot(f_inf2, (0, 3), solver='modAB', verify=False),
++                       1.0)
 +
 +    with pytest.raises(ValueError, match="NaN"):
 +        findroot(lambda x: x - 1 if x < 2 else mp.nan, (0, 3), solver='modAB')
@@ -351,13 +370,18 @@ index 0e154c90..df80c40a 100644
 +    f_tomov = lambda x: -x*x if x < 0 else 7*x*x
 +    assert abs(findroot(f_tomov, (-pi, 1), solver='modAB')) < eps
 +
-+    # maxsteps grows with the precision (mostly bisection here)
-+    f_sqrt = lambda x: mp.sign(x - 1)*mp.sqrt(abs(x - 1))
-+    with mp.workdps(100):
-+        assert abs(findroot(f_sqrt, (0, 3.3), solver='modAB') - 1) < mp.eps
++    # the switching bisection lands on a plateau next to the right endpoint:
++    # the Anderson-Bjoerck phase starts afresh
++    f_plateau = lambda x: tanh(10*(x - 0.1))
++    assert mp.almosteq(findroot(f_plateau, (0, 3), solver='modAB'), 0.1)
 +
-+    assert fp.findroot(lambda x: x**3 - 2*x - 5, (2, 3), solver='modAB') == \
-+        pytest.approx(2.0945514815423265)
++    # maxsteps grows with the precision (mostly bisection here)
++    f_sqrt = lambda x: mp.sign(x - 1)*sqrt(abs(x - 1))
++    with mp.workdps(100):
++        assert abs(findroot(f_sqrt, (0, 3.3), solver='modAB') - 1) < eps
++
++    assert fp.almosteq(fp.findroot(lambda x: x**3 - 2*x - 5, (2, 3),
++                                   solver='modAB'), 2.0945514815423265)
 +
  def test_multiplicity():
      for i in range(1, 5):

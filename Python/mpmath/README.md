@@ -10,7 +10,7 @@ the C# code and benchmarks on the 101 problems.
 |---|---|
 | `modab_rational.py` | The proposed `ModAB` class and its helpers (`_rational_step3`, `_rational_step4`, `_curvature_changes_sign`, ...). Works with `findroot(f, (a, b), solver=ModAB)` in any mpmath. |
 | `modab_old.py` | `ModAB` as in mpmath master (da32e879), for comparison. |
-| `mpmath_modab.patch` | The same change as a patch against mpmath master (da32e879): `mpmath/calculus/optimization.py` and new tests in `mpmath/tests/test_rootfinding.py`. Apply with `git apply`. |
+| `mpmath_modab.patch` | The same change as a patch against mpmath master (da32e879): `mpmath/calculus/optimization.py` and new tests in `mpmath/tests/test_rootfinding.py`. The tests use only `findroot` and cover every changed line, as mpmath's CI requires (`diff-cover --fail-under=100`). Apply with `git apply`. |
 | `ref_rmodab.py` | Line-by-line float port of `RModAB.cs`, used as the reference. |
 | `compare_with_csharp.py` → `Compare-with-CSharp.md` | The port against the C# reference: step formulas, exactness on the models, whole runs in doubles. |
 | `bench_common.py` | Shared driver and grading for the benchmarks. |
@@ -75,6 +75,9 @@ does not hold for mpf, but the constant is kept as tuned.
   precision (old ModAB needs more on 19–22 of the 101 problems from 100 digits up).
 - A zero residual ends the iteration; a NaN residual raises `ValueError` (before,
   a NaN could end as a silently returned "root").
+- Magnitudes use the built-in `abs()`, as the other solvers in `optimization.py`
+  do, instead of `ctx.fabs`: for an mpf, `abs()` calls `mpf.__abs__`, that is
+  `mpf_abs` at the context's precision, without converting the argument first.
 
 ## Results in short
 

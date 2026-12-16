@@ -26,7 +26,7 @@ modab_rational.py.
 | weak | 0 | 1 | 0 | 0 | 3 | 0 | 0 | 0 |
 | fail | 0 | 16 | 16 | 23 | 14 | 0 | 0 | 0 |
 | stopped at 10000 steps | 0 | 1 | 1 | 8 | 0 | 0 | 0 | 0 |
-| time, s | 0.49 | 0.57 | 0.58 | 5.91 | 0.22 | 0.58 | 0.22 | 0.29 |
+| time, s | 0.69 | 0.80 | 0.78 | 6.50 | 0.25 | 0.69 | 0.27 | 0.35 |
 
 <details><summary>Per problem (w = weak, F = fail, * = stopped at 10000 steps)</summary>
 
@@ -146,7 +146,7 @@ modab_rational.py.
 | weak | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | fail | 0 | 16 | 16 | 23 | 15 | 0 | 0 | 0 |
 | stopped at 10000 steps | 0 | 1 | 1 | 8 | 0 | 0 | 0 | 0 |
-| time, s | 1.64 | 1.08 | 1.02 | 5.49 | 0.53 | 1.66 | 0.57 | 0.74 |
+| time, s | 1.92 | 0.99 | 1.21 | 6.10 | 0.64 | 1.94 | 0.72 | 0.85 |
 
 <details><summary>Per problem (w = weak, F = fail, * = stopped at 10000 steps)</summary>
 
@@ -266,7 +266,7 @@ modab_rational.py.
 | weak | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
 | fail | 0 | 16 | 16 | 23 | 14 | 0 | 0 | 0 |
 | stopped at 10000 steps | 0 | 1 | 1 | 8 | 0 | 0 | 0 | 0 |
-| time, s | 7.25 | 2.49 | 3.02 | 8.47 | 1.87 | 6.29 | 1.84 | 1.99 |
+| time, s | 8.65 | 2.56 | 3.02 | 9.53 | 2.33 | 7.58 | 2.10 | 2.40 |
 
 <details><summary>Per problem (w = weak, F = fail, * = stopped at 10000 steps)</summary>
 
@@ -386,7 +386,7 @@ modab_rational.py.
 | weak | 0 | 1 | 1 | 1 | 1 | 0 | 0 | 0 |
 | fail | 0 | 16 | 16 | 23 | 15 | 0 | 0 | 0 |
 | stopped at 10000 steps | 0 | 2 | 2 | 9 | 0 | 0 | 0 | 0 |
-| time, s | 111.46 | 19.96 | 26.92 | 32.18 | 21.59 | 57.55 | 17.09 | 18.81 |
+| time, s | 140.07 | 28.20 | 29.15 | 32.48 | 17.25 | 54.27 | 17.37 | 17.33 |
 
 <details><summary>Per problem (w = weak, F = fail, * = stopped at 10000 steps)</summary>
 
