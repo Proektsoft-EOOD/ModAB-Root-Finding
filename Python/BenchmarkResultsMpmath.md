@@ -10,7 +10,7 @@ pymodab's `find_root_mp` (RModAB in arbitrary precision) is benchmarked against 
 * `modAB` - Modified Anderson-Björck method (Ganchovski & Traykov, 2023), as in mpmath
 * `RModAB` - Rational Modified Anderson-Björck method (Ganchovski & Traykov, 2023; improved 2026 by L.Tomov and N.Ganchovski), pymodab `find_root_mp`
 
-All solvers are driven as `mpmath.findroot` drives them: precision + 20 bits, tol = eps·2^10, stop when the error estimate is below tol·max(1, |x|), with the same step cap for all (4·prec + 400) instead of each solver's maxsteps. Evaluations are each solver's own calls to f. Illinois, Pegasus, Anderson and Ridder stop when |f(x)| < tol, the others when the bracket is below tol, so every root is checked the same way: it counts as **failed** (F) unless f changes sign within 4·tol·max(1, |x|) of it. A failed run usually stops early, with few evaluations, so the evaluation and time statistics favour the solvers with failures.
+All solvers are driven as `mpmath.findroot` drives them: precision + 20 bits, tol = eps·2^10, stop when the error estimate is below tol·max(1, |x|), with the same step cap for all (4·prec + 400) instead of each solver's maxsteps. Evaluations are each solver's own calls to f. Illinois, Pegasus, Anderson and Ridder stop when |f(x)| < tol, the others when the bracket is below tol, so every root is checked the same way: it counts as **failed** (F) unless f changes sign within 4·tol·max(1, |x|) of it. A failed run usually stops early, with few evaluations, so the evaluation and time statistics favour the solvers with failures; the last table compares the solvers only on the problems that all of them solve.
 
 Results (root values, 30 digits; F: f does not change sign within the tolerance)
 ===
@@ -448,6 +448,15 @@ MEDIAN|  59.5718|  12.9980|  11.1721|  10.9620|  13.0261|  20.4394|  12.1946|  1
    MIN|   0.8752|   1.3177|   1.2733|   1.1121|   0.9458|   2.8830|   1.5231|   0.9571| 
    MAX| 172.6574| 359.0475| 343.6721| 632.4396| 159.2978| 403.4290| 135.6736| 121.2216| 
 FACTOR|   2.846x|   1.531x|   1.729x|   3.483x|   1.102x|   3.167x|   1.210x|   1.000x| 
+
+Problems all solvers solve (76 of 101)
+===
+  Func|   bisect| illinois|  pegasus| anderson|   ridder|    brent|    modAB|   RModAB|
+----- | ------: | ------: | ------: | ------: | ------: | ------: | ------: | ------: |
+ EVALS|     8682|     2598|     2491|     2669|     2550|     2682|     1679|     1573| 
+FACTOR|   5.519x|   1.652x|   1.584x|   1.697x|   1.621x|   1.705x|   1.067x|   1.000x| 
+  TIME|  4983.67|  1853.53|  1785.61|  2018.50|  1691.85|  2932.80|  1356.28|  1300.82| 
+FACTOR|   3.831x|   1.425x|   1.373x|   1.552x|   1.301x|   2.255x|   1.043x|   1.000x| 
 
 #### Notes:
 

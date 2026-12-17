@@ -108,6 +108,27 @@ def stats_block(data, col_w, *, integer_vals, failed=None):
     print()
 
 
+def common_block(counts, times, ok, col_w=8):
+    """Evaluations and times summed over the problems that all solvers solve.
+
+    counts, times: per problem, per solver; ok: per problem, per solver, True
+    if the run is not failed. Failed runs usually stop early, so this is the
+    fair comparison of the cost of a root.
+    """
+    common = [i for i in range(len(ok)) if all(ok[i])]
+    print(f"Problems all solvers solve ({len(common)} of {len(ok)})")
+    print("===")
+    print(f"{'Func':>6}| " + "| ".join(f"{name:>{col_w}}" for name in NAMES) + "|")
+    print("----- |" + " ------: |" * len(NAMES))
+    evals = [sum(counts[i][j] for i in common) for j in range(len(NAMES))]
+    ms = [sum(times[i][j] for i in common) for j in range(len(NAMES))]
+    print(f"{'EVALS':>6}| " + "".join(f"{int(v):>{col_w}}| " for v in evals))
+    print(f"{'FACTOR':>6}| " + "".join(f"{v / evals[MODAB_IDX]:>{col_w - 1}.3f}x| " for v in evals))
+    print(f"{'TIME':>6}| " + "".join(f"{v:>{col_w}.2f}| " for v in ms))
+    print(f"{'FACTOR':>6}| " + "".join(f"{v / ms[MODAB_IDX]:>{col_w - 1}.3f}x| " for v in ms))
+    print()
+
+
 def cpu_name():
     if sys.platform == "win32":
         try:
@@ -188,6 +209,9 @@ def run(dps, iterations):
     print(f"{'SUM':>6}| " + "".join(f"{sum(t[j] for t in times):>{cnt_w}.2f}| " for j in range(len(NAMES))))
     stats_block(times, cnt_w, integer_vals=False)
 
+    ok = [[status == 'ok' for _, _, status in row] for row in res]
+    common_block(counts, times, ok, cnt_w)
+
     print("#### Notes:\n")
     print(f"Last Run on: {time.strftime('%d.%m.%Y')}  ")
     print(f"{cpu_name()}  ")
@@ -223,6 +247,6 @@ if __name__ == "__main__":
           "Evaluations are each solver's own calls to f. Illinois, Pegasus, Anderson and Ridder stop when |f(x)| < tol, the others when "
           "the bracket is below tol, so every root is checked the same way: it counts as **failed** (F) unless f changes sign within "
           "4·tol·max(1, |x|) of it. A failed run usually stops early, with few evaluations, so the evaluation and time statistics "
-          "favour the solvers with failures.")
+          "favour the solvers with failures; the last table compares the solvers only on the problems that all of them solve.")
     print()
     run(dps, iterations)
