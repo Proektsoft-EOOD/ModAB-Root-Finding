@@ -12,6 +12,12 @@ when the bracket is below tol, so every result is graded the same way:
 **ok** if f changes sign within 4·tol·max(1, |x|) of x, **weak** if within
 2^(-prec/2)·max(1, |x|), **fail** otherwise or on an exception.
 
+mpmath 1.5.0a2.dev39+g7783b37e7, backend: gmpy, Python 3.14.7.
+
+Times include the evaluations of f. The new ModAB is timed through
+`modab_rational.find_root_mp`, which gives the same root and evaluations as
+the `ModAB` class (checked on every problem).
+
 Bisect, Illinois, Pegasus, Anderson, Ridder and Brent are those of the
 installed mpmath; the old and the new ModAB are modab_old.py and
 modab_rational.py.
@@ -26,7 +32,7 @@ modab_rational.py.
 | weak | 0 | 1 | 0 | 0 | 3 | 0 | 0 | 0 |
 | fail | 0 | 16 | 16 | 23 | 14 | 0 | 0 | 0 |
 | stopped at 10000 steps | 0 | 1 | 1 | 8 | 0 | 0 | 0 | 0 |
-| time, s | 0.69 | 0.80 | 0.78 | 6.50 | 0.25 | 0.69 | 0.27 | 0.35 |
+| time, s | 0.31 | 0.37 | 0.49 | 3.25 | 0.12 | 0.32 | 0.13 | 0.11 |
 
 <details><summary>Per problem (w = weak, F = fail, * = stopped at 10000 steps)</summary>
 
@@ -146,7 +152,7 @@ modab_rational.py.
 | weak | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | fail | 0 | 16 | 16 | 23 | 15 | 0 | 0 | 0 |
 | stopped at 10000 steps | 0 | 1 | 1 | 8 | 0 | 0 | 0 | 0 |
-| time, s | 1.92 | 0.99 | 1.21 | 6.10 | 0.64 | 1.94 | 0.72 | 0.85 |
+| time, s | 0.98 | 0.58 | 0.64 | 3.23 | 0.28 | 1.08 | 0.32 | 0.36 |
 
 <details><summary>Per problem (w = weak, F = fail, * = stopped at 10000 steps)</summary>
 
@@ -266,7 +272,7 @@ modab_rational.py.
 | weak | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
 | fail | 0 | 16 | 16 | 23 | 14 | 0 | 0 | 0 |
 | stopped at 10000 steps | 0 | 1 | 1 | 8 | 0 | 0 | 0 | 0 |
-| time, s | 8.65 | 2.56 | 3.02 | 9.53 | 2.33 | 7.58 | 2.10 | 2.40 |
+| time, s | 3.82 | 1.57 | 1.62 | 4.10 | 0.84 | 3.38 | 1.03 | 0.70 |
 
 <details><summary>Per problem (w = weak, F = fail, * = stopped at 10000 steps)</summary>
 
@@ -386,7 +392,7 @@ modab_rational.py.
 | weak | 0 | 1 | 1 | 1 | 1 | 0 | 0 | 0 |
 | fail | 0 | 16 | 16 | 23 | 15 | 0 | 0 | 0 |
 | stopped at 10000 steps | 0 | 2 | 2 | 9 | 0 | 0 | 0 | 0 |
-| time, s | 140.07 | 28.20 | 29.15 | 32.48 | 17.25 | 54.27 | 17.37 | 17.33 |
+| time, s | 28.64 | 6.06 | 9.09 | 11.57 | 5.57 | 19.01 | 5.76 | 4.58 |
 
 <details><summary>Per problem (w = weak, F = fail, * = stopped at 10000 steps)</summary>
 

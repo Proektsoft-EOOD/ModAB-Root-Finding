@@ -8,6 +8,12 @@ own evaluations (findroot's extra evaluation of f(a) is left out).
 A problem counts as superlinear when both need fewer evaluations than half
 the bits of precision, otherwise as bisection-bound.
 
+Times include the evaluations of f. The new ModAB is timed through
+`modab_rational.find_root_mp`, which does the steps on the raw mpf values and
+gives the same root and evaluations as the `ModAB` class (checked below).
+
+mpmath 1.5.0a2.dev39+g7783b37e7, backend: gmpy, Python 3.14.7.
+
 ## 30 digits (solver precision 123 bits)
 
 | | problems | old | new | change |
@@ -17,6 +23,12 @@ the bits of precision, otherwise as bisection-bound.
 | bisection-bound | 20 | 2265 | 2224 | -1.8 % |
 
 New better on 68, worse on 4, same on 29. Solved: old 101, new 101. More steps than the default maxsteps: old 0, new 0.
+
+| time, s | old | new |
+|---|---:|---:|
+| all 101 | 0.133 | 0.099 |
+
+`find_root_mp` gives the same root and evaluations as the new ModAB on all 101 problems.
 
 <details><summary>Per problem</summary>
 
@@ -136,6 +148,12 @@ New better on 68, worse on 4, same on 29. Solved: old 101, new 101. More steps t
 
 New better on 68, worse on 5, same on 28. Solved: old 101, new 101. More steps than the default maxsteps: old 19, new 0.
 
+| time, s | old | new |
+|---|---:|---:|
+| all 101 | 0.311 | 0.245 |
+
+`find_root_mp` gives the same root and evaluations as the new ModAB on all 101 problems.
+
 <details><summary>Per problem</summary>
 
 | func | old | new | diff | notes |
@@ -254,6 +272,12 @@ New better on 68, worse on 5, same on 28. Solved: old 101, new 101. More steps t
 
 New better on 70, worse on 3, same on 28. Solved: old 101, new 101. More steps than the default maxsteps: old 21, new 0.
 
+| time, s | old | new |
+|---|---:|---:|
+| all 101 | 0.986 | 0.672 |
+
+`find_root_mp` gives the same root and evaluations as the new ModAB on all 101 problems.
+
 <details><summary>Per problem</summary>
 
 | func | old | new | diff | notes |
@@ -371,6 +395,12 @@ New better on 70, worse on 3, same on 28. Solved: old 101, new 101. More steps t
 | bisection-bound | 21 | 69653 | 67923 | -2.5 % |
 
 New better on 70, worse on 5, same on 26. Solved: old 101, new 101. More steps than the default maxsteps: old 22, new 0.
+
+| time, s | old | new |
+|---|---:|---:|
+| all 101 | 5.621 | 4.579 |
+
+`find_root_mp` gives the same root and evaluations as the new ModAB on all 101 problems.
 
 <details><summary>Per problem</summary>
 

@@ -7,6 +7,8 @@ Usage: python bench_all_solvers.py 30 100 300 1000 > Benchmark-all-solvers.md
 See bench_common.solve for how the solvers are driven and graded.
 """
 import sys
+import time
+import mpmath
 from mpmath import mp
 import mpmath.calculus.optimization as opt
 from bench_common import solve, step_cap
@@ -31,6 +33,14 @@ def run(dps, maxsteps=None):
     cap = maxsteps or step_cap()
     res = {s: [solve(cls, p, cap, grade_capped=bool(maxsteps)) for p in all_problems]
            for s, cls in SOLVERS}
+    # The new ModAB is timed through find_root_mp, which gives the same root
+    # and evaluations as the class.
+    for p, r in zip(all_problems, res['modAB new']):
+        t0 = time.perf_counter()
+        x = modab_rational.find_root_mp(p.f, p.a, p.b)
+        r['t'] = time.perf_counter() - t0
+        if modab_rational.get_evaluation_count_mp() != r['n'] or x != +r['x']:
+            raise AssertionError(f"find_root_mp differs from ModAB on {p.name}")
     common = [k for k in range(len(all_problems))
               if all(res[s][k]['status'] == 'ok' for s in NAMES)]
 
@@ -92,6 +102,11 @@ if __name__ == '__main__':
         print("needed more steps than the solver's own maxsteps, so they would raise or")
         print("return an unconverged result through `findroot` with its defaults.")
     print()
+    print(f"mpmath {mpmath.__version__}, backend: {mpmath.libmp.BACKEND}, "
+          f"Python {sys.version.split()[0]}.\n")
+    print("Times include the evaluations of f. The new ModAB is timed through")
+    print("`modab_rational.find_root_mp`, which gives the same root and evaluations as")
+    print("the `ModAB` class (checked on every problem).\n")
     print("Bisect, Illinois, Pegasus, Anderson, Ridder and Brent are those of the")
     print("installed mpmath; the old and the new ModAB are modab_old.py and")
     print("modab_rational.py.\n")

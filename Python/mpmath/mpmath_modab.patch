@@ -1,5 +1,5 @@
 diff --git a/mpmath/calculus/optimization.py b/mpmath/calculus/optimization.py
-index 54a6938b..ee689a9d 100644
+index 54a6938b..d360443b 100644
 --- a/mpmath/calculus/optimization.py
 +++ b/mpmath/calculus/optimization.py
 @@ -676,12 +676,16 @@ class ModAB:
@@ -18,11 +18,11 @@ index 54a6938b..ee689a9d 100644
      Pro:
      * Robust and guaranteed to converge (like Bisection)
 -    * Fast convergence on smooth functions (like Secant)
-+    * Fast convergence on smooth functions (superlinear)
++    * Fast convergence on smooth functions (like Muller)
  
      Contra:
      * Needs an initial sign change bracket
-@@ -701,81 +705,225 @@ def __init__(self, ctx, f, x0, **kwargs):
+@@ -701,81 +705,225 @@ class ModAB:
          self.a, self.b = x0
          if self.a > self.b:
              self.a, self.b = self.b, self.a
@@ -310,7 +310,7 @@ diff --git a/mpmath/tests/test_rootfinding.py b/mpmath/tests/test_rootfinding.py
 index 0e154c90..621a2615 100644
 --- a/mpmath/tests/test_rootfinding.py
 +++ b/mpmath/tests/test_rootfinding.py
-@@ -2,7 +2,7 @@
+@@ -2,7 +2,7 @@ import pytest
  
  from mpmath import (cos, eps, findroot, fp, inf, iv, jacobian, matrix, mnorm,
                      mp, mpc, mpf, multiplicity, norm, pi, polyval, sin, sqrt,

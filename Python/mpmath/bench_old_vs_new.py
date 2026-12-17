@@ -6,6 +6,8 @@ Usage: python bench_old_vs_new.py 30 100 300 1000 > Benchmark-old-vs-new.md
 See bench_common.solve for how the solvers are driven and graded.
 """
 import sys
+import time
+import mpmath
 from mpmath import mp
 from bench_common import solve, step_cap, mpf
 from ModAB_test import all_problems
@@ -17,6 +19,16 @@ def run(dps):
     cap = step_cap()
     rows = [(p, solve(modab_old.ModAB, p, cap), solve(modab_rational.ModAB, p, cap))
             for p in all_problems]
+    # The same new ModAB through find_root_mp (raw mpf values): it must give
+    # the same root and evaluations.
+    t_fast, mismatch = 0.0, []
+    for p, _, n in rows:
+        t0 = time.perf_counter()
+        x = modab_rational.find_root_mp(p.f, p.a, p.b)
+        t_fast += time.perf_counter() - t0
+        if (modab_rational.get_evaluation_count_mp() != n['n']
+                or x != +n['x']):
+            mismatch.append(p.name)
     solver_prec = mp.prec + 20
 
     def status(r):
@@ -50,6 +62,15 @@ def run(dps):
     print(f"New better on {better}, worse on {worse}, same on {len(rows) - better - worse}. "
           f"Solved: old {n_ok[0]}, new {n_ok[1]}. "
           f"More steps than the default maxsteps: old {n_over[0]}, new {n_over[1]}.\n")
+    t_old = sum(o['t'] for _, o, _ in rows)
+    print("| time, s | old | new |")
+    print("|---|---:|---:|")
+    print(f"| all 101 | {t_old:.3f} | {t_fast:.3f} |\n")
+    if mismatch:
+        print(f"`find_root_mp` differs from the new ModAB on: {', '.join(mismatch)}.\n")
+    else:
+        print("`find_root_mp` gives the same root and evaluations as the new ModAB "
+              "on all 101 problems.\n")
     print("<details><summary>Per problem</summary>\n")
     print("| func | old | new | diff | notes |")
     print("|---|---:|---:|---:|---|")
@@ -79,5 +100,10 @@ if __name__ == '__main__':
     print("own evaluations (findroot's extra evaluation of f(a) is left out).")
     print("A problem counts as superlinear when both need fewer evaluations than half")
     print("the bits of precision, otherwise as bisection-bound.\n")
+    print("Times include the evaluations of f. The new ModAB is timed through")
+    print("`modab_rational.find_root_mp`, which does the steps on the raw mpf values and")
+    print("gives the same root and evaluations as the `ModAB` class (checked below).\n")
+    print(f"mpmath {mpmath.__version__}, backend: {mpmath.libmp.BACKEND}, "
+          f"Python {sys.version.split()[0]}.\n")
     for d in digits:
         run(d)

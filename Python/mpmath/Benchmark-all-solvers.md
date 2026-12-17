@@ -13,6 +13,12 @@ convergence within the cap. *Over default maxsteps* counts the runs that
 needed more steps than the solver's own maxsteps, so they would raise or
 return an unconverged result through `findroot` with its defaults.
 
+mpmath 1.5.0a2.dev39+g7783b37e7, backend: gmpy, Python 3.14.7.
+
+Times include the evaluations of f. The new ModAB is timed through
+`modab_rational.find_root_mp`, which gives the same root and evaluations as
+the `ModAB` class (checked on every problem).
+
 Bisect, Illinois, Pegasus, Anderson, Ridder and Brent are those of the
 installed mpmath; the old and the new ModAB are modab_old.py and
 modab_rational.py.
@@ -27,7 +33,7 @@ modab_rational.py.
 | weak | 0 | 1 | 0 | 0 | 3 | 0 | 0 | 0 |
 | fail | 0 | 16 | 16 | 23 | 14 | 0 | 0 | 0 |
 | over default maxsteps | 0 | 33 | 34 | 33 | 18 | 23 | 0 | 0 |
-| time, s | 0.39 | 0.21 | 0.23 | 0.49 | 0.16 | 0.44 | 0.17 | 0.22 |
+| time, s | 0.33 | 0.17 | 0.20 | 0.38 | 0.12 | 0.37 | 0.15 | 0.12 |
 
 <details><summary>Per problem (w = weak, F = fail, * = over default maxsteps)</summary>
 
@@ -147,7 +153,7 @@ modab_rational.py.
 | weak | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | fail | 0 | 16 | 16 | 23 | 15 | 0 | 0 | 0 |
 | over default maxsteps | 0 | 35 | 34 | 34 | 25 | 34 | 19 | 0 |
-| time, s | 1.30 | 0.55 | 0.65 | 1.23 | 0.40 | 1.31 | 0.45 | 0.53 |
+| time, s | 1.06 | 0.39 | 0.47 | 1.02 | 0.28 | 1.09 | 0.31 | 0.27 |
 
 <details><summary>Per problem (w = weak, F = fail, * = over default maxsteps)</summary>
 
@@ -267,7 +273,7 @@ modab_rational.py.
 | weak | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
 | fail | 0 | 16 | 16 | 23 | 14 | 0 | 0 | 0 |
 | over default maxsteps | 0 | 37 | 36 | 35 | 43 | 41 | 21 | 0 |
-| time, s | 5.77 | 1.81 | 2.25 | 3.82 | 1.63 | 5.17 | 1.45 | 1.58 |
+| time, s | 3.37 | 1.09 | 1.34 | 2.37 | 0.79 | 2.97 | 0.91 | 0.69 |
 
 <details><summary>Per problem (w = weak, F = fail, * = over default maxsteps)</summary>
 
@@ -387,7 +393,7 @@ modab_rational.py.
 | weak | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 0 |
 | fail | 0 | 16 | 16 | 23 | 15 | 0 | 0 | 0 |
 | over default maxsteps | 0 | 39 | 36 | 36 | 56 | 41 | 22 | 0 |
-| time, s | 97.32 | 17.95 | 32.60 | 87.90 | 30.89 | 101.22 | 28.37 | 25.46 |
+| time, s | 27.64 | 5.79 | 7.83 | 12.72 | 5.09 | 20.66 | 6.47 | 5.38 |
 
 <details><summary>Per problem (w = weak, F = fail, * = over default maxsteps)</summary>
 
