@@ -196,7 +196,7 @@ RModAB: pymodab version 1.2.4 - the latest implementation, rational modab (RModA
 * `anderson` - Anderson-Björck method (1973)
 * `ridder` - Ridder’s method (1979)
 * `brent` - Brent’s method (1973)
-* `modAB` - Modified Anderson-Björck method (Ganchovski & Traykov, 2023), as in mpmath today
+* `modAB` - Modified Anderson-Björck method (Ganchovski & Traykov, 2023)
 * `RModAB` - Rational Modified Anderson-Björck method, pymodab `find_root_mp`
 
 All solvers are driven as `mpmath.findroot` drives them (precision + 20 bits, tol = eps·2^10), with the same step cap for all instead of each solver's maxsteps. Illinois, Pegasus, Anderson and Ridder stop when |f(x)| < tol, the others when the bracket is below tol, so every root is checked the same way: a run is **failed** unless f changes sign within 4·tol·max(1, |x|) of the returned root. Failed runs usually stop early, with few evaluations, which favours those solvers in the other rows, so the last table compares the solvers only on the 76 problems that all of them solve. Full results: [BenchmarkResultsMpmath.md](https://github.com/Proektsoft-EOOD/ModAB-Root-Finding/blob/main/Python/BenchmarkResultsMpmath.md), made with [RootBenchmarkMpmath.py](https://github.com/Proektsoft-EOOD/ModAB-Root-Finding/blob/main/Python/RootBenchmarkMpmath.py).
@@ -223,6 +223,8 @@ MEDIAN|  59.5718|  12.9980|  11.1721|  10.9620|  13.0261|  20.4394|  12.1946| <m
    MIN|   0.8752|   1.3177|   1.2733|   1.1121|   0.9458|   2.8830|   1.5231| <mark>**0.9571**</mark>| 
    MAX| 172.6574| 359.0475| 343.6721| 632.4396| 159.2978| 403.4290| 135.6736| <mark>**121.2216**</mark>| 
 FACTOR|   2.846x|   1.531x|   1.729x|   3.483x|   1.102x|   3.167x|   1.210x| <mark>**1.000x**</mark>| 
+
+NOTE: Ridders, Illinois, Pegasus and Anderson can exit preliminary without converging to the root following the residual check: `|f(x)| < tol` and thus returning incorrect answer (fail). Taking only the successful solutions, we get the following numbers:
 
 #### Problems all solvers solve (76 of 101, evaluations and ms)
 
