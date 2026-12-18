@@ -42,15 +42,6 @@ All bracketing solvers of mpmath on the 101 test problems of [ModAB_test.py](Mod
 
 Every solver is driven as `findroot` drives it, with the same step cap for all (4·prec + 400) instead of each solver's maxsteps; counts are each solver's own evaluations. Illinois, Pegasus, Anderson and Ridder stop when `|f(x)| < tol`, the others when the bracket is below tol, so every root is checked the same way: a run **fails** unless f changes sign within `4·tol·max(1, |x|)` of the returned root. The failing solvers stop early, with a small residual but a wrong root, mostly on multiple roots and flat functions; that is why the evaluations are compared only on the problems that all solvers solve.
 
-#### Evaluations relative to RModAB, on the problems all solvers solve
-
-| Digits | bisect | illinois | pegasus | anderson | ridder | brent | modAB | <mark>**RModAB**</mark> |
-|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 30 | 5.52x | 1.65x | 1.58x | 1.70x | 1.62x | 1.71x | 1.07x | <mark>**1.00x**</mark> |
-| 100 | 7.92x | 1.70x | 1.68x | 1.71x | 1.59x | 1.77x | 1.04x | <mark>**1.00x**</mark> |
-| 300 | 9.48x | 1.76x | 1.75x | 1.77x | 1.57x | 2.21x | 1.03x | <mark>**1.00x**</mark> |
-| 1000 | 9.08x | 1.60x | 1.60x | 1.62x | 1.39x | 2.07x | 1.02x | <mark>**1.00x**</mark> |
-
 #### Evaluations on the problems all solvers solve (number of problems in brackets)
 
 | Digits | bisect | illinois | pegasus | anderson | ridder | brent | modAB | <mark>**RModAB**</mark> |
@@ -59,6 +50,15 @@ Every solver is driven as `findroot` drives it, with the same step cap for all (
 | 100 (78) | 26857 | 5762 | 5697 | 5798 | 5402 | 6019 | 3526 | <mark>**3392**</mark> |
 | 300 (78) | 77985 | 14472 | 14409 | 14520 | 12932 | 18156 | 8446 | <mark>**8224**</mark> |
 | 1000 (77) | 253669 | 44607 | 44817 | 45326 | 38898 | 57750 | 28476 | <mark>**27938**</mark> |
+
+#### Evaluations relative to RModAB, on the problems all solvers solve
+
+| Digits | bisect | illinois | pegasus | anderson | ridder | brent | modAB | <mark>**RModAB**</mark> |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 30 | 5.52x | 1.65x | 1.58x | 1.70x | 1.62x | 1.71x | 1.07x | <mark>**1.00x**</mark> |
+| 100 | 7.92x | 1.70x | 1.68x | 1.71x | 1.59x | 1.77x | 1.04x | <mark>**1.00x**</mark> |
+| 300 | 9.48x | 1.76x | 1.75x | 1.77x | 1.57x | 2.21x | 1.03x | <mark>**1.00x**</mark> |
+| 1000 | 9.08x | 1.60x | 1.60x | 1.62x | 1.39x | 2.07x | 1.02x | <mark>**1.00x**</mark> |
 
 #### Failed problems, of 101 (f does not change sign within 4·tol of the returned root)
 
