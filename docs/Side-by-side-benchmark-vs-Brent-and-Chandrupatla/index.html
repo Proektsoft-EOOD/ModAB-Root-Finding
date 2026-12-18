@@ -591,9 +591,11 @@ function traceBrent(f, a, b, y = 0, aTol = 1e-14, rTol = 1e-14, maxiter = 200) {
       if (2 * p < (min1 < min2 ? min1 : min2)) { e = d; d = p / q; }
       else { d = xm; e = d; s.kind += "-rejected"; s.clampReason = "the step failed the bounds test"; }
     } else {
-      d = xm; e = d; s.kind = "bisection";
+      // Work out the reason BEFORE e is overwritten with xm, or the test below
+      // always reads the new e (= xm > xTol) and names the wrong cause.
       s.clampReason = Math.abs(e) < xTol ? "the previous step was below the tolerance"
                                          : "|f(a)| is not greater than |f(b)|";
+      d = xm; e = d; s.kind = "bisection";
     }
     p1 = { X: p2.X, Y: p2.Y };
     let nx;
@@ -653,6 +655,7 @@ function traceChandrupatla(f, a0, b0, y = 0, aTol = 1e-14, rTol = 1e-14, maxiter
     const tol = 2 * rTol * Math.abs(xm) + aTol;
     const tl = tol / Math.abs(b - c);
     Object.assign(s, { xm, fm, tol, tl,
+      a2: a, b2: b, c2: c, fa2: fa, fb2: fb, fc2: fc,
       nx1: Math.min(a, b), nx2: Math.max(a, b) });
 
     if (tl > 0.5 || fm === 0) {
@@ -1155,7 +1158,7 @@ function drawConv() {
 
 // ------------------------------------------------------------ readouts
 // ------------------------------------------------------------ readouts
-const SIDE = { 0: "0 (none)", "-1": "LEFT (left end moved)", 1: "RIGHT (right end moved)" };
+const SIDE = { 0: "0 (none)", "-1": "RIGHT (right end moved)", 1: "LEFT (left end moved)" };
 function row(dt, dd) { return `<dt>${dt}</dt><dd>${dd}</dd>`; }
 const note = (cls, t) => `<div class="note ${cls}">${t}</div>`;
 
@@ -1172,7 +1175,10 @@ function readout(key, s, res, done) {
     return;
   }
   if (s.xconv || s.yconv) {
-    const why = s.yconv ? "residual is zero" : "bracket width ≤ tolerance";
+    // Brent and Chandrupatla both have two exits: the width test and an exact zero
+    // residual. The zero can fire while the bracket is still wide, so say which one it was.
+    const zeroExit = s.yconv || s.kind === "zero";
+    const why = zeroExit ? "residual is zero" : "bracket width ≤ tolerance";
     P.mode.innerHTML = `After ${res.iters} iterations: <b>${why}, converged</b>`;
     let h = "<dl>";
     h += row("Bracket", bracketText(s.x1, s.x2));
@@ -1181,7 +1187,12 @@ function readout(key, s, res, done) {
                                  : fmt(s.width, 4));
       h += row("Returned x", `${full(s.x3)} &nbsp;(${s.mode === "bisection" ? "safe midpoint" : "rational / A&B point"})`);
     } else if (key === "brent") {
-      h += row("Half width", `<b>|xm| = ${fmt(Math.abs(s.xm), 4)}</b> ≤ xTol = ${fmt(s.xTol, 4)}`);
+      if (zeroExit) {
+        h += row("Residual", `<b>f(b) = 0</b> exactly, so b is returned however wide the bracket still is`);
+        h += row("Half width", `|xm| = ${fmt(Math.abs(s.xm), 4)} &gt; xTol = ${fmt(s.xTol, 4)} — not what stopped it`);
+      } else {
+        h += row("Half width", `<b>|xm| = ${fmt(Math.abs(s.xm), 4)}</b> ≤ xTol = ${fmt(s.xTol, 4)}`);
+      }
       h += row("Returned b", full(s.x3));
     } else {
       h += row("Stop test", `tol/|b − c| = <b>${fmt(s.tl, 4)}</b> ${s.tl > 0.5 ? "&gt;" : "≤"} 0.5`);
@@ -1222,15 +1233,25 @@ function readoutRModAB(P, s, res, done, fin) {
   } else if (s.lastK !== null && s.lastK !== undefined && s.mode === "bisection")
     h += row("Deviation k", `${fmt(s.lastK, 5)} (from the last bisection step, iteration ${s.lastKit})`);
   if (s.mode === "secant") {
-    h += row("Curvature", `pl = ${fmt(s.pl, 4)}, pr = ${fmt(s.pr, 4)} → ${s.curveSign ? "opposite signs, plain A&amp;B secant" : "same sign, rational step"}`);
+    // The sign test only decides whether the rational step is attempted; say so, and
+    // do not promise a rational step when it turned out not to be finite.
+    const tail = s.ratNaN ? "but its step was not finite — A&amp;B secant" : "rational step";
+    const curv = s.curveSign ? "opposite signs, plain A&amp;B secant"
+      : (Number.isNaN(s.pl) || Number.isNaN(s.pr))
+        ? ((Number.isNaN(s.xl) || Number.isNaN(s.xr))
+           ? `one side has dropped no end yet, so there is nothing to compare — ${tail}`
+           : `one of them is undefined, so there is nothing to compare — ${tail}`)
+      : (s.pl === 0 || s.pr === 0) ? `one of them is zero, so the signs do not oppose — ${tail}`
+      : `same sign, ${tail}`;
+    h += row("Curvature", `pl = ${fmt(s.pl, 4)}, pr = ${fmt(s.pr, 4)} → ${curv}`);
     if (!s.curveSign && (s.four || s.xp !== null)) {
       if (s.four) {
         h += row("Dropped ends", `L (${fmt(s.pts4[0][0], 8)}, ${fmt(s.pts4[0][1], 4)}) &nbsp; R (${fmt(s.pts4[1][0], 8)}, ${fmt(s.pts4[1][1], 4)})`);
         h += row("Distances", `u = (x1 − xl)/w = ${fmt(s.uv[0], 5)}, &nbsp; v = (xr − x2)/w = ${fmt(s.uv[1], 5)}`);
-        h += row("Model", `(x − r)/(p·x² + q·x + s), 4 points — contains the 3-point model and the secant`);
+        h += row("Model", `(x − r)/(p·x² + q·x + s), 4 points — contains the 3-point model and the secant${s.ratNaN ? " (not used: its step was not finite)" : ""}`);
       } else {
         h += row("Dropped end", `(${fmt(s.xp, 8)}, ${fmt(s.fp, 4)}), the end the last update replaced`);
-        h += row("Model", `(x − r)/(p·x + q), 3 points — the other side has dropped none yet`);
+        h += row("Model", `(x − r)/(p·x + q), 3 points — the other side has dropped none yet${s.ratNaN ? " (not used: its step was not finite)" : ""}`);
       }
       h += row("A&amp;B secant", fmt(s.xs, 10));
       if (s.dev !== null) h += row("Clamp test", `|t·c + w·q1| = ${fmt(Math.abs(s.dev), 4)} ${Math.abs(s.dev) > s.lim ? "&gt;" : "≤"} 0.7·w·min(|q1|, 1) = ${fmt(s.lim, 4)}`);
@@ -1306,11 +1327,17 @@ function readoutChandr(P, s, res, done, fin) {
   h += row("c (previous)", `${fmt(s.c, 10)}, f(c) = ${fmt(s.fc, 4)}`);
   h += row("t used", `${fmt(s.t, 5)} → x3 = a + t(b − a)`);
   h += row("x3", `${full(s.x3)}, f(x3) = ${fmt(s.y3, 5)}`);
-  if (s.xi !== null) {
-    h += row("ξ, φ", `ξ = (a − b)/(c − b) = ${fmt(s.xi, 5)}, φ = (fa − fb)/(fc − fb) = ${fmt(s.phi, 5)}`);
-    h += row("Admissible", `1 − √(1 − ξ) = ${fmt(s.lo, 4)} ${s.lo < s.phi ? "&lt;" : "≥"} φ ${s.phi < s.hi ? "&lt;" : "≥"} √ξ = ${fmt(s.hi, 4)}`);
+  if (s.a2 !== undefined) {
+    h += row("Updated a, b, c", `${fmt(s.a2, 10)}, ${fmt(s.b2, 10)}, ${fmt(s.c2, 10)}`);
+    h += row("Updated fa, fb, fc", `${fmt(s.fa2, 4)}, ${fmt(s.fb2, 4)}, ${fmt(s.fc2, 4)}`);
   }
-  if (s.tl !== null) h += row("tl", `tol/|b − c| = ${fmt(s.tl, 4)}, t clamped to [tl, 1 − tl]`);
+  if (s.xi !== null) {
+    h += row("ξ, φ", `ξ = (a − b)/(c − b) = ${fmt(s.xi, 5)}, φ = (fa − fb)/(fc − fb) = ${fmt(s.phi, 5)} &nbsp;(from the updated triple)`);
+    h += row("Admissible", Number.isNaN(s.phi)
+      ? `φ is not a number, so it cannot lie in the band 1 − √(1 − ξ) = ${fmt(s.lo, 4)} … √ξ = ${fmt(s.hi, 4)}`
+      : `1 − √(1 − ξ) = ${fmt(s.lo, 4)} ${s.lo < s.phi ? "&lt;" : "≥"} φ ${s.phi < s.hi ? "&lt;" : "≥"} √ξ = ${fmt(s.hi, 4)}`);
+  }
+  if (s.tl !== null) h += row("tl", `tol/|b − c| = ${fmt(s.tl, 4)} (updated b, c), t clamped to [tl, 1 − tl]`);
   if (s.tRaw !== null) h += row("Next t", `${fmt(s.tRaw, 5)}${s.tClamp ? ` → clamped to ${fmt(s.tOut, 5)}` : ""}`);
   h += row("Evaluations", String(s.nfev));
   h += "</dl>";
@@ -1318,7 +1345,9 @@ function readoutChandr(P, s, res, done, fin) {
     ? "f(x3) has the sign of f(a), so a is dropped to c and x3 becomes the new a."
     : "f(x3) has the opposite sign, so b is dropped to c, a becomes b and x3 becomes the new a.");
   if (s.kind === "iqi") h += note("ok", "φ lies inside the admissible band, so the inverse quadratic through a, b and c is monotone over the bracket and its root is used.");
-  else if (s.kind === "bisection") h += note("warn", "φ is outside the admissible band, so the inverse quadratic is not trustworthy here and the next step bisects.");
+  else if (s.kind === "bisection") h += note("warn", Number.isNaN(s.phi)
+    ? "φ is not a number here, so the inverse quadratic cannot be judged and the next step bisects."
+    : "φ is outside the admissible band, so the inverse quadratic is not trustworthy here and the next step bisects.");
   if (done) h += fin();
   P.readout.innerHTML = h;
 }
