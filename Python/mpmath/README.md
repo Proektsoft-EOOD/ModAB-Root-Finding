@@ -40,7 +40,7 @@ All bracketing solvers of mpmath on the 101 test problems of [ModAB_test.py](Mod
 * `modAB` - Modified Anderson-Björck method (Ganchovski & Traykov, 2023), the `ModAB` of mpmath today (master da32e879)
 * `RModAB` - the proposed rational ModAB, timed through `find_root_mp`
 
-Every solver is driven as `findroot` drives it, with the same step cap for all (4·prec + 400) instead of each solver's maxsteps; counts are each solver's own evaluations. Illinois, Pegasus, Anderson and Ridder stop when |f(x)| < tol, the others when the bracket is below tol, so every root is checked the same way: a run **fails** unless f changes sign within 4·tol·max(1, |x|) of the returned root. The failing solvers stop early, with a small residual but a wrong root, mostly on multiple roots and flat functions; that is why the evaluations are compared only on the problems that all solvers solve.
+Every solver is driven as `findroot` drives it, with the same step cap for all (4·prec + 400) instead of each solver's maxsteps; counts are each solver's own evaluations. Illinois, Pegasus, Anderson and Ridder stop when `|f(x)| < tol`, the others when the bracket is below tol, so every root is checked the same way: a run **fails** unless f changes sign within `4·tol·max(1, |x|)` of the returned root. The failing solvers stop early, with a small residual but a wrong root, mostly on multiple roots and flat functions; that is why the evaluations are compared only on the problems that all solvers solve.
 
 #### Evaluations relative to RModAB, on the problems all solvers solve
 
@@ -104,7 +104,7 @@ Detailed results: [Benchmark-all-solvers.md](Benchmark-all-solvers.md), [Benchma
 
 ### 🔧 The port
 
-The algorithm is that of `RModAB.cs`: switching bisection, the Anderson-Björck phase with the 4-point rational step (3-point while one side has no dropped endpoint, the AB secant across an inflection), the 0.7·d clamp, the closing step, the plateau test, the halving margin and the residual-progress fallback (42×, 4× for at most 3 steps). In doubles (mpmath's `fp` context) it takes exactly the same number of evaluations as the C# code on all the test functions of [Compare-with-CSharp.md](Compare-with-CSharp.md).
+The algorithm is that of `RModAB.cs`: switching bisection, the Anderson-Björck phase with the 4-point rational step (3-point while one side has no dropped endpoint, the AB secant across an inflection), the `0.7·d` clamp, the closing step, the plateau test, the halving margin and the residual-progress fallback (42×, 4× for at most 3 steps). In doubles (mpmath's `fp` context) it takes exactly the same number of evaluations as the C# code on all the test functions of [Compare-with-CSharp.md](Compare-with-CSharp.md).
 
 #### Float safeguards that mpmath does not need
 
@@ -118,7 +118,7 @@ An mpf has an unbounded exponent: no overflow, no underflow, no subnormals. The 
 | `SafeSecant` with overflow-safe `|y1| + |y2|` | One NaN check, for both residuals infinite. |
 | `!IsFinite(t)` | An explicit `den == 0` check plus `isfinite(t)`: mpf raises `ZeroDivisionError` on x/0 instead of giving inf, but it does have inf and NaN (e.g. `log(0) = -inf` at an endpoint). |
 
-mpf still rounds, so the rounding guards stay: the clamp of a step to the bracket, the reuse of the stored residual when a point rounds onto an endpoint, and the closing step. The 42× residual rule is justified in C# by double underflow (2^(1074/200)); that does not hold for mpf, but the constant is kept as tuned. In the `fp` context the unscaled steps can overflow or underflow for extreme magnitudes (about |y|³·w⁴ beyond 1e±308); they then fall back to the AB secant.
+mpf still rounds, so the rounding guards stay: the clamp of a step to the bracket, the reuse of the stored residual when a point rounds onto an endpoint, and the closing step. The 42× residual rule is justified in C# by double underflow `(2^(1074/200))`; that does not hold for mpf, but the constant is kept as tuned. In the `fp` context the unscaled steps can overflow or underflow for extreme magnitudes (about `|y|³·w⁴` beyond 1e±308); they then fall back to the AB secant.
 
 #### Other changes against the old mpmath ModAB
 
