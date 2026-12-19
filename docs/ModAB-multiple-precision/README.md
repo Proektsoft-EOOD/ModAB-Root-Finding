@@ -1,0 +1,61 @@
+# Rational ModAB in arbitrary precision with MPFR
+
+A page that finds a root of f(x) on a bracket [a, b] to any number of digits
+(5 to 100 000) with the Rational ModAB method (RModAB), computed with
+[GNU MPFR](https://www.mpfr.org/) compiled to WebAssembly. It shows:
+
+* the root, with all its digits, the number of function evaluations and
+  iterations, the digits that agree with a reference root, and |f(root)|;
+* a plot of f on the bracket, with a and b, the root and every evaluated
+  point, colored by the kind of step (bisection, Anderson–Björck secant,
+  3- or 4-point rational step, closing step);
+* the convergence curve: log₁₀|xₖ − x*| and the bracket width against the
+  number of evaluations, with the tolerance and the precision floor;
+* the measured order of convergence, qₖ = log(eₖ/eₖ₋₁) / log(eₖ₋₁/eₖ₋₂) for
+  each step, and its geometric mean over the last run of interpolation steps
+  above the precision floor, with the reference values 1.618, √3, 1.839, 1.870 and 1.928;
+* a table of the iterations.
+
+Open it at
+
+> https://proektsoft-eood.github.io/ModAB-Root-Finding/ModAB-multiple-precision/
+
+## How it works
+
+The solver is a line-by-line JavaScript port of
+[`mpfr/src/modab_mpfr.c`](../../mpfr/src/modab_mpfr.c), calling the same MPFR
+functions in the same order, rounded to nearest. On 7 test functions at 1000
+digits it evaluates f at the same points, bit for bit, as the C version.
+As in the C version, the root gets ⌊(digits + 1)·log₂10 + ½⌋ bits, the solver
+20 more, and it stops when the bracket is narrower than
+2^(11 − working bits)·max(1, |x|).
+
+f(x) is parsed in the page (Python-like syntax: `**` or `^`, `a if c else b`,
+comparisons, `and`/`or`/`not`) and compiled to a tree of MPFR calls. Decimal
+constants are read at the working precision; parts without x are computed once.
+
+The errors eₖ are measured against a reference root, solved again from the same
+bracket with 64 more bits. Errors below 2¹⁰ units in the last place of the
+working precision are rounding, so they are not used for the order.
+
+MPFR and GMP come from [gmp-wasm](https://www.npmjs.com/package/gmp-wasm)
+1.3.2 (LGPL-3.0), loaded from jsDelivr. Everything runs in a Web Worker, so the
+page stays responsive, and *Cancel* stops a long run.
+
+## Files
+
+| File | Purpose |
+| --- | --- |
+| `index.html` | The whole page: CSS, the worker (parser, compiler, solver) and the plots, all inline. |
+| `favicon.svg` | Tab icon, light and dark. |
+| `.nojekyll` | Tells GitHub Pages to serve the files as they are. |
+
+External requests: gmp-wasm from jsDelivr (needed) and Google Fonts (optional).
+
+## Local preview
+
+The worker loads its script from a `blob:` URL, so serve the folder over HTTP:
+
+```sh
+python3 -m http.server -d . 8000   # then open http://localhost:8000
+```

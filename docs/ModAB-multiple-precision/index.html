@@ -1,0 +1,1378 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rational ModAB in arbitrary precision with MPFR</title>
+<meta name="description" content="Find a root to thousands of digits with the Rational ModAB method running on GNU MPFR in WebAssembly. Plots the function, the bracket and the root, the convergence curve, and the measured order of convergence.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Rational ModAB in arbitrary precision with MPFR">
+<meta property="og:description" content="Find a root to thousands of digits with the Rational ModAB method running on GNU MPFR in WebAssembly, and measure its order of convergence.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  --bg: #F3F5F7; --surface: #FFFFFF; --ink: #17202A; --muted: #5A6674;
+  --line: #D3DAE2; --grid: #E8EDF2; --field: #F8FAFB;
+  --rat4: #0F7A63; --bisect: #2F5FA8; --secant: #B06D0B; --close: #C4372E; --rat3: #7B4DB6;
+  --curve: #17202A; --band: rgba(47, 95, 168, 0.08);
+  --warn-bg: #FBECEA; --ok-bg: #E4F3EE;
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0F141A; --surface: #172029; --ink: #E2E8EE; --muted: #97A3B0;
+    --line: #2C3844; --grid: #212B35; --field: #111920;
+    --rat4: #3DBE9C; --bisect: #6E9BE6; --secant: #E3A33D; --close: #F0625A; --rat3: #B28CF0;
+    --curve: #E2E8EE; --band: rgba(110, 155, 230, 0.10);
+    --warn-bg: #3A1F1D; --ok-bg: #16322A;
+  }
+}
+*, *::before, *::after { box-sizing: inherit; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.35 var(--sans); }
+main { max-width: 1280px; margin: 0 auto; padding: 10px clamp(12px, 3vw, 44px) 12px; }
+header h1 { font-size: 1.25rem; font-weight: 600; margin: 0; line-height: 1.2; letter-spacing: -0.01em; }
+header p { margin: 2px 0 0; color: var(--muted); font-size: 0.86rem; max-width: 95ch; }
+
+.bar { display: flex; flex-wrap: wrap; align-items: end; gap: 6px 10px; margin: 8px 0 4px; }
+.field { display: flex; flex-direction: column; gap: 3px; font-size: 0.78rem; color: var(--muted); }
+.field input, .field select {
+  font: 13px var(--mono); color: var(--ink); background: var(--field);
+  border: 1px solid var(--line); border-radius: 5px; padding: 4px 6px; min-width: 0;
+}
+.field.fx { flex: 1 1 260px; max-width: 420px; }
+.field.num input { width: 7em; }
+.field.sel select { max-width: 330px; }
+button {
+  font: 500 14px var(--sans); color: var(--ink); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 5px; padding: 4px 12px; cursor: pointer;
+}
+button:hover { border-color: var(--muted); }
+button.primary { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+button:disabled { opacity: 0.5; cursor: default; }
+:focus-visible { outline: 2px solid var(--bisect); outline-offset: 2px; }
+#status { font-size: 0.85rem; color: var(--muted); margin: 2px 0 6px; min-height: 1.2em; }
+#status.err { color: var(--close); }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
+  padding: 6px clamp(8px, 1.2vw, 16px) 10px; margin-top: 10px; }
+.card h2 { font-size: 1rem; font-weight: 600; margin: 0 0 2px; line-height: 1.2; }
+.card p.cap { margin: 0 0 4px; font-size: 0.8rem; color: var(--muted); max-width: 110ch; }
+
+.summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px 14px; margin: 4px 0 6px; }
+.stat { display: flex; flex-direction: column; }
+.stat span { font-size: 0.75rem; color: var(--muted); }
+.stat b { font: 500 1.05rem var(--mono); }
+.stat b.big { font-size: 1.3rem; color: var(--rat4); }
+.rootbox { font: 13px/1.45 var(--mono); background: var(--field); border: 1px solid var(--line); border-radius: 5px;
+  padding: 6px 8px; max-height: 9.5em; overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap; }
+.rootrow { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; font-size: 0.8rem; color: var(--muted); }
+.rootrow button { font-size: 0.8rem; padding: 2px 8px; }
+.note { margin-top: 6px; padding: 4px 8px; border-radius: 4px; font-size: 0.85rem; }
+.note.ok { background: var(--ok-bg); }
+.note.warn { background: var(--warn-bg); }
+
+canvas { width: 100%; display: block; }
+#fplot { height: clamp(260px, 34vw, 420px); }
+#cplot { height: clamp(240px, 28vw, 360px); }
+#qplot { height: clamp(170px, 18vw, 230px); }
+
+.legend { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 0.78rem; color: var(--muted); margin: 2px 0 4px; }
+.legend span { display: inline-flex; align-items: center; gap: 5px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
+.legend i.ln { width: 18px; height: 0; border-radius: 0; border-top: 2px solid; }
+
+.tablewrap { max-height: 420px; overflow: auto; margin-top: 4px; border: 1px solid var(--line); border-radius: 5px; }
+table { border-collapse: collapse; width: 100%; font: 12.5px var(--mono); }
+th, td { padding: 3px 8px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--grid); }
+th { position: sticky; top: 0; background: var(--surface); font: 500 12px var(--sans); color: var(--muted); }
+td.l, th.l { text-align: left; }
+td .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
+tr.used td { background: var(--ok-bg); }
+details > summary { cursor: pointer; font-size: 0.85rem; color: var(--muted); }
+.site-footer { margin-top: 14px; padding: 10px 0 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.8rem; line-height: 1.45; }
+.site-footer p { margin: 0 0 5px; max-width: 110ch; }
+.site-footer a { color: inherit; }
+.site-footer code { font-family: var(--mono); font-size: 0.95em; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Rational ModAB in arbitrary precision with MPFR</h1>
+    <p>Finds a root of f on the bracket [a, b] to any number of digits. The solver is a line-by-line port of
+      <code>mpfr/src/modab_mpfr.c</code> and runs on GNU MPFR, compiled to WebAssembly, in your browser.
+      Every operation is rounded to nearest at the working precision, as in the C and mpmath versions.</p>
+  </header>
+
+  <div class="bar">
+    <label class="field fx">f(x)
+      <input id="fx" spellcheck="false" autocomplete="off" value="cos(x) - x">
+    </label>
+    <label class="field num">a <input id="a" spellcheck="false" autocomplete="off" value="0"></label>
+    <label class="field num">b <input id="b" spellcheck="false" autocomplete="off" value="1"></label>
+    <label class="field num">Digits <input id="digits" type="number" min="5" max="100000" step="1" value="1000"></label>
+    <label class="field sel">Example <select id="preset"></select></label>
+    <button class="primary" id="run" disabled>Loading MPFR…</button>
+    <button id="cancel" hidden>Cancel</button>
+  </div>
+  <div id="status" role="status"></div>
+
+  <section class="card" id="resultCard" hidden>
+    <h2>Result</h2>
+    <div class="summary" id="summary"></div>
+    <div class="rootrow"><span id="rootLabel">Root</span><button id="copy">Copy digits</button></div>
+    <div class="rootbox" id="root"></div>
+    <div id="notes"></div>
+  </section>
+
+  <section class="card" id="fCard" hidden>
+    <h2>Function, bracket and root</h2>
+    <div class="legend" id="fLegend"></div>
+    <canvas id="fplot" aria-label="Plot of f(x) on the bracket, with the root and the evaluated points"></canvas>
+  </section>
+
+  <section class="card" id="cCard" hidden>
+    <h2>Convergence</h2>
+    <p class="cap">The error of every evaluated point, log₁₀|xₖ − x*|, against the number of function evaluations.
+      x* is a reference root, solved again with 64 more bits. The dashed band is the precision floor, 2¹⁰ units
+      in the last place of the working precision: errors below it are rounding, not convergence, and are not used for the order.</p>
+    <div class="legend" id="cLegend"></div>
+    <canvas id="cplot" aria-label="Convergence plot: log10 of the error against evaluations"></canvas>
+  </section>
+
+  <section class="card" id="qCard" hidden>
+    <h2>Order of convergence <span id="qHead" style="font-weight:400;color:var(--muted)"></span></h2>
+    <p class="cap">qₖ = log(eₖ/eₖ₋₁) / log(eₖ₋₁/eₖ₋₂) from three consecutive errors, for interpolation steps above the precision floor.
+      The measured order is the geometric mean of qₖ over the last run of such steps (the first step of a run of three or more is left out
+      as transient). Reference lines: 1.618 (golden ratio: new points on one side only), √3 ≈ 1.732 (sides LLRR),
+      1.839 (root of q³ = q² + q + 1: sides alternate), and 1.870 and 1.928, which are also possible in theory.</p>
+    <canvas id="qplot" aria-label="Order of convergence per evaluation"></canvas>
+    <div id="qNotes"></div>
+  </section>
+
+  <section class="card" id="tCard" hidden>
+    <details open>
+      <summary>Iterations</summary>
+      <div class="tablewrap"><table id="table"></table></div>
+    </details>
+  </section>
+
+  <footer class="site-footer">
+    <p><b>Method.</b> Rational ModAB (RModAB): bisection until f looks close to linear, then Anderson–Björck steps whose
+      point is the root of a rational model through the bracket and the last dropped endpoints (3 points, then 4), kept
+      within 0.7 of the distance from the secant point to the nearer endpoint, with a fall-back to bisection when the
+      bracket does not shrink. The port follows <code>mpfr/src/modab_mpfr.c</code> in the
+      <a href="https://github.com/Proektsoft-EOOD/ModAB-Root-Finding">ModAB-Root-Finding</a> repository, which itself
+      gives the same points as <code>Python/mpmath/modab_rational.py</code>. The root gets ⌈(digits + 1)·log₂10⌉ bits,
+      the solver 20 more, and it stops when the bracket is narrower than 2^(11 − working bits)·max(1, |x|).</p>
+    <p><b>Arithmetic.</b> GNU MPFR and GMP compiled to WebAssembly by
+      <a href="https://www.npmjs.com/package/gmp-wasm">gmp-wasm</a> 1.3.2 (LGPL-3.0), loaded from jsDelivr and run in a Web Worker.
+      f(x) is compiled to MPFR calls: decimal constants are read at the working precision, x**n with a constant integer n is
+      <code>mpfr_pow_si</code>, and every function is correctly rounded by MPFR. Syntax is Python-like: <code>**</code> or
+      <code>^</code>, <code>a if cond else b</code>, comparisons, <code>and</code>/<code>or</code>/<code>not</code>, and
+      <code>sin cos tan sec csc cot asin acos atan atan2 sinh cosh tanh asinh acosh atanh exp exp2 exp10 expm1 log ln log2 log10
+      log1p sqrt cbrt root abs sign floor ceil trunc round min max hypot pow copysign fmod gamma lgamma erf erfc</code>,
+      with constants <code>pi e tau</code>.</p>
+    <p>The method is described in Ganchovski, Smith, Rackauckas, Tomov and Traykov,
+      <a href="https://doi.org/10.3390/a19050332"><i>Algorithms</i> 2026, 19, 332</a>. The examples include the 101 benchmark problems
+      of the repository (Galdino; Stage; Swift and Lindfield; Oliveira and Takahashi; the SciML suite).</p>
+  </footer>
+</main>
+
+<!-- ======================================================================
+     Web Worker: MPFR, the expression compiler and the solver
+     ====================================================================== -->
+<script type="text/plain" id="worker-src">
+'use strict';
+importScripts('https://cdn.jsdelivr.net/npm/gmp-wasm@1.3.2/dist/index.umd.min.js');
+
+let B = null;           // gmp-wasm binding: the raw GMP and MPFR functions
+const RND = 0;          // MPFR_RNDN
+const LOG10_2 = 0.30102999566398120;
+const ready = self.gmp.init().then((lib) => { B = lib.binding; });
+
+// ---------------------------------------------------------------- variables
+let pool = [];
+function mk(prec) { const v = B.mpfr_t(); B.mpfr_init2(v, prec); pool.push(v); return v; }
+function freeAll() {
+  for (const v of pool) { B.mpfr_clear(v); B.mpfr_t_free(v); }
+  pool = [];
+  B.mpfr_free_cache();
+}
+let expPtr = 0;
+const decoder = new TextDecoder();
+// Digits and exponent of x: x = 0.d1d2d3... * base^e
+function getStr(x, n, base) {
+  if (!expPtr) expPtr = B.malloc(8);
+  const p = B.mpfr_get_str(0, expPtr, base, n, x, RND);
+  const mem = B.mem;
+  const end = mem.indexOf(0, p);
+  const s = decoder.decode(new Uint8Array(mem.buffer, p, end - p));
+  const e = B.memView.getInt32(expPtr, true);
+  B.mpfr_free_str(p);
+  return { s, e };
+}
+function fmt(x, n) {
+  if (B.mpfr_nan_p(x)) return 'NaN';
+  if (B.mpfr_inf_p(x)) return B.mpfr_sgn(x) < 0 ? '-Infinity' : 'Infinity';
+  if (B.mpfr_zero_p(x)) return '0';
+  let { s, e } = getStr(x, n, 10);
+  let sign = '';
+  if (s[0] === '-') { sign = '-'; s = s.slice(1); }
+  if (e > 0 && e <= s.length && e <= 30) return sign + s.slice(0, e) + (e < s.length ? '.' + s.slice(e) : '');
+  if (e <= 0 && e > -6) return sign + '0.' + '0'.repeat(-e) + s;
+  return sign + s[0] + '.' + s.slice(1) + 'e' + (e - 1);
+}
+let L64 = 0;
+function log10abs(x) {
+  if (B.mpfr_nan_p(x)) return NaN;
+  if (B.mpfr_zero_p(x)) return -Infinity;
+  if (B.mpfr_inf_p(x)) return Infinity;
+  B.mpfr_abs(L64, x, RND);
+  B.mpfr_log10(L64, L64, RND);
+  return B.mpfr_get_d(L64, RND);
+}
+const toD = (x) => B.mpfr_get_d(x, RND);
+
+// ---------------------------------------------------------------- parser
+function parse(src) {
+  src = src.trim().replace(/\b(?:math|mp|mpmath|np|numpy)\./g, '');
+  const toks = [];
+  const re = /\s*(?:(\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?)|([A-Za-z_]\w*)|(\*\*|<=|>=|==|!=|[-+*/^(),<>]))\s*/y;
+  let i = 0;
+  while (i < src.length) {
+    re.lastIndex = i;
+    const m = re.exec(src);
+    if (!m || re.lastIndex === i) throw new Error(`Unexpected “${src[i]}” at position ${i + 1}.`);
+    i = re.lastIndex;
+    if (m[1] !== undefined) toks.push({ t: 'num', v: m[1] });
+    else if (m[2] !== undefined) toks.push({ t: 'id', v: m[2] });
+    else toks.push({ t: 'op', v: m[3] === '^' ? '**' : m[3] });
+  }
+  if (!toks.length) throw new Error('Empty expression.');
+  let p = 0;
+  const isOp = (v) => toks[p] && toks[p].t === 'op' && toks[p].v === v;
+  const isKw = (v) => toks[p] && toks[p].t === 'id' && toks[p].v === v;
+  const expect = (v) => { if (!isOp(v)) throw new Error(`Expected “${v}”.`); p++; };
+  function top() {
+    const a = orE();
+    if (isKw('if')) {
+      p++;
+      const c = orE();
+      if (!isKw('else')) throw new Error('Expected “else”.');
+      p++;
+      return { k: 'cond', c, a, b: top() };
+    }
+    return a;
+  }
+  function orE() { let a = andE(); while (isKw('or')) { p++; a = { k: 'or', a, b: andE() }; } return a; }
+  function andE() { let a = notE(); while (isKw('and')) { p++; a = { k: 'and', a, b: notE() }; } return a; }
+  function notE() { if (isKw('not')) { p++; return { k: 'not', a: notE() }; } return cmp(); }
+  function cmp() {
+    const first = sum();
+    const ops = [], args = [first];
+    while (toks[p] && toks[p].t === 'op' && ['<', '<=', '>', '>=', '==', '!='].includes(toks[p].v)) {
+      ops.push(toks[p++].v);
+      args.push(sum());
+    }
+    return ops.length ? { k: 'cmp', ops, args } : first;
+  }
+  function sum() {
+    let a = term();
+    while (isOp('+') || isOp('-')) { const op = toks[p++].v; a = { k: 'bin', op, a, b: term() }; }
+    return a;
+  }
+  function term() {
+    let a = unary();
+    while (isOp('*') || isOp('/')) { const op = toks[p++].v; a = { k: 'bin', op, a, b: unary() }; }
+    return a;
+  }
+  function unary() {
+    if (isOp('-')) { p++; return { k: 'neg', a: unary() }; }
+    if (isOp('+')) { p++; return unary(); }
+    return power();
+  }
+  function power() {
+    const a = atom();
+    if (isOp('**')) { p++; return { k: 'bin', op: '**', a, b: unary() }; }
+    return a;
+  }
+  function atom() {
+    const t = toks[p];
+    if (!t) throw new Error('Unexpected end of expression.');
+    if (t.t === 'num') { p++; return { k: 'num', s: t.v[0] === '.' ? '0' + t.v : t.v }; }
+    if (isOp('(')) { p++; const e = top(); expect(')'); return e; }
+    if (t.t === 'id') {
+      p++;
+      if (isOp('(')) {
+        p++;
+        const args = [];
+        if (!isOp(')')) { args.push(top()); while (isOp(',')) { p++; args.push(top()); } }
+        expect(')');
+        return { k: 'call', f: t.v, args };
+      }
+      if (t.v === 'x') return { k: 'x' };
+      if (['pi', 'e', 'tau', 'inf'].includes(t.v)) return { k: 'const', n: t.v };
+      throw new Error(`Unknown name “${t.v}”: use x for the variable.`);
+    }
+    throw new Error(`Unexpected “${t.v}”.`);
+  }
+  const ast = top();
+  if (p < toks.length) throw new Error(`Unexpected “${toks[p].v}” at the end.`);
+  return ast;
+}
+
+// ---------------------------------------------------------------- compiler
+const UNARY = ['sin', 'cos', 'tan', 'sec', 'csc', 'cot', 'asin', 'acos', 'atan', 'sinh', 'cosh', 'tanh',
+  'sech', 'csch', 'coth', 'asinh', 'acosh', 'atanh', 'exp', 'exp2', 'exp10', 'expm1', 'log', 'log2', 'log10',
+  'log1p', 'sqrt', 'cbrt', 'abs', 'gamma', 'erf', 'erfc'];
+const ALIAS = { ln: 'log', fabs: 'abs', lgamma: 'lngamma', arcsin: 'asin', arccos: 'acos', arctan: 'atan' };
+const NOROUND = ['floor', 'ceil', 'trunc', 'round'];
+const CMPFN = { '<': 'mpfr_less_p', '<=': 'mpfr_lessequal_p', '>': 'mpfr_greater_p',
+  '>=': 'mpfr_greaterequal_p', '==': 'mpfr_equal_p' };
+const usesX = (n) => n.k === 'x' || ['a', 'b', 'c'].some((k) => n[k] && usesX(n[k])) ||
+  (n.args || []).some(usesX);
+
+// Compiles the AST to y = f(x) at precision prec. Subexpressions without x are computed once.
+function compile(ast, prec) {
+  let X = 0;
+  const fold = (ev, isConst) => {
+    if (!isConst) return { ev };
+    const v = ev();
+    return { ev: () => v, c: true };
+  };
+  function num(n) {
+    if (isBool(n)) {
+      const b = bool(n), v = mk(prec);
+      return fold(() => (B.mpfr_set_ui(v, b.test() ? 1 : 0, RND), v), b.c);
+    }
+    switch (n.k) {
+      case 'num': {
+        const v = mk(prec);
+        if (B.mpfr_set_string(v, n.s, 10, RND) !== 0) throw new Error(`Bad number “${n.s}”.`);
+        return { ev: () => v, c: true };
+      }
+      case 'x': return { ev: () => X };
+      case 'const': {
+        const v = mk(prec);
+        if (n.n === 'pi') B.mpfr_const_pi(v, RND);
+        else if (n.n === 'tau') { B.mpfr_const_pi(v, RND); B.mpfr_mul_2ui(v, v, 1, RND); }
+        else if (n.n === 'e') { B.mpfr_set_ui(v, 1, RND); B.mpfr_exp(v, v, RND); }
+        else B.mpfr_set_inf(v, 1);
+        return { ev: () => v, c: true };
+      }
+      case 'neg': {
+        const a = num(n.a), v = mk(prec);
+        return fold(() => (B.mpfr_neg(v, a.ev(), RND), v), a.c);
+      }
+      case 'bin': {
+        const a = num(n.a), b = num(n.b), v = mk(prec);
+        const F = { '+': B.mpfr_add, '-': B.mpfr_sub, '*': B.mpfr_mul, '/': B.mpfr_div }[n.op];
+        if (F) return fold(() => (F(v, a.ev(), b.ev(), RND), v), a.c && b.c);
+        // power: an integer constant exponent uses mpfr_pow_si
+        if (b.c) {
+          const e = b.ev();
+          if (B.mpfr_integer_p(e) && B.mpfr_cmpabs_ui(e, 1e9) <= 0) {
+            const k = B.mpfr_get_si(e, RND);
+            if (k === 2) return fold(() => (B.mpfr_sqr(v, a.ev(), RND), v), a.c);
+            return fold(() => (B.mpfr_pow_si(v, a.ev(), k, RND), v), a.c);
+          }
+        }
+        return fold(() => (B.mpfr_pow(v, a.ev(), b.ev(), RND), v), a.c && b.c);
+      }
+      case 'cond': {
+        const c = bool(n.c), a = num(n.a), b = num(n.b);
+        return fold(() => (c.test() ? a.ev() : b.ev()), c.c && a.c && b.c);
+      }
+      case 'call': return call(n);
+    }
+    throw new Error('Internal: unknown node.');
+  }
+  function call(n) {
+    const name = ALIAS[n.f] || n.f;
+    const args = n.args.map(num);
+    const allC = args.every((a) => a.c);
+    const v = mk(prec);
+    const need = (k) => { if (args.length !== k) throw new Error(`${n.f}() takes ${k} argument${k > 1 ? 's' : ''}.`); };
+    if (name === 'log' && args.length === 2) {
+      const t = mk(prec), [a, b] = args;
+      return fold(() => { B.mpfr_log(v, a.ev(), RND); B.mpfr_log(t, b.ev(), RND); B.mpfr_div(v, v, t, RND); return v; }, allC);
+    }
+    if (UNARY.includes(name) || name === 'lngamma') {
+      need(1);
+      const F = B['mpfr_' + name], [a] = args;
+      return fold(() => (F(v, a.ev(), RND), v), allC);
+    }
+    if (NOROUND.includes(name)) {
+      need(1);
+      const F = B['mpfr_' + name], [a] = args;
+      return fold(() => (F(v, a.ev()), v), allC);
+    }
+    if (name === 'sign') {
+      need(1);
+      const [a] = args;
+      return fold(() => { const x = a.ev(); if (B.mpfr_nan_p(x)) B.mpfr_set_nan(v); else B.mpfr_set_si(v, B.mpfr_sgn(x), RND); return v; }, allC);
+    }
+    if (name === 'root') {
+      need(2);
+      const [a, b] = args;
+      if (!b.c || !B.mpfr_integer_p(b.ev()) || B.mpfr_sgn(b.ev()) <= 0) throw new Error('root(x, n) needs a constant integer n > 0.');
+      const k = B.mpfr_get_ui(b.ev(), RND);
+      return fold(() => (B.mpfr_rootn_ui(v, a.ev(), k, RND), v), allC);
+    }
+    const BIN = { atan2: 'mpfr_atan2', hypot: 'mpfr_hypot', pow: 'mpfr_pow', copysign: 'mpfr_copysign', fmod: 'mpfr_fmod' };
+    if (BIN[name]) {
+      need(2);
+      const F = B[BIN[name]], [a, b] = args;
+      return fold(() => (F(v, a.ev(), b.ev(), RND), v), allC);
+    }
+    if (name === 'min' || name === 'max') {
+      if (args.length < 1) throw new Error(`${n.f}() needs arguments.`);
+      const F = name === 'min' ? B.mpfr_min : B.mpfr_max;
+      return fold(() => {
+        B.mpfr_set(v, args[0].ev(), RND);
+        for (let i = 1; i < args.length; i++) F(v, v, args[i].ev(), RND);
+        return v;
+      }, allC);
+    }
+    throw new Error(`Unknown function “${n.f}”.`);
+  }
+  function isBool(n) { return ['cmp', 'and', 'or', 'not'].includes(n.k); }
+  function bool(n) {
+    switch (n.k) {
+      case 'cmp': {
+        const args = n.args.map(num);
+        const test = () => {
+          let l = args[0].ev();
+          for (let i = 0; i < n.ops.length; i++) {
+            const r = args[i + 1].ev();
+            const ok = n.ops[i] === '!=' ? !B.mpfr_equal_p(l, r) : B[CMPFN[n.ops[i]]](l, r);
+            if (!ok) return false;
+            l = r;
+          }
+          return true;
+        };
+        return { test, c: args.every((a) => a.c) };
+      }
+      case 'and': { const a = bool(n.a), b = bool(n.b); return { test: () => a.test() && b.test(), c: a.c && b.c }; }
+      case 'or': { const a = bool(n.a), b = bool(n.b); return { test: () => a.test() || b.test(), c: a.c && b.c }; }
+      case 'not': { const a = bool(n.a); return { test: () => !a.test(), c: a.c }; }
+      default: { const a = num(n); return { test: () => !B.mpfr_zero_p(a.ev()), c: a.c }; }
+    }
+  }
+  const body = num(ast);
+  return (y, x) => { X = x; B.mpfr_set(y, body.ev(), RND); };
+}
+function constant(src, prec, name) {
+  let ast;
+  try { ast = parse(src); } catch (e) { throw new Error(`${name}: ${e.message}`); }
+  if (usesX(ast)) throw new Error(`${name} must not depend on x.`);
+  const v = mk(prec);
+  compile(ast, prec)(v, 0);
+  if (!B.mpfr_number_p(v)) throw new Error(`${name} is not a finite number.`);
+  return v;
+}
+
+// ---------------------------------------------------------------- solver
+// A port of modab_mpfr_find_root (mpfr/src/modab_mpfr.c). C swaps of whole
+// variables are swaps of references here; all values and roundings are the same.
+const LEFT = -1, RIGHT = 1;
+function findRoot(f, a, b, prec, record) {
+  const wprec = prec + 20;
+  const V = () => mk(wprec);
+  let x1 = V(), x2 = V(), x3 = V(), xl = V(), xr = V(), f1 = V(), f2 = V(), w = V(), tol = V(),
+    threshold = V(), ymin = V(), one = V(), m0 = V(), m1 = V(), m2 = V();
+  let y1 = V(), y2 = V(), y3 = V(), yl = V(), yr = V();
+  const t = Array.from({ length: 16 }, V);
+  const trace = [];
+  let nf = 0, k = 0, status = 'ok', maxsteps = 0;
+  B.mpfr_set_ui(one, 1, RND);
+
+  function abFactor(m, y3, y) {
+    B.mpfr_div(m, y3, y, RND);
+    B.mpfr_ui_sub(m, 1, m, RND);
+    if (B.mpfr_nan_p(m) || B.mpfr_sgn(m) <= 0) B.mpfr_set_d(m, 0.5, RND);
+  }
+  function secantWeight(s, y1, y2) { B.mpfr_sub(s, y1, y2, RND); B.mpfr_div(s, y1, s, RND); }
+  function abSecant(x, x1, y1, x2, y2, w) {
+    const s = t[0];
+    secantWeight(s, y1, y2);
+    if (B.mpfr_nan_p(s)) { B.mpfr_add(x, x1, x2, RND); B.mpfr_div_2ui(x, x, 1, RND); return; }
+    B.mpfr_mul(x, w, s, RND);
+    B.mpfr_add(x, x1, x, RND);
+    if (B.mpfr_less_p(x2, x)) B.mpfr_set(x, x2, RND);
+  }
+  // returns true if the step was clamped
+  function clampStep(x, x1, y1, x2, y2, w) {
+    const s = t[0], xs = t[1], s1 = t[2], d = t[3], lim = t[4];
+    let clamped = false;
+    secantWeight(s, y1, y2);
+    B.mpfr_mul(xs, w, s, RND);
+    B.mpfr_add(xs, x1, xs, RND);
+    B.mpfr_ui_sub(s1, 1, s, RND);
+    B.mpfr_mul_d(d, w, 0.7, RND);
+    B.mpfr_mul(d, d, B.mpfr_less_p(s1, s) ? s1 : s, RND);
+    B.mpfr_sub(lim, xs, d, RND);
+    if (B.mpfr_less_p(x, lim)) { B.mpfr_set(x, lim, RND); clamped = true; }
+    else {
+      B.mpfr_add(lim, xs, d, RND);
+      if (B.mpfr_greater_p(x, lim)) { B.mpfr_set(x, lim, RND); clamped = true; }
+    }
+    if (B.mpfr_less_p(x2, x)) B.mpfr_set(x, x2, RND);
+    return clamped;
+  }
+  // returns the kind of step: 'rat3' (or 'rat3c', clamped) or 'secant'
+  function rationalStep3(x, x1, y1, x2, y2, w, has3, x3, y3) {
+    if (has3) {
+      const u = t[5], den = t[6], p = t[7], q = t[8];
+      B.mpfr_sub(u, x3, x1, RND);
+      B.mpfr_sub(den, y3, y1, RND);
+      B.mpfr_mul(den, w, den, RND);
+      B.mpfr_mul(den, den, y2, RND);
+      B.mpfr_mul(p, u, y3, RND);
+      B.mpfr_sub(q, y2, y1, RND);
+      B.mpfr_mul(p, p, q, RND);
+      B.mpfr_sub(den, den, p, RND);
+      if (!B.mpfr_zero_p(den)) {
+        B.mpfr_mul(p, w, u, RND);
+        B.mpfr_mul(p, p, y1, RND);
+        B.mpfr_sub(q, y3, y2, RND);
+        B.mpfr_mul(p, p, q, RND);
+        B.mpfr_div(p, p, den, RND);
+        if (B.mpfr_number_p(p)) {
+          B.mpfr_add(x, x1, p, RND);
+          return clampStep(x, x1, y1, x2, y2, w) ? 'rat3c' : 'rat3';
+        }
+      }
+    }
+    abSecant(x, x1, y1, x2, y2, w);
+    return 'secant';
+  }
+  function rationalStep4(x, x1, y1, x2, y2, w, xl, yl, xr, yr) {
+    const u = t[5], v = t[6], d21 = t[7], d2r = t[8], wu = t[9], wv = t[10], A = t[11], Bq = t[12],
+      C = t[13], p = t[14], q = t[15];
+    B.mpfr_sub(u, x1, xl, RND);
+    B.mpfr_sub(v, xr, x2, RND);
+    B.mpfr_sub(d21, y2, y1, RND);
+    B.mpfr_sub(d2r, y2, yr, RND);
+    B.mpfr_add(wu, w, u, RND);
+    B.mpfr_add(wv, w, v, RND);
+    B.mpfr_mul(p, yl, d21, RND); B.mpfr_mul(p, p, u, RND);
+    B.mpfr_sub(q, yl, y1, RND); B.mpfr_mul(q, q, y2, RND); B.mpfr_mul(q, q, w, RND);
+    B.mpfr_add(A, p, q, RND); B.mpfr_mul(A, yr, A, RND);
+    B.mpfr_mul(p, y1, d2r, RND); B.mpfr_mul(p, p, w, RND);
+    B.mpfr_mul(q, yr, d21, RND); B.mpfr_mul(q, q, v, RND);
+    B.mpfr_add(Bq, p, q, RND); B.mpfr_mul(Bq, yl, Bq, RND);
+    B.mpfr_mul(p, yl, d2r, RND); B.mpfr_mul(p, p, wu, RND);
+    B.mpfr_sub(q, y2, yl, RND); B.mpfr_mul(q, yr, q, RND); B.mpfr_mul(q, q, v, RND);
+    B.mpfr_add(C, p, q, RND); B.mpfr_mul(C, y1, C, RND);
+    B.mpfr_mul(p, Bq, u, RND); B.mpfr_mul(p, p, wu, RND);
+    B.mpfr_mul(q, A, v, RND); B.mpfr_mul(q, q, wv, RND);
+    B.mpfr_add(p, p, q, RND);
+    if (!B.mpfr_zero_p(p)) {
+      B.mpfr_mul(q, w, C, RND); B.mpfr_mul(q, q, u, RND); B.mpfr_mul(q, q, wv, RND);
+      B.mpfr_div(q, q, p, RND);
+      if (B.mpfr_number_p(q)) {
+        B.mpfr_add(x, x1, q, RND);
+        return clampStep(x, x1, y1, x2, y2, w) ? 'rat4c' : 'rat4';
+      }
+    }
+    abSecant(x, x1, y1, x2, y2, w);
+    return 'secant';
+  }
+  const signOfDifference = (a, b) => (B.mpfr_nan_p(a) || B.mpfr_nan_p(b)) ? 0 : B.mpfr_cmp(a, b);
+  function curvatureChangesSign(xl, yl, x1, y1, x2, y2, xr, yr, w) {
+    const dy = t[0], p = t[1], q = t[2];
+    B.mpfr_sub(dy, y2, y1, RND);
+    B.mpfr_sub(p, x1, xl, RND); B.mpfr_mul(p, dy, p, RND);
+    B.mpfr_sub(q, y1, yl, RND); B.mpfr_mul(q, q, w, RND);
+    const sl = signOfDifference(p, q);
+    if (sl === 0) return false;
+    B.mpfr_sub(p, yr, y2, RND); B.mpfr_mul(p, p, w, RND);
+    B.mpfr_sub(q, xr, x2, RND); B.mpfr_mul(q, dy, q, RND);
+    const sr = signOfDifference(p, q);
+    return (sl < 0 && sr > 0) || (sl > 0 && sr < 0);
+  }
+  // tolerance tol*max(1, |x|); a power of 2 (the default) is an exponent shift
+  const tl = { pow2: false, tk: 0 };
+  function scaledTol(m, x, shift) {
+    if (B.mpfr_cmpabs(x, one) > 0) {
+      if (tl.pow2) { B.mpfr_mul_2si(m, x, tl.tk + shift, RND); B.mpfr_abs(m, m, RND); return; }
+      B.mpfr_abs(m, x, RND); B.mpfr_mul(m, tol, m, RND);
+    } else B.mpfr_set(m, tol, RND);
+    B.mpfr_mul_2si(m, m, shift, RND);
+  }
+  function belowTol(w, x, m) {
+    if (B.mpfr_cmpabs(x, one) <= 0) return B.mpfr_less_p(w, tol);
+    if (tl.pow2) { B.mpfr_mul_2si(m, x, tl.tk, RND); return B.mpfr_cmpabs(w, m) < 0; }
+    scaledTol(m, x, 0);
+    return B.mpfr_less_p(w, m);
+  }
+
+  if (B.mpfr_greater_p(a, b)) { B.mpfr_set(x1, b, RND); B.mpfr_set(x2, a, RND); }
+  else { B.mpfr_set(x1, a, RND); B.mpfr_set(x2, b, RND); }
+  B.mpfr_set_ui_2exp(tol, 1, 11 - wprec, RND);
+  tl.pow2 = true; tl.tk = 11 - wprec;
+  maxsteps = 200;
+  B.mpfr_sub(w, x2, x1, RND);
+  if (B.mpfr_regular_p(w)) maxsteps = Math.max(maxsteps, 2 * wprec + B.mpfr_get_exp(w));
+
+  const rec = (x, y, kind, extra) => {
+    if (!record) return extra;
+    const xc = V(); B.mpfr_set(xc, x, RND);
+    const o = Object.assign({ x: xc, nf, kind, yd: toD(y), yl: log10abs(y), ysgn: B.mpfr_sgn(y) }, extra);
+    trace.push(o);
+    return o;
+  };
+  f(y1, x1); ++nf; rec(x1, y1, 'end', { side: 'L' });
+  f(y2, x2); ++nf; rec(x2, y2, 'end', { side: 'R' });
+  const done = (root) => ({ status, nf, k, root, wprec, trace, x1, x2 });
+  if (B.mpfr_nan_p(y1) || B.mpfr_nan_p(y2)) { status = 'nan'; return done(null); }
+  if (B.mpfr_sgn(y1) * B.mpfr_sgn(y2) > 0) { status = 'nosign'; return done(null); }
+  if (B.mpfr_zero_p(y1)) return done(x1);
+  if (B.mpfr_zero_p(y2)) return done(x2);
+
+  let ab = false, side = 0, residualSteps = 0, last = 0, hasL = false, hasR = false, halvings = 0;
+  for (;;) {
+    let kind;
+    B.mpfr_sub(w, x2, x1, RND);
+    if (ab) {
+      if (!hasL || !hasR) {
+        kind = last === LEFT ? rationalStep3(x3, x1, f1, x2, f2, w, hasL, xl, yl)
+          : rationalStep3(x3, x1, f1, x2, f2, w, hasR, xr, yr);
+      } else if (curvatureChangesSign(xl, yl, x1, y1, x2, y2, xr, yr, w)) {
+        abSecant(x3, x1, f1, x2, f2, w);
+        kind = 'inflect';
+      } else {
+        kind = rationalStep4(x3, x1, f1, x2, f2, w, xl, yl, xr, yr);
+      }
+      scaledTol(m0, x3, -1);
+      if (last === LEFT) {
+        B.mpfr_sub(m1, x3, x1, RND);
+        if (B.mpfr_less_p(m1, m0)) {
+          B.mpfr_add(m2, x1, m0, RND);
+          if (B.mpfr_less_p(m2, x2)) { [x3, m2] = [m2, x3]; kind = 'closing'; }
+        }
+      } else {
+        B.mpfr_sub(m1, x2, x3, RND);
+        if (B.mpfr_less_p(m1, m0)) {
+          B.mpfr_sub(m2, x2, m0, RND);
+          if (B.mpfr_greater_p(m2, x1)) { [x3, m2] = [m2, x3]; kind = 'closing'; }
+        }
+      }
+    } else {
+      B.mpfr_add(x3, x1, x2, RND);
+      B.mpfr_div_2ui(x3, x3, 1, RND);
+      kind = 'bisect';
+    }
+
+    ++k;
+    if (belowTol(w, x3, m0)) break;
+    if (k >= maxsteps) { status = 'maxsteps'; break; }
+
+    let reused = false;
+    if (B.mpfr_equal_p(x3, x1)) { B.mpfr_set(y3, y1, RND); reused = true; }
+    else if (B.mpfr_equal_p(x3, x2)) { B.mpfr_set(y3, y2, RND); reused = true; }
+    else { f(y3, x3); ++nf; }
+    if (B.mpfr_zero_p(y3)) { rec(x3, y3, kind, { side: '0', reused, k }); break; }
+    if (B.mpfr_nan_p(y3)) { status = 'nan'; return done(null); }
+    const pos3 = B.mpfr_sgn(y3) > 0, pos1 = B.mpfr_sgn(y1) > 0;
+    const entry = rec(x3, y3, kind, { side: pos3 === pos1 ? 'L' : 'R', reused, k, ab });
+
+    let switching = false;
+    if (!ab) {
+      B.mpfr_add(m0, y1, y2, RND);
+      B.mpfr_div_2ui(m0, m0, 1, RND);
+      if (!B.mpfr_nan_p(m0)) {
+        B.mpfr_sub(m1, y2, y1, RND);
+        B.mpfr_div(m1, m0, m1, RND);
+        B.mpfr_abs(m1, m1, RND);
+        B.mpfr_ui_sub(m1, 1, m1, RND);
+        B.mpfr_sqr(m1, m1, RND);
+        if ((B.mpfr_sgn(m0) > 0) === pos3) B.mpfr_add(m2, m0, y3, RND);
+        else B.mpfr_sub(m2, m0, y3, RND);
+        B.mpfr_abs(m2, m2, RND);
+        B.mpfr_mul(m2, m1, m2, RND);
+        B.mpfr_mul_2si(m2, m2, -halvings, RND);
+        B.mpfr_sub(m1, m0, y3, RND);
+        if (!B.mpfr_nan_p(m1) && !B.mpfr_nan_p(m2) && B.mpfr_cmpabs(m1, m2) < 0) {
+          ab = switching = true;
+          B.mpfr_mul_2ui(threshold, w, 1, RND);
+          B.mpfr_set(f1, y1, RND);
+          B.mpfr_set(f2, y2, RND);
+        }
+      }
+    }
+    entry.switched = switching;
+
+    if (ab) {
+      B.mpfr_set(ymin, B.mpfr_cmpabs(y2, y1) < 0 ? y2 : y1, RND);
+      if (pos3 === pos1) {
+        if (side === LEFT) { abFactor(m0, y3, f1); B.mpfr_mul(f2, f2, m0, RND); }
+        else if (!switching) side = LEFT;
+        else { B.mpfr_mul_d(m0, y1, 0.99, RND); if (B.mpfr_cmpabs(y3, m0) <= 0) side = LEFT; }
+        if (!B.mpfr_equal_p(x3, x1)) { [xl, x1] = [x1, xl]; [yl, y1] = [y1, yl]; hasL = true; }
+        [x1, x3] = [x3, x1]; [y1, y3] = [y3, y1];
+        B.mpfr_set(f1, y1, RND);
+        last = LEFT;
+      } else {
+        if (side === RIGHT) { abFactor(m0, y3, f2); B.mpfr_mul(f1, f1, m0, RND); }
+        else if (!switching) side = RIGHT;
+        else { B.mpfr_mul_d(m0, y2, 0.99, RND); if (B.mpfr_cmpabs(y3, m0) <= 0) side = RIGHT; }
+        if (!B.mpfr_equal_p(x3, x2)) { [xr, x2] = [x2, xr]; [yr, y2] = [y2, yr]; hasR = true; }
+        [x2, x3] = [x3, x2]; [y2, y3] = [y3, y2];
+        B.mpfr_set(f2, y2, RND);
+        last = RIGHT;
+      }
+      B.mpfr_sub(m0, x2, x1, RND);
+      if (B.mpfr_greater_p(m0, threshold)) {
+        const ynew = last === LEFT ? y1 : y2;
+        B.mpfr_mul_ui(m2, ynew, 42, RND);
+        if (B.mpfr_cmpabs(m2, ymin) < 0) { /* fast residual progress */ }
+        else if (residualSteps < 3 && (B.mpfr_mul_ui(m2, ynew, 4, RND), B.mpfr_cmpabs(m2, ymin) < 0)) ++residualSteps;
+        else { ab = false; side = 0; ++halvings; residualSteps = 0; entry.fallback = true; }
+      } else residualSteps = 0;
+      B.mpfr_div_2ui(threshold, threshold, 1, RND);
+    } else if (pos3 === pos1) {
+      [xl, x1, x3] = [x1, x3, xl]; [yl, y1, y3] = [y1, y3, yl];
+      hasL = true; last = LEFT;
+    } else {
+      [xr, x2, x3] = [x2, x3, xr]; [yr, y2, y3] = [y2, y3, yr];
+      hasR = true; last = RIGHT;
+    }
+    if (record) { B.mpfr_sub(m0, x2, x1, RND); entry.wl = log10abs(m0); }
+  }
+  const root = mk(prec);
+  B.mpfr_set(root, x3, RND);
+  return done(root);
+}
+
+// ---------------------------------------------------------------- job
+function solve(req) {
+  const digits = req.digits;
+  const prec = Math.max(2, Math.floor((digits + 1) * 3.3219280948873626 + 0.5));
+  const wprec = prec + 20;
+  L64 = mk(64);
+  let ast;
+  try { ast = parse(req.expr); } catch (e) { throw new Error('f(x): ' + e.message); }
+
+  const t0 = performance.now();
+  const f = compile(ast, wprec);
+  const a = constant(req.a, wprec, 'a'), b = constant(req.b, wprec, 'b');
+  const main = findRoot(f, a, b, prec, true);
+  const time = performance.now() - t0;
+  if (main.status === 'nosign') throw new Error('f(a) and f(b) have the same sign: the interval does not bracket a root.');
+  if (main.status === 'nan') throw new Error('f(x) is NaN (undefined) at a point the solver evaluated.');
+
+  // Reference root with 64 more bits, from the same bracket
+  const rprec = prec + 64, rw = rprec + 20;
+  const t1 = performance.now();
+  const fr = compile(ast, rw);
+  const ra = constant(req.a, rw, 'a'), rb = constant(req.b, rw, 'b');
+  const ref = findRoot(fr, ra, rb, rprec, false);
+  const refTime = performance.now() - t1;
+  const refOk = ref.status === 'ok' && ref.root;
+
+  // Errors of the evaluated points against the reference root
+  const tmp = mk(rw + 64);
+  const R = refOk ? ref.root : main.root;
+  const trace = main.trace.map((e) => {
+    B.mpfr_sub(tmp, e.x, R, RND);
+    const out = Object.assign({}, e);
+    out.el = log10abs(tmp);
+    out.xs = fmt(e.x, 24);
+    out.xd = toD(e.x);
+    delete out.x;
+    return out;
+  });
+  // Accuracy of the returned root, and f at the root
+  B.mpfr_sub(tmp, main.root, R, RND);
+  const errRoot = log10abs(tmp);
+  const yr = mk(wprec), xw = mk(wprec);
+  B.mpfr_set(xw, main.root, RND);
+  f(yr, xw);
+  const xstar = log10abs(R);
+  const scale = Math.max(0, xstar);
+
+  // Samples of f in doubles, for the plot
+  const ad = toD(a), bd = toD(b);
+  const lo = Math.min(ad, bd), hi = Math.max(ad, bd), pad = 0.05 * (hi - lo || 1);
+  const f53 = compile(ast, 53), xs = mk(53), ys = mk(53);
+  const N = 900, sx = [], sy = [];
+  for (let i = 0; i <= N; i++) {
+    const xv = lo - pad + (hi - lo + 2 * pad) * i / N;
+    B.mpfr_set_d(xs, xv, RND);
+    f53(ys, xs);
+    sx.push(xv); sy.push(toD(ys));
+  }
+  let hex = null;
+  if (req.hex) hex = main.trace.map((e) => { const r = getStr(e.x, 0, 16); return r.s + ' ' + r.e; });
+
+  return {
+    status: main.status, nf: main.nf, k: main.k, prec, wprec, digits,
+    root: fmt(main.root, digits), rootD: toD(main.root),
+    fRoot: log10abs(yr), errRoot, xstar, refOk, refStatus: ref.status,
+    tolL: (11 - wprec) * LOG10_2 + scale,
+    floorL: (10 - wprec) * LOG10_2 + scale,
+    a: ad, b: bd, time, refTime, trace, samples: { x: sx, y: sy }, hex,
+    version: B.mpfr_get_version ? readCStr(B.mpfr_get_version()) : '',
+  };
+}
+function readCStr(p) { const mem = B.mem; const end = mem.indexOf(0, p); return decoder.decode(new Uint8Array(mem.buffer, p, end - p)); }
+
+onmessage = async (ev) => {
+  try {
+    await ready;
+    if (ev.data.ping) { postMessage({ id: ev.data.id, ready: true, version: readCStr(B.mpfr_get_version()) }); return; }
+    const res = solve(ev.data);
+    postMessage({ id: ev.data.id, res });
+  } catch (e) {
+    postMessage({ id: ev.data.id, error: e && e.message ? e.message : String(e) });
+  } finally {
+    if (B && pool.length) freeAll();
+  }
+};
+</script>
+
+<script>
+'use strict';
+// ---------------------------------------------------------------- examples
+const SUITE = [{"group": "Galdino, regula falsi family", "items": [["f01", "x**3 - 1", "0", "1.5"], ["f02", "x**2 * (x**2 / 3 + sqrt(2) * sin(x)) - sqrt(3) / 18", "0.1", "1"], ["f03", "11 * x**11 - 1", "0.1", "1"], ["f04", "x**3 + 1", "-1.8", "0"], ["f05", "x**3 - 2 * x - 5", "2", "3"], ["f06", "2 * x * exp(-5) + 1 - 2 * exp(-5 * x)", "0", "1"], ["f07", "2 * x * exp(-10) + 1 - 2 * exp(-10 * x)", "0", "1"], ["f08", "2 * x * exp(-20) + 1 - 2 * exp(-20 * x)", "0", "1"], ["f09", "(1 + (1 - 5)**2) * x**2 - (1 - 5 * x)**2", "0", "1"], ["f10", "(1 + (1 - 10)**2) * x**2 - (1 - 10 * x)**2", "0", "1"], ["f11", "(1 + (1 - 20)**2) * x**2 - (1 - 20 * x)**2", "0", "1"], ["f12", "x**2 - (1 - x)**5", "0", "1"], ["f13", "x**2 - (1 - x)**10", "0", "1"], ["f14", "x**2 - (1 - x)**20", "0", "1"], ["f15", "(1 + (1 - 5)**4) * x - (1 - 5 * x)**4", "0", "1"], ["f16", "(1 + (1 - 10)**4) * x - (1 - 10 * x)**4", "0", "1"], ["f17", "(1 + (1 - 20)**4) * x - (1 - 20 * x)**4", "0", "1"], ["f18", "exp(-5 * x) * (x - 1) + x**5", "0", "1"], ["f19", "exp(-10 * x) * (x - 1) + x**10", "0", "1"], ["f20", "exp(-20 * x) * (x - 1) + x**20", "0", "1"], ["f21", "x**2 + sin(x / 5) - 1 / 4", "0", "1"], ["f22", "x**2 + sin(x / 10) - 1 / 4", "0", "1"], ["f23", "x**2 + sin(x / 20) - 1 / 4", "0", "1"], ["f24", "(x + 2) * (x + 1) * (x - 3)**3", "2.6", "4.6"], ["f25", "(x - 4)**5 * log(x)", "3.6", "5.6"], ["f26", "(sin(x) - x / 4)**3", "2", "4"], ["f27", "(81 - (x + 1.11111) * (108 - (x + 1.11111) * (54 - (x + 1.11111) * (12 - (x + 1.11111))))) * (1 if (x + 1.11111) < 3 else (-1 if (x + 1.11111) > 3 else 0))", "1", "3"], ["f28", "sin((x - 7.143)**3)", "7", "8"], ["f29", "exp((x - 3)**5) - 1", "2.6", "4.6"], ["f30", "exp((x - 3)**5) - exp(x - 1)", "4", "5"], ["f31", "pi - 1 / x", "0.05", "5"], ["f32", "4 - tan(x)", "0", "1.5"], ["f33", "cos(x) - x**3", "0", "4"]]}, {"group": "Stage, comments on Brent's method", "items": [["f34", "cos(x) - x", "-11", "9"], ["f35", "sqrt(abs(x - 2 / 3)) * (1 if x <= 2 / 3 else -1) - 0.1", "-11", "9"], ["f36", "abs(x - 2 / 3)**0.2 * (1 if x <= 2 / 3 else -1)", "-11", "9"], ["f37", "(x - 7 / 9)**3 + (x - 7 / 9) * 1e-3", "-11", "9"], ["f38", "-0.5 if x <= 1 / 3 else 0.5", "-11", "9"], ["f39", "-1e-3 if x <= 1 / 3 else 1 - 1e-3", "-11", "9"], ["f40", "0 if x == 0 else 1 / (x - 2 / 3)", "-11", "9"]]}, {"group": "Swift and Lindfield, continuation vs Brent", "items": [["f41", "2 * x * exp(-5) - 2 * exp(-5 * x) + 1", "0", "10"], ["f42", "(x**2 - x - 6) * (x**2 - 3 * x + 2)", "0", "pi"], ["f43", "x**3", "-1", "1.5"], ["f44", "x**5", "-1", "1.5"], ["f45", "x**7", "-1", "1.5"], ["f46", "(exp(-5 * x) - x - 0.5) / x**5", "0.09", "0.7"], ["f47", "1 / sqrt(x) - 2 * log(5e3 * sqrt(x)) + 0.8", "0.0005", "0.5"], ["f48", "1 / sqrt(x) - 2 * log(5e7 * sqrt(x)) + 0.8", "0.0005", "0.5"], ["f49", "(-x**3 - x - 1) if x <= 0 else (x**(1 / 3) - x - 1)", "-1", "1"], ["f50", "x**3 - 2 * x - x + 3", "-3", "2"], ["f51", "log(x)", "0.5", "5"], ["f52", "(10 - x) * exp(-10 * x) - x**10 + 1", "0.5", "8"], ["f53", "exp(sin(x)) - x - 1", "1.0", "4"], ["f54", "2 * sin(x) - 1", "0.1", "pi / 3"], ["f55", "(x - 1) * exp(-x)", "0.0", "1.5"], ["f56", "(x - 1)**3 - 1", "1.5", "3"], ["f57", "exp(x**2 + 7 * x - 30) - 1", "2.6", "3.5"], ["f58", "atan(x) - 1", "1.0", "8"], ["f59", "exp(x) - 2 * x - 1", "0.2", "3"], ["f60", "exp(-x) - x - sin(x)", "0.0", "2"], ["f61", "x**2 - sin(x)**2 - 1", "-1", "2"], ["f62", "sin(x) - x / 2", "pi / 2", "pi"]]}, {"group": "Oliveira and Takahashi, ITP benchmark", "items": [["f63", "x * exp(x) - 1", "-1", "1"], ["f64", "tan(x - 1 / 10)", "-1", "1"], ["f65", "sin(x) + 0.5", "-1", "1"], ["f66", "4 * x**5 + x * x + 1", "-1", "1"], ["f67", "x + x**10 - 1", "-1", "1"], ["f68", "pi**x - e", "-1", "1"], ["f69", "log(abs(x - 10 / 9))", "-1", "1"], ["f70", "1 / 3 + (1 if x > 0 else (-1 if x < 0 else 0)) * abs(x)**(1 / 3) + x**3", "-1", "1"], ["f71", "(x + 2 / 3) / (x + 101 / 100)", "-1", "1"], ["f72", "(x * 1e6 - 1)**3", "-1", "1"], ["f73", "exp(x) * (x * 1e6 - 1)**3", "-1", "1"], ["f74", "(x - 1 / 3)**2 * atan(x - 1 / 3)", "-1", "1"], ["f75", "(1 if 3 * x - 1 > 0 else (-1 if 3 * x - 1 < 0 else 0)) * (1 - sqrt(1 - (3 * x - 1)**2 / 81))", "-1", "1"], ["f76", "(1 + 1e6) / 1e6 if x > (1 - 1e6) / 1e6 else -1", "-1", "1"], ["f77", "1 / (21 * x - 1) if x != 1 / 21 else 0", "-1", "1"], ["f78", "x * x / 4 + ceil(x / 2) - 0.5", "-1", "1"], ["f79", "ceil(10 * x - 1) + 0.5", "-1", "1"], ["f80", "x + sin(x * 1e6) / 10 + 1e-3", "-1", "1"], ["f81", "1 + sin(1 / (x + 1)) if x > -1 else -1", "-1", "1"], ["f82", "202 * x - 2 * floor((2 * x + 1e-2) / 2e-2) - 0.1", "-1", "1"], ["f83", "(202 * x - 2 * floor((2 * x + 1e-2) / 2e-2) - 0.1)**3", "-1", "1"]]}, {"group": "SciML benchmark suite", "items": [["f84", "(x - 1) * (x - 2) * (x - 3) * (x - 4) * (x - 5) - 0.05", "0.5", "5.5"], ["f85", "sin(x) - 0.5 * x - 0.3", "-10.0", "10.0"], ["f86", "exp(x) - 1 - x - x * x / 2 - 0.005", "-2.0", "2.0"], ["f87", "1 / (x - 0.5) - 2 - 0.05", "0.6", "2.0"], ["f88", "log(x) - x + 2 - 0.05", "0.1", "3.0"], ["f89", "sin(20 * x) + 0.1 * x - 0.1", "-4.0", "5.0"], ["f90", "x**3 - 2 * x**2 + x - 0.025", "-1.0", "2.0"], ["f91", "x * sin(1 / x) - 0.1 - 0.01", "0.01", "1.0"], ["f92", "x**3 - 0.001", "-10", "10"]]}, {"group": "Near-symmetric monomials, a vertical tangent and a counterexample (f93–f101)", "items": [["f93", "x**5 - 0.001", "-10", "10"], ["f94", "x**7 - 0.001", "-10", "10"], ["f95", "x**9 - 0.001", "-10", "10"], ["f96", "x**11 - 0.001", "-10", "10"], ["f97", "x**13 - 0.001", "-10", "10"], ["f98", "x**15 - 0.001", "-10", "10"], ["f99", "x**17 - 0.001", "-10", "10"], ["f100", "cbrt((4*x - 3)/x)", "0", "e"], ["f101", "-x * x if x < 0 else 7 * x * x", "-pi", "1"]]}];
+const EXAMPLES = [
+  ['Dottie number', 'cos(x) - x', '0', '1'],
+  ['Wallis: x³ − 2x − 5', 'x**3 - 2*x - 5', '2', '3'],
+  ['Omega constant: x·eˣ = 1', 'x*exp(x) - 1', '0', '1'],
+  ['√2', 'x**2 - 2', '1', '2'],
+  ['Kepler: E − 0.9·sin E = 1', 'x - 0.9*sin(x) - 1', '0', 'pi'],
+  ['First positive root of tan x = x', 'tan(x) - x', '4', '4.6'],
+  ['Inflection at the root: x − x³/3 − ½·sin x', 'x - x**3/3 - sin(x)/2', '-0.5', '1'],
+  ['Flat root: (x − 1)⁵ + 1e-3·(x − 1)', '(x - 1)**5 + 1e-3*(x - 1)', '0', '3'],
+];
+const $ = (id) => document.getElementById(id);
+const ALL = [];
+(function fillPresets() {
+  const sel = $('preset');
+  const add = (label, items) => {
+    const g = document.createElement('optgroup');
+    g.label = label;
+    for (const it of items) {
+      const o = document.createElement('option');
+      o.value = ALL.length;
+      o.textContent = it.label.length > 60 ? it.label.slice(0, 59) + '…' : it.label;
+      ALL.push(it);
+      g.appendChild(o);
+    }
+    sel.appendChild(g);
+  };
+  add('Examples', EXAMPLES.map(([n, f, a, b]) => ({ label: n, f, a, b })));
+  for (const g of SUITE) add(g.group, g.items.map(([id, f, a, b]) => ({ label: `${id}: ${f}`, f, a, b })));
+  sel.addEventListener('change', () => {
+    const it = ALL[+sel.value];
+    $('fx').value = it.f; $('a').value = it.a; $('b').value = it.b;
+    run();
+  });
+})();
+
+// ---------------------------------------------------------------- worker
+let worker = null, jobId = 0, busy = false, last = null;
+function startWorker() {
+  const src = $('worker-src').textContent;
+  worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+  worker.onmessage = onResult;
+  worker.onerror = (e) => { setStatus('Could not load MPFR: ' + (e.message || 'network error'), true); setBusy(false, false); };
+  worker.postMessage({ id: ++jobId, ping: true });
+}
+function setBusy(b, ready = true) {
+  busy = b;
+  $('run').disabled = b || !ready;
+  $('run').textContent = ready ? 'Find the root' : 'Loading MPFR…';
+  $('cancel').hidden = !b;
+}
+function setStatus(t, err = false) { $('status').textContent = t; $('status').className = err ? 'err' : ''; }
+let mpfrVersion = '';
+function onResult(ev) {
+  const m = ev.data;
+  if (m.id !== jobId) return;
+  if (m.ready) {
+    mpfrVersion = m.version;
+    setBusy(false);
+    setStatus(`MPFR ${m.version} ready.`);
+    run();
+    return;
+  }
+  setBusy(false);
+  if (m.error) {
+    setStatus(m.error, true);
+    last = null;
+    for (const id of ['resultCard', 'fCard', 'cCard', 'qCard', 'tCard']) $(id).hidden = true;
+    return;
+  }
+  last = m.res;
+  window.lastResult = m.res;
+  setStatus(`Done in ${fmtMs(m.res.time)} (the reference root took ${fmtMs(m.res.refTime)} more). MPFR ${mpfrVersion}.`);
+  render();
+}
+const fmtMs = (t) => t < 1000 ? `${t.toFixed(0)} ms` : `${(t / 1000).toFixed(2)} s`;
+function run(opts = {}) {
+  if (!worker || $('run').textContent.startsWith('Loading')) return;
+  const digits = Math.round(+$('digits').value);
+  if (!(digits >= 5 && digits <= 100000)) { setStatus('Digits must be between 5 and 100 000.', true); return; }
+  if (busy) { worker.terminate(); startWorkerQuiet(); }
+  setBusy(true);
+  setStatus(`Solving with ${digits.toLocaleString('en')} digits…`);
+  worker.postMessage({ id: ++jobId, expr: $('fx').value, a: $('a').value, b: $('b').value, digits, hex: !!opts.hex });
+}
+function startWorkerQuiet() {
+  const src = $('worker-src').textContent;
+  worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+  worker.onmessage = onResult;
+}
+$('run').addEventListener('click', () => run());
+$('cancel').addEventListener('click', () => {
+  worker.terminate(); startWorkerQuiet(); jobId++;
+  setBusy(false); setStatus('Cancelled.');
+});
+for (const id of ['fx', 'a', 'b', 'digits'])
+  $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') run(); });
+$('copy').addEventListener('click', () => {
+  if (!last) return;
+  navigator.clipboard.writeText(last.root).then(() => { $('copy').textContent = 'Copied'; setTimeout(() => ($('copy').textContent = 'Copy digits'), 1200); });
+});
+
+// ---------------------------------------------------------------- analysis
+const KIND = {
+  end: ['endpoint', '--muted'], bisect: ['bisection', '--bisect'], secant: ['A&B secant', '--secant'],
+  inflect: ['secant (inflection)', '--secant'], rat3: ['rational, 3 points', '--rat3'], rat3c: ['rational, 3 points, clamped', '--rat3'],
+  rat4: ['rational, 4 points', '--rat4'], rat4c: ['rational, 4 points, clamped', '--rat4'], closing: ['closing step', '--close'],
+};
+const INTERP = new Set(['secant', 'inflect', 'rat3', 'rat3c', 'rat4', 'rat4c']);
+function analyse(r) {
+  const T = r.trace;
+  const ok = (i) => i >= 0 && isFinite(T[i].el) && T[i].el > r.floorL;
+  for (const e of T) e.q = null;
+  for (let i = 2; i < T.length; i++) {
+    if (!INTERP.has(T[i].kind) || !INTERP.has(T[i - 1].kind)) continue;
+    if (!ok(i) || !ok(i - 1) || !ok(i - 2)) continue;
+    const d1 = T[i].el - T[i - 1].el, d0 = T[i - 1].el - T[i - 2].el;
+    if (d1 < 0 && d0 < 0) T[i].q = d1 / d0;
+  }
+  // last run of consecutive q values
+  let n = -1;
+  for (let i = T.length - 1; i >= 0; i--) if (T[i].q !== null) { n = i; break; }
+  if (n < 0) return null;
+  let m = n;
+  while (m - 1 >= 0 && T[m - 1].q !== null) m--;
+  if (n - m + 1 >= 3) m++;
+  let s = 0;
+  for (let i = m; i <= n; i++) s += Math.log(T[i].q);
+  const q = Math.exp(s / (n - m + 1));
+  const sides = T.slice(Math.max(0, m - 2), n + 1).map((e) => e.side).join('');
+  let pattern = null;
+  const runs = (sides.match(/L+|R+/g) || []).map((x) => x.length);
+  const inner = runs.slice(1, -1);
+  if (sides.length >= 4 && !/[^LR]/.test(sides)) {
+    if (runs.every((n) => n === 1)) pattern = ['the sides alternate', 1.839];
+    else if (runs.length === 1) pattern = ['all new points on one side', 1.618];
+    else if (inner.length && inner.every((n) => n === 2) && runs[0] <= 2 && runs[runs.length - 1] <= 2) pattern = ['the sides go in pairs, LLRR', Math.sqrt(3)];
+  }
+  return { q, m, n, count: n - m + 1, sides, pattern };
+}
+
+// ---------------------------------------------------------------- drawing helpers
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+function prep(cv) {
+  const dpr = window.devicePixelRatio || 1;
+  const w = cv.clientWidth, h = cv.clientHeight;
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  return { ctx, w, h };
+}
+function niceTicks(lo, hi, count = 6) {
+  const span = hi - lo;
+  if (!(span > 0)) return [lo];
+  const raw = span / count, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map((s) => s * mag).find((s) => span / s <= count) || 10 * mag;
+  const out = [];
+  for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-9; v += step) out.push(Math.abs(v) < step * 1e-9 ? 0 : v);
+  return out;
+}
+const tickFmt = (v) => {
+  const a = Math.abs(v);
+  if (a !== 0 && (a >= 1e5 || a < 1e-3)) return v.toExponential(1).replace('e', 'e');
+  return String(+v.toPrecision(6));
+};
+function frame(ctx, P, xt, yt, xf, yf, C, xlabel, ylabel) {
+  ctx.font = '11px ' + css('--mono');
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = C.grid;
+  ctx.fillStyle = C.muted;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  for (const v of xt) {
+    const x = P.X(v);
+    ctx.beginPath(); ctx.moveTo(x, P.t); ctx.lineTo(x, P.b); ctx.stroke();
+    ctx.fillText(xf(v), x, P.b + 4);
+  }
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  for (const v of yt) {
+    const y = P.Y(v);
+    ctx.beginPath(); ctx.moveTo(P.l, y); ctx.lineTo(P.r, y); ctx.stroke();
+    ctx.fillText(yf(v), P.l - 5, y);
+  }
+  ctx.strokeStyle = C.line;
+  ctx.strokeRect(P.l, P.t, P.r - P.l, P.b - P.t);
+  ctx.font = '12px ' + css('--sans');
+  ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+  if (xlabel) ctx.fillText(xlabel, (P.l + P.r) / 2, P.h - 1);
+  if (ylabel) {
+    ctx.save(); ctx.translate(12, (P.t + P.b) / 2); ctx.rotate(-Math.PI / 2);
+    ctx.textBaseline = 'middle'; ctx.fillText(ylabel, 0, 0); ctx.restore();
+  }
+}
+// Ticks for the evaluation number k: the smallest step of 1, 2, 5, 10, 20, 50, ...
+// at which the widest label, plus a gap, fits between neighbouring ticks.
+function kTicks(ctx, P, N) {
+  ctx.font = '11px ' + css('--mono');
+  const need = ctx.measureText(String(N)).width + 5;
+  const unit = P.X(2) - P.X(1);
+  let step = 1;
+  for (let m = 1; ; m *= 10) {
+    const s = [1, 2, 5].map((c) => c * m).find((c) => c * unit >= need);
+    if (s) { step = s; break; }
+  }
+  const out = [];
+  for (let k = step; k <= N; k += step) out.push(k);
+  if (step > 1 && (step - 1) * unit >= need) out.unshift(1); // 1 as well, where it does not crowd the first step
+  return out;
+}
+function axes(w, h, x0, x1, y0, y1, pad = {}) {
+  const l = pad.l ?? 62, r = w - (pad.r ?? 14), t = pad.t ?? 10, b = h - (pad.b ?? 36);
+  return { l, r, t, b, w, h, X: (v) => l + (v - x0) / (x1 - x0) * (r - l), Y: (v) => b - (v - y0) / (y1 - y0) * (b - t) };
+}
+function colors() {
+  const C = { muted: css('--muted'), grid: css('--grid'), line: css('--line'), ink: css('--ink'), curve: css('--curve'), band: css('--band'), surface: css('--surface') };
+  for (const k in KIND) C[k] = css(KIND[k][1]);
+  C.rat4 = css('--rat4'); C.close = css('--close'); C.secant = css('--secant');
+  return C;
+}
+function star(ctx, x, y, R, r, fill, stroke) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r : R;
+    ctx.lineTo(x + rr * Math.cos(a), y + rr * Math.sin(a));
+  }
+  ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke(); }
+}
+function legend(el, items) {
+  el.innerHTML = items.map(([label, color, line]) =>
+    `<span><i class="${line ? 'ln' : ''}" style="${line ? `border-top:2px ${line} ${color}` : `background:${color}`}"></i>${label}</span>`).join('');
+}
+const SUP = { '-': '⁻', '−': '⁻', 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹' };
+const pow10 = (k) => '10' + String(Math.round(k)).split('').map((c) => SUP[c] || c).join('');
+
+// ---------------------------------------------------------------- function plot
+function drawF(r, C) {
+  const cv = $('fplot');
+  const { ctx, w, h } = prep(cv);
+  const sx = r.samples.x, sy = r.samples.y;
+  const fin = sy.filter((v) => isFinite(v)).sort((p, q) => p - q);
+  let y0 = -1, y1 = 1;
+  if (fin.length) {
+    y0 = fin[Math.floor(0.02 * (fin.length - 1))]; y1 = fin[Math.ceil(0.98 * (fin.length - 1))];
+    y0 = Math.min(y0, 0); y1 = Math.max(y1, 0);
+    if (y1 - y0 <= 0) { y0 -= 1; y1 += 1; }
+    const p = 0.08 * (y1 - y0); y0 -= p; y1 += p;
+  }
+  const x0 = sx[0], x1 = sx[sx.length - 1];
+  const P = axes(w, h, x0, x1, y0, y1);
+  // bracket band
+  ctx.fillStyle = C.band;
+  ctx.fillRect(P.X(Math.min(r.a, r.b)), P.t, P.X(Math.max(r.a, r.b)) - P.X(Math.min(r.a, r.b)), P.b - P.t);
+  frame(ctx, P, niceTicks(x0, x1, Math.max(3, Math.floor(w / 90))), niceTicks(y0, y1, 6), tickFmt, tickFmt, C, 'x', 'f(x)');
+  ctx.save();
+  ctx.beginPath(); ctx.rect(P.l, P.t, P.r - P.l, P.b - P.t); ctx.clip();
+  // zero line
+  ctx.strokeStyle = C.muted; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(P.l, P.Y(0)); ctx.lineTo(P.r, P.Y(0)); ctx.stroke();
+  // bracket ends
+  ctx.setLineDash([5, 4]); ctx.strokeStyle = C.bisect;
+  for (const v of [r.a, r.b]) { ctx.beginPath(); ctx.moveTo(P.X(v), P.t); ctx.lineTo(P.X(v), P.b); ctx.stroke(); }
+  ctx.setLineDash([]);
+  // curve; break at NaN and at jumps through the whole view (poles, steps)
+  ctx.strokeStyle = C.curve; ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  let pen = false;
+  const span = y1 - y0;
+  for (let i = 0; i < sx.length; i++) {
+    const v = sy[i];
+    if (!isFinite(v)) { pen = false; continue; }
+    const yy = Math.max(y0 - 2 * span, Math.min(y1 + 2 * span, v));
+    if (pen && Math.abs(v - sy[i - 1]) > 0.9 * span &&
+      ((v > y1 && sy[i - 1] < y0) || (v < y0 && sy[i - 1] > y1) || Math.abs(v - sy[i - 1]) > 3 * span)) pen = false;
+    if (pen) ctx.lineTo(P.X(sx[i]), P.Y(yy)); else ctx.moveTo(P.X(sx[i]), P.Y(yy));
+    pen = true;
+  }
+  ctx.stroke();
+  // evaluated points, numbered while they stand apart
+  const T = r.trace;
+  let lastLab = [];
+  ctx.font = '10px ' + css('--mono');
+  for (let i = 0; i < T.length; i++) {
+    const e = T[i];
+    if (!isFinite(e.xd) || !isFinite(e.yd)) continue;
+    const X = P.X(e.xd), Y = P.Y(Math.max(y0 - span, Math.min(y1 + span, e.yd)));
+    ctx.beginPath(); ctx.arc(X, Y, 3.6, 0, 2 * Math.PI);
+    ctx.fillStyle = C[e.kind]; ctx.fill();
+    ctx.strokeStyle = C.surface; ctx.lineWidth = 1; ctx.stroke();
+    if (lastLab.every(([lx, ly]) => Math.hypot(lx - X, ly - Y) > 16)) {
+      ctx.fillStyle = C.muted; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+      ctx.fillText(String(i + 1), X + 4, Y - 3);
+      lastLab.push([X, Y]);
+    }
+  }
+  // root
+  const xr = r.rootD;
+  if (isFinite(xr)) {
+    ctx.strokeStyle = C.close; ctx.lineWidth = 1; ctx.setLineDash([2, 3]);
+    ctx.beginPath(); ctx.moveTo(P.X(xr), P.t); ctx.lineTo(P.X(xr), P.b); ctx.stroke(); ctx.setLineDash([]);
+    star(ctx, P.X(xr), P.Y(0), 9, 4, C.close, C.surface);
+  }
+  ctx.restore();
+  // labels
+  ctx.font = '12px ' + css('--sans'); ctx.textBaseline = 'top';
+  ctx.fillStyle = C.bisect; ctx.textAlign = 'center';
+  ctx.fillText('a', P.X(r.a), P.t + 3); ctx.fillText('b', P.X(r.b), P.t + 3);
+  if (isFinite(xr)) {
+    ctx.fillStyle = C.close;
+    const label = 'x* ≈ ' + r.root.slice(0, 14) + (r.root.length > 14 ? '…' : '');
+    const X = P.X(xr), right = X < (P.l + P.r) / 2;
+    ctx.textAlign = right ? 'left' : 'right';
+    ctx.fillText(label, X + (right ? 8 : -8), P.t + 20);
+  }
+}
+
+// ---------------------------------------------------------------- convergence plot
+function convRange(r) {
+  const T = r.trace;
+  const vals = [];
+  for (const e of T) { if (isFinite(e.el)) vals.push(e.el); if (isFinite(e.wl)) vals.push(e.wl); }
+  let lo = Math.min(r.floorL, ...vals), hi = Math.max(0, ...vals);
+  const p = 0.05 * (hi - lo || 1);
+  return [lo - p, hi + p];
+}
+function drawC(r, C) {
+  const cv = $('cplot');
+  const { ctx, w, h } = prep(cv);
+  const T = r.trace, N = T.length;
+  const [y0, y1] = convRange(r);
+  const P = axes(w, h, 0.5, N + 0.5, y0, y1, { r: 52 });
+  const xt = kTicks(ctx, P, N);
+  frame(ctx, P, xt, niceTicks(y0, y1, 6), (v) => String(v), (v) => String(Math.round(v)), C, 'evaluation k', 'log₁₀');
+  ctx.save();
+  ctx.beginPath(); ctx.rect(P.l, P.t, P.r - P.l, P.b - P.t); ctx.clip();
+  // precision floor band and tolerance
+  ctx.fillStyle = C.grid;
+  ctx.fillRect(P.l, P.Y(r.floorL), P.r - P.l, P.b - P.Y(r.floorL));
+  ctx.setLineDash([6, 4]); ctx.strokeStyle = C.muted; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(P.l, P.Y(r.floorL)); ctx.lineTo(P.r, P.Y(r.floorL)); ctx.stroke();
+  ctx.setLineDash([2, 3]); ctx.strokeStyle = C.close;
+  ctx.beginPath(); ctx.moveTo(P.l, P.Y(r.tolL)); ctx.lineTo(P.r, P.Y(r.tolL)); ctx.stroke();
+  ctx.setLineDash([]);
+  // switches and fallbacks
+  for (let i = 0; i < N; i++) {
+    const e = T[i];
+    if (!e.switched && !e.fallback) continue;
+    ctx.strokeStyle = e.switched ? C.rat4 : C.close; ctx.setLineDash([4, 3]);
+    const X = P.X(i + 1.5);
+    ctx.beginPath(); ctx.moveTo(X, P.t); ctx.lineTo(X, P.b); ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  // bracket width (after the update), stepped
+  ctx.strokeStyle = C.muted; ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  let pen = false;
+  for (let i = 0; i < N; i++) {
+    const v = T[i].wl;
+    if (!isFinite(v)) { pen = false; continue; }
+    const Y = P.Y(v);
+    if (pen) ctx.lineTo(P.X(i + 0.5), Y); else ctx.moveTo(P.X(i + 0.5), Y);
+    ctx.lineTo(P.X(i + 1.5), Y);
+    pen = true;
+  }
+  ctx.stroke();
+  // errors
+  ctx.strokeStyle = C.ink; ctx.lineWidth = 1.2; ctx.globalAlpha = 0.5;
+  ctx.beginPath(); pen = false;
+  for (let i = 0; i < N; i++) {
+    const v = T[i].el;
+    if (!isFinite(v)) { pen = false; continue; }
+    if (pen) ctx.lineTo(P.X(i + 1), P.Y(v)); else ctx.moveTo(P.X(i + 1), P.Y(v));
+    pen = true;
+  }
+  ctx.stroke(); ctx.globalAlpha = 1;
+  for (let i = 0; i < N; i++) {
+    const e = T[i];
+    const X = P.X(i + 1);
+    if (!isFinite(e.el)) { // exact: drawn at the bottom
+      ctx.fillStyle = C[e.kind];
+      ctx.beginPath(); ctx.moveTo(X, P.b - 2); ctx.lineTo(X - 5, P.b - 10); ctx.lineTo(X + 5, P.b - 10); ctx.closePath(); ctx.fill();
+      continue;
+    }
+    ctx.beginPath(); ctx.arc(X, P.Y(e.el), N > 120 ? 2.4 : 3.8, 0, 2 * Math.PI);
+    ctx.fillStyle = C[e.kind]; ctx.fill();
+    if (e.reused) { ctx.strokeStyle = C.ink; ctx.lineWidth = 1; ctx.stroke(); }
+  }
+  ctx.restore();
+  ctx.font = '11px ' + css('--sans'); ctx.fillStyle = C.muted; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+  ctx.fillText('precision floor', P.r - 4, P.Y(r.floorL) - 2);
+  ctx.fillStyle = C.close; ctx.textBaseline = 'top';
+  if (Math.abs(P.Y(r.tolL) - P.Y(r.floorL)) > 14) ctx.fillText('tolerance', P.r - 4, P.Y(r.tolL) + 2);
+  else ctx.fillText('tolerance', P.r - 100, P.Y(r.tolL) - 14);
+}
+
+// ---------------------------------------------------------------- order plot
+const QREF = [[1.618, '1.618'], [Math.sqrt(3), '√3'], [1.839, '1.839'], [1.870, '1.870'], [1.928, '1.928']];
+function drawQ(r, C, A) {
+  const cv = $('qplot');
+  const { ctx, w, h } = prep(cv);
+  const T = r.trace, N = T.length;
+  const qs = T.map((e) => e.q).filter((q) => q !== null);
+  let y0 = 0.8, y1 = 2.4;
+  if (qs.length) { y0 = Math.min(y0, Math.max(0, Math.min(...qs) - 0.1)); y1 = Math.max(y1, Math.min(4, Math.max(...qs) + 0.1)); }
+  const P = axes(w, h, 0.5, N + 0.5, y0, y1, { r: 52 });
+  const xt = kTicks(ctx, P, N);
+  frame(ctx, P, xt, niceTicks(y0, y1, 5), (v) => String(v), (v) => v.toFixed(1), C, 'evaluation k', 'qₖ');
+  ctx.save();
+  ctx.beginPath(); ctx.rect(P.l, P.t, P.r - P.l, P.b - P.t); ctx.clip();
+  ctx.font = '11px ' + css('--mono'); ctx.textBaseline = 'bottom'; ctx.textAlign = 'left';
+  ctx.strokeStyle = C.muted; ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
+  for (const [v] of QREF) { ctx.beginPath(); ctx.moveTo(P.l, P.Y(v)); ctx.lineTo(P.r, P.Y(v)); ctx.stroke(); }
+  ctx.setLineDash([]);
+  if (A) {
+    ctx.fillStyle = C.band;
+    ctx.fillRect(P.X(A.m + 1 - 0.5), P.t, P.X(A.n + 1 + 0.5) - P.X(A.m + 1 - 0.5), P.b - P.t);
+    ctx.strokeStyle = C.rat4; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(P.X(A.m + 1 - 0.5), P.Y(A.q)); ctx.lineTo(P.X(A.n + 1 + 0.5), P.Y(A.q)); ctx.stroke();
+    const qlab = 'q̄ = ' + A.q.toFixed(3), qx = P.X(A.n + 1 + 0.5) - 2, qy = P.Y(A.q) - 3;
+    ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+    ctx.fillStyle = C.surface; ctx.fillRect(qx - ctx.measureText(qlab).width - 2, qy - 12, ctx.measureText(qlab).width + 4, 12);
+    ctx.fillStyle = C.rat4;
+    ctx.fillText(qlab, qx, qy);
+  }
+  ctx.strokeStyle = C.ink; ctx.lineWidth = 1; ctx.globalAlpha = 0.5;
+  ctx.beginPath();
+  let pen = false;
+  for (let i = 0; i < N; i++) {
+    const q = T[i].q;
+    if (q === null) { pen = false; continue; }
+    const Y = P.Y(Math.max(y0, Math.min(y1, q)));
+    if (pen) ctx.lineTo(P.X(i + 1), Y); else ctx.moveTo(P.X(i + 1), Y);
+    pen = true;
+  }
+  ctx.stroke(); ctx.globalAlpha = 1;
+  for (let i = 0; i < N; i++) {
+    const q = T[i].q;
+    if (q === null) continue;
+    ctx.beginPath(); ctx.arc(P.X(i + 1), P.Y(Math.max(y0, Math.min(y1, q))), 3.6, 0, 2 * Math.PI);
+    ctx.fillStyle = C[T[i].kind]; ctx.fill();
+  }
+  ctx.restore();
+  // Reference labels in the right margin, spread at least 12 px apart, each joined to its line
+  const LH = 12, want = QREF.map(([v]) => P.Y(v)).sort((p, q) => q - p); // bottom to top
+  const at = [];
+  for (let i = 0; i < want.length; i++) at.push(i ? Math.min(want[i], at[i - 1] - LH) : want[i]);
+  const shift = (want.reduce((s, v) => s + v, 0) - at.reduce((s, v) => s + v, 0)) / at.length;
+  let off = Math.min(shift, P.b - at[0]);
+  off = Math.max(off, P.t + 5 - at[at.length - 1]);
+  const labels = QREF.slice().sort((p, q) => p[0] - q[0]);
+  ctx.font = '11px ' + css('--mono'); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.strokeStyle = C.muted; ctx.lineWidth = 1; ctx.setLineDash([]);
+  labels.forEach(([v, lab], i) => {
+    const y = at[i] + off;
+    ctx.beginPath(); ctx.moveTo(P.r, P.Y(v)); ctx.lineTo(P.r + 6, y); ctx.lineTo(P.r + 8, y); ctx.stroke();
+    ctx.fillStyle = C.muted; ctx.fillText(lab, P.r + 10, y);
+  });
+}
+
+// ---------------------------------------------------------------- page
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const lg = (v, d = 1) => v === -Infinity ? '−∞' : !isFinite(v) ? (isNaN(v) ? 'NaN' : '+∞') : v.toFixed(d).replace('-', '−');
+function render() {
+  const r = last;
+  if (!r) return;
+  const C = colors();
+  const A = analyse(r);
+  for (const id of ['resultCard', 'fCard', 'cCard', 'qCard', 'tCard']) $(id).hidden = false;
+
+  const correct = r.errRoot === -Infinity ? r.digits : Math.max(0, Math.floor(-(r.errRoot - Math.max(0, r.xstar))));
+  const stat = (label, value, big) => `<div class="stat"><span>${label}</span><b${big ? ' class="big"' : ''}>${value}</b></div>`;
+  $('summary').innerHTML = [
+    stat('Measured order', A ? A.q.toFixed(3) : '—', true),
+    stat('Function evaluations', r.nf),
+    stat('Iterations', r.k),
+    stat('Digits correct', r.refOk ? (correct >= r.digits ? `${r.digits} (all)` : correct) : '—'),
+    stat('log₁₀|f(root)|', lg(r.fRoot)),
+    stat('Precision', `${r.prec} + 20 bits`),
+    stat('Time', fmtMs(r.time)),
+  ].join('');
+  $('rootLabel').textContent = `Root, ${r.digits.toLocaleString('en')} significant digits`;
+  $('root').textContent = r.root;
+  const notes = [];
+  if (r.status === 'maxsteps') notes.push(['warn', 'The solver stopped at the step limit; the root is its last point.']);
+  if (!r.refOk) notes.push(['warn', `The reference solve ended with “${r.refStatus}”, so the errors are measured against the root itself.`]);
+  if (r.refOk && correct < r.digits - 1) notes.push(['warn', `Only ${correct} of the ${r.digits} digits agree with the reference root. This happens when f cannot be evaluated accurately near the root (cancellation, a flat or multiple root, or a discontinuity).`]);
+  $('notes').innerHTML = notes.map(([c, t]) => `<div class="note ${c}">${t}</div>`).join('');
+
+  const used = new Set(r.trace.map((e) => e.kind));
+  const order = ['end', 'bisect', 'secant', 'inflect', 'rat3', 'rat3c', 'rat4', 'rat4c', 'closing'];
+  const kinds = order.filter((k) => used.has(k)).map((k) => [KIND[k][0], C[k]]);
+  legend($('fLegend'), [...kinds, ['bracket [a, b]', C.bisect, 'dashed'], ['root', C.close, 'dotted']]);
+  const ev = [];
+  if (r.trace.some((e) => e.switched)) ev.push(['switch to A&B', C.rat4, 'dashed']);
+  if (r.trace.some((e) => e.fallback)) ev.push(['back to bisection', C.close, 'dashed']);
+  legend($('cLegend'), [...kinds, ['bracket width', C.muted, 'solid'], ['error log₁₀|xₖ − x*|', C.ink, 'solid'], ...ev]);
+  drawF(r, C);
+  drawC(r, C);
+  drawQ(r, C, A);
+
+  let qn = '';
+  if (A) {
+    $('qHead').textContent = `≈ ${A.q.toFixed(3)}`;
+    qn = `<div class="note ok">Measured order <b>${A.q.toFixed(3)}</b>: the geometric mean of qₖ over evaluations ${A.m + 1}–${A.n + 1}
+      (${A.count} step${A.count > 1 ? 's' : ''}). Sides of the new points there: <code>${A.sides}</code>` +
+      (A.pattern ? ` — ${A.pattern[0]}, for which the asymptotic order of the 4-point rational step is ${A.pattern[1].toFixed(3)}.` : '.') +
+      ` One evaluation per step, so this is also the efficiency index.</div>`;
+    if (A.count < 3) qn += `<div class="note warn">Only ${A.count} usable step${A.count > 1 ? 's' : ''}: the method reaches the precision floor before the asymptotic regime settles. Use more digits for a better estimate.</div>`;
+  } else {
+    $('qHead').textContent = '';
+    qn = `<div class="note warn">No order could be measured: there are not three consecutive interpolation steps above the precision floor (the root was found by bisection, exactly, or with too few digits).</div>`;
+  }
+  $('qNotes').innerHTML = qn;
+
+  const T = r.trace;
+  const rows = T.map((e, i) => {
+    const inRun = A && i >= A.m && i <= A.n;
+    const dot = `<span class="dot" style="background:${C[e.kind]}"></span>`;
+    return `<tr${inRun ? ' class="used"' : ''}><td>${i + 1}</td><td>${e.nf}${e.reused ? '*' : ''}</td><td class="l">${dot}${KIND[e.kind][0]}${e.switched ? ' → A&amp;B' : ''}${e.fallback ? ' → bisection' : ''}</td>` +
+      `<td>${e.side}</td><td class="l">${esc(e.xs)}</td><td>${lg(e.el, 2)}</td><td>${lg(e.yl, 2)}</td><td>${e.wl === undefined ? '' : lg(e.wl, 2)}</td><td>${e.q === null ? '' : e.q.toFixed(3)}</td></tr>`;
+  }).join('');
+  $('table').innerHTML = `<thead><tr><th>k</th><th>f evals</th><th class="l">step</th><th>side</th><th class="l">xₖ (24 digits)</th>` +
+    `<th>log₁₀|xₖ − x*|</th><th>log₁₀|f(xₖ)|</th><th>log₁₀ width</th><th>qₖ</th></tr></thead><tbody>${rows}</tbody>`;
+}
+let rt;
+window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(render, 120); });
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
+startWorker();
+</script>
+</body>
+</html>
