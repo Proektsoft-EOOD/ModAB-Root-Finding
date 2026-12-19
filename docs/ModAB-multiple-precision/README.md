@@ -48,6 +48,7 @@ page stays responsive, and *Cancel* stops a long run.
 | --- | --- |
 | `index.html` | The whole page: CSS, the worker (parser, compiler, solver) and the plots, all inline. |
 | `favicon.svg` | Tab icon, light and dark. |
+| `og-image.png` | Social-card preview (1200×630): the page solving cos(x) = x to 1000 digits. |
 | `.nojekyll` | Tells GitHub Pages to serve the files as they are. |
 
 External requests: gmp-wasm from jsDelivr (needed) and Google Fonts (optional).

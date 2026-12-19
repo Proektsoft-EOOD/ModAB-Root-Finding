@@ -10,6 +10,8 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="Rational ModAB in arbitrary precision with MPFR">
 <meta property="og:description" content="Find a root to thousands of digits with the Rational ModAB method running on GNU MPFR in WebAssembly, and measure its order of convergence.">
+<meta property="og:image" content="og-image.png">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -66,14 +68,14 @@ button:disabled { opacity: 0.5; cursor: default; }
 .card h2 { font-size: 1rem; font-weight: 600; margin: 0 0 2px; line-height: 1.2; }
 .card p.cap { margin: 0 0 4px; font-size: 0.8rem; color: var(--muted); max-width: 110ch; }
 
-.summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px 14px; margin: 4px 0 6px; }
+.summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px 14px; margin: 10px 0 2px; }
 .stat { display: flex; flex-direction: column; }
 .stat span { font-size: 0.75rem; color: var(--muted); }
 .stat b { font: 500 1.05rem var(--mono); }
 .stat b.big { font-size: 1.3rem; color: var(--rat4); }
 .rootbox { font: 13px/1.45 var(--mono); background: var(--field); border: 1px solid var(--line); border-radius: 5px;
   padding: 6px 8px; max-height: 9.5em; overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap; }
-.rootrow { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; font-size: 0.8rem; color: var(--muted); }
+.rootrow { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 2px 0 4px; font-size: 0.8rem; color: var(--muted); }
 .rootrow button { font-size: 0.8rem; padding: 2px 8px; }
 .note { margin-top: 6px; padding: 4px 8px; border-radius: 4px; font-size: 0.85rem; }
 .note.ok { background: var(--ok-bg); }
@@ -127,9 +129,9 @@ details > summary { cursor: pointer; font-size: 0.85rem; color: var(--muted); }
 
   <section class="card" id="resultCard" hidden>
     <h2>Result</h2>
-    <div class="summary" id="summary"></div>
     <div class="rootrow"><span id="rootLabel">Root</span><button id="copy">Copy digits</button></div>
     <div class="rootbox" id="root"></div>
+    <div class="summary" id="summary"></div>
     <div id="notes"></div>
   </section>
 
