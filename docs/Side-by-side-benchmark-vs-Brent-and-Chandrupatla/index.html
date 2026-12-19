@@ -171,7 +171,8 @@ canvas#conv { width: 100%; height: clamp(170px, 18vw, 240px); display: block; cu
     <span><svg viewBox="0 0 18 14"><circle cx="9" cy="7" r="4" fill="none" stroke="var(--muted)" stroke-width="1.6"/></svg>dropped ends (3- or 4-point model), or c</span>
     <span><svg viewBox="0 0 18 14"><path d="M1 12 Q9 1 17 6" fill="none" stroke="var(--ym)" stroke-width="1.6" stroke-dasharray="4 3"/></svg>interpolating model</span>
     <span><svg viewBox="0 0 18 14"><line x1="9" y1="0" x2="9" y2="14" stroke="var(--brent)" stroke-width="1.5" stroke-dasharray="2 2"/></svg>candidate point</span>
-    <span><svg viewBox="0 0 18 14"><rect x="2" y="3" width="14" height="8" fill="var(--ym)" opacity="0.25"/></svg>allowed band</span>
+    <span><svg viewBox="0 0 18 14"><rect x="2" y="3" width="14" height="8" fill="var(--ym)" opacity="0.25"/></svg>allowed step range</span>
+    <span><svg viewBox="0 0 18 14"><rect x="0" y="4" width="9" height="6" fill="var(--rmodab)" opacity="0.32"/><rect x="9" y="4" width="9" height="6" fill="var(--x3)" opacity="0.32"/><line x1="0" y1="4.5" x2="18" y2="4.5" stroke="var(--muted)" stroke-width="1.2" stroke-dasharray="4 2"/><line x1="0" y1="9.5" x2="18" y2="9.5" stroke="var(--muted)" stroke-width="1.2" stroke-dasharray="4 2"/></svg>linearity band (green: switch, red: keep bisecting)</span>
     <span><svg viewBox="0 0 18 14"><path d="M9 1 L10.8 5.2 L15.4 5.6 L11.9 8.6 L13 13 L9 10.7 L5 13 L6.1 8.6 L2.6 5.6 L7.2 5.2 Z" fill="var(--x3)"/></svg>new point</span>
     <span><svg viewBox="0 0 18 14"><rect x="0" y="9" width="18" height="4" fill="var(--muted)"/></svg>next bracket</span>
   </div>
@@ -477,7 +478,11 @@ function traceRModAB(f, a, b, y = 0, xtol = 1e-14, ytol = 0, maxiter = 200) {
       if (isFinite(dy)) {
         const ym = (f1 + f2) * 0.5, r = 1 - Math.abs(ym / dy), k = r * r;
         const lhs = Math.abs(ym - y3), rhs = (k * Math.abs(ym) + k * Math.abs(y3)) * margin;
-        Object.assign(s, { ym, dy, r, k, lhs, rhs, sw: lhs < rhs });
+        // |ym - y3| < rhs is a band of half-height rhs about the chord value ym: f(mid)
+        // passes exactly when it falls strictly between the edges.
+        const fin3 = isFinite(rhs) && isFinite(y3);
+        Object.assign(s, { ym, dy, r, k, lhs, rhs, sw: lhs < rhs,
+          bandLo: fin3 ? ym - rhs : NAN, bandHi: fin3 ? ym + rhs : NAN });
         if (lhs < rhs) { bisection = false; switching = true; threshold = C * dx; y1 = f1; y2 = f2; }
       }
     } else {
@@ -831,12 +836,16 @@ function iqiModel(P) {
 // vlines: dotted verticals with a label. pts: extra circles. band: shaded x range.
 function buildMarks(key, s, C) {
   const v = [], pts = [];
-  let band = null, model = null, chord = null, ends = ["p1", "p2"];
+  let band = null, lband = null, model = null, chord = null, ends = ["p1", "p2"];
   if (key === "rmodab") {
     if (s.mode === "bisection") {
       v.push([s.xmid, "mid", C.brent]);
       chord = [s.x1, s.f1, s.x2, s.f2, C.ym];
-      if (s.ym !== null && s.ym !== undefined) pts.push([s.xmid, s.ym, "ym", C.ym, "x"]);
+      if (s.ym !== null && s.ym !== undefined) {
+        pts.push([s.xmid, s.ym, "ym", C.ym, "x"]);
+        if (!Number.isNaN(s.bandLo))
+          lband = [s.x1, s.x2, s.bandLo, s.bandHi, s.sw ? C.rmodab : C.x3];
+      }
     } else {
       if (s.xs !== null) v.push([s.xs, "A&B sec", C.chandr]);
       chord = [s.x1, s.y1, s.x2, s.y2, C.chandr];
@@ -868,7 +877,7 @@ function buildMarks(key, s, C) {
       band = [s.a + s.tl * (s.b - s.a), s.a + (1 - s.tl) * (s.b - s.a), C.ym];
     ends = s.a <= s.b ? ["a", "b"] : ["b", "a"];
   }
-  return { v, pts, band, model, chord, ends };
+  return { v, pts, band, lband, model, chord, ends };
 }
 
 // ------------------------------------------------------------ panel
@@ -943,6 +952,27 @@ function drawPanel(key, s) {
   if (M.band && isFinite(M.band[0]) && isFinite(M.band[1])) {
     ctx.fillStyle = rgba(M.band[2], 0.18);
     ctx.fillRect(X(M.band[0]), T, Math.max(X(M.band[1]) - X(M.band[0]), 1), ph);
+  }
+  if (M.lband) {
+    // The band f(mid) has to fall inside for ModAB to switch: green when it does, red
+    // when it does not. Its edges can sit far outside the view, so clamp to the frame
+    // rather than let them stretch it.
+    const [bx0, bx1, blo, bhi, bc] = M.lband;
+    const xa = X(bx0), xb = X(bx1);
+    const clampY = (val) => Math.max(T - 1, Math.min(T + ph + 1, Yp(val)));
+    let yTop = clampY(bhi), yBot = clampY(blo);
+    if (yBot - yTop < 2) { const c0 = 0.5 * (yTop + yBot); yTop = c0 - 1; yBot = c0 + 1; }
+    ctx.fillStyle = rgba(bc, 0.20);
+    ctx.fillRect(xa, yTop, Math.max(xb - xa, 1), yBot - yTop);
+    ctx.strokeStyle = bc; ctx.lineWidth = 1.2; ctx.setLineDash([5, 3]);
+    for (const yy of [yTop, yBot]) {
+      if (yy <= T || yy >= T + ph) continue;   // that edge is off-screen
+      ctx.beginPath(); ctx.moveTo(xa, yy + 0.5); ctx.lineTo(xb, yy + 0.5); ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    // keep the caption clear of the badge in the top-right corner
+    const ly = yTop - 4 < T + 30 ? yTop + 14 : yTop - 4;
+    label(ctx, "linearity band", Math.min(xb, L + pw) - 5, ly, bc, "right");
   }
   ctx.strokeStyle = C.muted; ctx.globalAlpha = 0.6;
   ctx.beginPath(); ctx.moveTo(L, Yp(0)); ctx.lineTo(L + pw, Yp(0)); ctx.stroke();
@@ -1209,6 +1239,15 @@ function readout(key, s, res, done) {
   return readoutChandr(P, s, res, done, fin);
 }
 
+// The switching test as a range for f(mid), which is what the plot's band shows.
+function bandRow(s) {
+  if (Number.isNaN(s.bandLo))
+    return `not comparable — f(mid) or the half-height is not finite`;
+  const inside = s.bandLo < s.y3 && s.y3 < s.bandHi;
+  return `ym ± (k|ym| + k|y3|)·margin = (${fmt(s.bandLo, 5)}, ${fmt(s.bandHi, 5)})`
+    + ` — f(mid) is <b>${inside ? "inside" : "outside"}</b>`;
+}
+
 function readoutRModAB(P, s, res, done, fin) {
   P.mode.innerHTML = s.switching
     ? `Iteration <b>${s.it}</b>: <b>switching</b> step, x3 = mid, updated as A&amp;B`
@@ -1230,6 +1269,7 @@ function readoutRModAB(P, s, res, done, fin) {
     h += row("Symmetry r", `1 − |ym/dy| = ${fmt(s.r, 5)}`);
     h += row("Deviation k", `<b>k = r² = ${fmt(s.k, 5)}</b>${s.margin !== 1 ? `, margin = ${fmt(s.margin, 4)}` : ""}`);
     h += row("Test", `|ym − y3| = ${fmt(s.lhs, 4)} ${s.sw ? "&lt;" : "≥"} (k|ym| + k|y3|)·margin = ${fmt(s.rhs, 4)}`);
+    h += row("Linearity band", bandRow(s));
   } else if (s.lastK !== null && s.lastK !== undefined && s.mode === "bisection")
     h += row("Deviation k", `${fmt(s.lastK, 5)} (from the last bisection step, iteration ${s.lastKit})`);
   if (s.mode === "secant") {
