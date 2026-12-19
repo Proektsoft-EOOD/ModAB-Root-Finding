@@ -822,14 +822,30 @@ function rationalModel(P) {
   } };
 }
 // Inverse quadratic x = Q(y) through three points, as a function of y.
+// The inverse quadratic x = g(y) through the three points, for drawing only.
+// The Lagrange weights grow without bound as two nodes approach a common ordinate, and
+// multiplying them by a large shared abscissa destroys exactly the digits the plot is
+// showing: near a root at x = 0.01, weights of 4e4 cancel down to 0.01 and leave ~1e-11
+// of noise, which is the whole width of a zoomed view. The weights sum to 1, so
+// interpolating the offsets from the median node and adding that node back once gives
+// the same curve with the shared part never amplified.
 function iqiModel(P) {
   const [[xa, ya], [xb, yb], [xc, yc]] = P;
   if (ya === yb || yb === yc || ya === yc) return null;
   if (![xa, xb, xc, ya, yb, yc].every(isFinite)) return null;
-  return { kind: "y", at: (y) =>
-    xa * ((y - yb) * (y - yc)) / ((ya - yb) * (ya - yc)) +
-    xb * ((y - ya) * (y - yc)) / ((yb - ya) * (yb - yc)) +
-    xc * ((y - ya) * (y - yb)) / ((yc - ya) * (yc - yb)) };
+  const x0 = xa + xb + xc - Math.min(xa, xb, xc) - Math.max(xa, xb, xc);   // the median
+  const da = xa - x0, db = xb - x0, dc = xc - x0;
+  const La = (y) => ((y - yb) * (y - yc)) / ((ya - yb) * (ya - yc));
+  const Lb = (y) => ((y - ya) * (y - yc)) / ((yb - ya) * (yb - yc));
+  const Lc = (y) => ((y - ya) * (y - yb)) / ((yc - ya) * (yc - yb));
+  // Whatever survives the sum is only as good as the rounding in its largest term. If
+  // that is a visible fraction of the nodes' span, the curve would be noise: draw none.
+  const spread = Math.max(xa, xb, xc) - Math.min(xa, xb, xc);
+  let worst = 0;
+  for (const y of [ya, yb, yc, (ya + yb) / 2, (yb + yc) / 2, (ya + yc) / 2])
+    worst = Math.max(worst, Math.abs(da * La(y)), Math.abs(db * Lb(y)), Math.abs(dc * Lc(y)));
+  if (!(2.3e-16 * worst <= 0.05 * spread)) return null;
+  return { kind: "y", at: (y) => x0 + da * La(y) + db * Lb(y) + dc * Lc(y) };
 }
 
 // ------------------------------------------------------------ per-method marks
