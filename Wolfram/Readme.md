@@ -68,9 +68,9 @@ Each column compares RModAB with one method, on the problems that both solve. Th
 
 | | Brent | Automatic | Secant | Newton | ACNewton |
 |---|---:|---:|---:|---:|---:|
-| Problems both solve | 99 | 99 | 71 | 69 | 77 |
+| Problems that both solve | 99 | 99 | 71 | 69 | 77 |
 | Evaluations, RModAB | <mark>**1749**</mark> | <mark>**1749**</mark> | <mark>**1125**</mark> | <mark>**772**</mark> | <mark>**1205**</mark> |
-| Evaluations, method | 4066 | 4066 | 3226 | 2272 | 4389 |
+| Evaluations, respective method | 4066 | 4066 | 3226 | 2272 | 4389 |
 | Method relative to RModAB | 2.32× | 2.32× | 2.87× | 2.94× | 3.64× |
 | Average per problem, RModAB | <mark>**17.67**</mark> | <mark>**17.67**</mark> | <mark>**15.85**</mark> | <mark>**11.19**</mark> | <mark>**15.65**</mark> |
 | Average per problem, method | 41.07 | 41.07 | 45.44 | 32.93 | 57.00 |
