@@ -25,6 +25,22 @@ Every returned x is checked the same way: **ok** if f is 0 at x or changes sign 
 | root outside the bracket | 0 | 0 | 0 | 7 | 1 | 1 |
 | failed | 0 | 2 | 2 | 23 | 31 | 23 |
 
+## RModAB vs each method, on the problems both solve
+
+Each column compares RModAB with one method on the problems that both solve (ok). The Brent column is RModAB vs Brent.
+
+| | Brent | Automatic | Secant | Newton | ACNewton |
+|---|---:|---:|---:|---:|---:|
+| problems both solve | 99 | 99 | 71 | 69 | 77 |
+| evals, RModAB | 1749 | 1749 | 1125 | 772 | 1205 |
+| evals, method | 4066 | 4066 | 3226 | 2272 | 4389 |
+| method relative to RModAB | 2.32 | 2.32 | 2.87 | 2.94 | 3.64 |
+| average per problem, RModAB | 17.67 | 17.67 | 15.85 | 11.19 | 15.65 |
+| average per problem, method | 41.07 | 41.07 | 45.44 | 32.93 | 57.00 |
+| RModAB needs fewer | 79 | 79 | 71 | 67 | 65 |
+| same | 9 | 9 | 0 | 0 | 3 |
+| method needs fewer | 11 | 11 | 0 | 2 | 9 |
+
 ## Per problem
 
 Function evaluations (o = root outside the bracket, F = failed).

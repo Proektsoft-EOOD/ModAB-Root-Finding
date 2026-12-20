@@ -85,6 +85,19 @@ summary = {
    row[Prepend[countOf["out"], "root outside the bracket"]],
    row[Prepend[countOf["F"], "failed"]]};
 
+(* RModAB vs each method, on the problems that both solve *)
+pair[j_] := Module[{idx = solvedBy[{1, j}], e1, ej, d},
+   e1 = evals[[idx, 1]]; ej = evals[[idx, j]]; d = ej - e1;
+   {Length[idx], Total[e1], Total[ej], fmt2[Total[ej]/Total[e1]],
+    fmt2[Total[e1]/Length[idx]], fmt2[Total[ej]/Length[idx]],
+    Count[d, _?Positive], Count[d, 0], Count[d, _?Negative]}];
+pairLabels = {"problems both solve", "evals, RModAB", "evals, method",
+   "method relative to RModAB", "average per problem, RModAB",
+   "average per problem, method", "RModAB needs fewer", "same", "method needs fewer"};
+pairwise = Join[
+   {"| | " <> StringRiffle[Rest[names], " | "] <> " |", sep[nm - 1]},
+   MapThread[row[Prepend[#2, #1]] &, {pairLabels, Transpose[pair /@ Range[2, nm]]}]];
+
 mark[e_, s_] := ToString[e] <> Switch[s, "ok", "", "out", " o", _, " F"];
 perProblem = Join[
    {"| func | " <> StringRiffle[names, " | "] <> " |", sep[nm]},
@@ -112,6 +125,11 @@ md = StringRiffle[Join[{
      "",
      "## Summary",
      ""}, summary, {
+     "",
+     "## RModAB vs each method, on the problems both solve",
+     "",
+     "Each column compares RModAB with one method on the problems that both solve (ok). The Brent column is RModAB vs Brent.",
+     ""}, pairwise, {
      "",
      "## Per problem",
      "",
