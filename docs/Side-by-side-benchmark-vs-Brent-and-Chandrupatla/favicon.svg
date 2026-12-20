@@ -1,15 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <style>
     .bg { fill: #ffffff }
-    .axis { stroke: #c7cfd8 }
-    .curve { stroke: #17202a }
-    .mark { fill: #0f7a63 }
+    .ln { stroke: #17202a }
+    .b { fill: #2f5fa8 }
+    .a { fill: #b06d0b }
+    .g { fill: #0f7a63 }
     @media (prefers-color-scheme: dark) {
-      .bg { fill: #0f141a } .axis { stroke: #2c3844 } .curve { stroke: #e2e8ee }
+      .bg { fill: #0f141a } .ln { stroke: #e2e8ee } .b { fill: #6f9be0 } .a { fill: #e0a23a } .g { fill: #3dbe9c }
     }
   </style>
   <rect class="bg" width="64" height="64" rx="12"/>
-  <path class="axis" d="M8 38h48" stroke-width="3" stroke-linecap="round"/>
-  <path class="curve" d="M9 54C20 52 26 44 32 38s12-18 23-28" fill="none" stroke-width="5" stroke-linecap="round"/>
-  <circle class="mark" cx="32" cy="38" r="7"/>
+  <path class="ln" d="M10 9V55" stroke-width="3.5" stroke-linecap="round"/>
+  <rect class="b" x="13" y="12" width="44" height="11" rx="3"/>
+  <rect class="a" x="13" y="27" width="33" height="11" rx="3"/>
+  <rect class="g" x="13" y="42" width="20" height="11" rx="3"/>
 </svg>
