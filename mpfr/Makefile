@@ -9,6 +9,7 @@
 #   make compare    compare with the mpmath version at DPS digits (needs mpmath);
 #                   SOLVER=brent or SOLVER=mpbrent compares the Brent solvers
 #                   of test/brent_mpfr.c with test/brent_reference.py
+#   make report     RModAB vs Brent, problem by problem, at DPS digits (comparison/)
 
 ifeq ($(origin CC),default)
 CC      := gcc
@@ -56,7 +57,16 @@ compare: bin/modab_mpfr_test$(EXE)
 	$(PYTHON) $(REFERENCE) > bin/py_$(SOLVER)_$(DPS).txt
 	diff bin/c_$(SOLVER)_$(DPS).txt bin/py_$(SOLVER)_$(DPS).txt && echo "$(SOLVER): same roots and evaluations as mpmath at $(DPS) digits"
 
+# Side-by-side RModAB vs Brent at DPS digits: comparison/RModAB-vs-Brent-<DPS>.md and .tex
+# (build the PDF with any LaTeX engine with fontspec, e.g. tectonic)
+bin/trace$(EXE): comparison/trace.c test/problems.c test/brent_mpfr.c test/problems.h test/brent_mpfr.h bin/libmodab_mpfr.a
+	$(CC) $(CFLAGS) -Itest comparison/trace.c test/problems.c test/brent_mpfr.c bin/libmodab_mpfr.a $(LDLIBS) -lm -o $@
+
+report: bin/trace$(EXE)
+	bin/trace $(DPS) > bin/trace_$(DPS).txt
+	cd comparison && $(PYTHON) make_report.py $(DPS) ../bin/trace_$(DPS).txt
+
 clean:
 	rm -rf bin
 
-.PHONY: all test compare clean
+.PHONY: all test compare report clean

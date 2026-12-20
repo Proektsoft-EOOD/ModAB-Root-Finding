@@ -102,6 +102,8 @@ Evaluations on the 101 problems with no step limit (`-m 1000000`), and the ratio
 
 Most of the gap comes from the 11 problems with triple roots (f24–f26, f28, f43–f45, f72–f74, f83). On them, Brent's zeroin takes 2.9–3.2 times as many evaluations as RModAB, and mpmath's Brent 2.2–2.4 times. On the other 90 problems the ratio is 1.31–1.37 for zeroin and 1.8–2.2 for mpmath's Brent. With the default step limit, which is enough for RModAB and for bisection, both Brent solvers stop early on the triple roots (graded **weak**). Their times, with no step limit, are about 2.2 times RModAB's at 30 digits and 3 times at 1000 (zeroin: 0.020 s and 5.8 s; RModAB: 0.009 s and 1.9 s).
 
+A side-by-side comparison at 1000 digits, with the evaluations and the measured order of convergence of both methods on every problem, is in [comparison/RModAB-vs-Brent-1000.md](comparison/RModAB-vs-Brent-1000.md), and the convergence charts of every problem are in [comparison/RModAB-vs-Brent-1000.pdf](comparison/RModAB-vs-Brent-1000.pdf). `make report DPS=1000` regenerates the table and the `.tex` ([comparison/trace.c](comparison/trace.c) records the points, [comparison/make_report.py](comparison/make_report.py) writes the files). Build the PDF with a LaTeX engine that has fontspec, such as Tectonic.
+
 ### ⏱ Performance
 
 Time split on the 101 problems (high-resolution timer around each call of f, best of many runs):
