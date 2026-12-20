@@ -35,12 +35,12 @@ The current version with steps 5 and 6 is called **Rational ModAB (RModAB)**.
 
 Four browser demos, nothing to install:
 
-| Demo | What it shows |
-| --- | --- |
-| [**Interactive block scheme**](https://proektsoft-eood.github.io/ModAB-Root-Finding/Rational-ModAB-block-scheme/) | The six blocks of RModAB, each unfolding into its decisions and formulas. |
-| [**Algorithm, step by step**](https://proektsoft-eood.github.io/ModAB-Root-Finding/ModAB-step-by-step/) | An animated walk through a single RModAB solve: the bisection phase, the switch to Anderson–Björck, the rational correction and the fallback. |
-| [**Side by side with Brent and Chandrupatla**](https://proektsoft-eood.github.io/ModAB-Root-Finding/Side-by-side-benchmark-vs-Brent-and-Chandrupatla/) | The three methods on the same function and initial interval, one iteration per step, over the 101-function test set. Each panel draws the model its own method interpolates with. |
-| [**Arbitrary precision with MPFR**](https://proektsoft-eood.github.io/ModAB-Root-Finding/ModAB-multiple-precision/) | A root to thousands of digits with RModAB on GNU MPFR in WebAssembly: the function with the bracket and the root, the convergence curve and the measured order of convergence. |
+| | Demo | What it shows |
+| :---: | --- | --- |
+| <a href="https://proektsoft-eood.github.io/ModAB-Root-Finding/Rational-ModAB-block-scheme/"><img src="docs/Rational-ModAB-block-scheme/favicon.svg" width="32" height="32" alt=""></a> | [**Interactive block scheme**](https://proektsoft-eood.github.io/ModAB-Root-Finding/Rational-ModAB-block-scheme/) | The six blocks of RModAB, each unfolding into its decisions and formulas. |
+| <a href="https://proektsoft-eood.github.io/ModAB-Root-Finding/ModAB-step-by-step/"><img src="docs/ModAB-step-by-step/favicon.svg" width="32" height="32" alt=""></a> | [**Algorithm, step by step**](https://proektsoft-eood.github.io/ModAB-Root-Finding/ModAB-step-by-step/) | An animated walk through a single RModAB solve: the bisection phase, the switch to Anderson–Björck, the rational correction and the fallback. |
+| <a href="https://proektsoft-eood.github.io/ModAB-Root-Finding/Side-by-side-benchmark-vs-Brent-and-Chandrupatla/"><img src="docs/Side-by-side-benchmark-vs-Brent-and-Chandrupatla/favicon.svg" width="32" height="32" alt=""></a> | [**Side by side with Brent and Chandrupatla**](https://proektsoft-eood.github.io/ModAB-Root-Finding/Side-by-side-benchmark-vs-Brent-and-Chandrupatla/) | The three methods on the same function and initial interval, one iteration per step, over the 101-function test set. Each panel draws the model its own method interpolates with. |
+| <a href="https://proektsoft-eood.github.io/ModAB-Root-Finding/ModAB-multiple-precision/"><img src="docs/ModAB-multiple-precision/favicon.svg" width="32" height="32" alt=""></a> | [**Arbitrary precision with MPFR**](https://proektsoft-eood.github.io/ModAB-Root-Finding/ModAB-multiple-precision/) | A root to thousands of digits with RModAB on GNU MPFR in WebAssembly: the function with the bracket and the root, the convergence curve and the measured order of convergence. |
 
 Sources in [`docs/`](docs).
 
