@@ -12,7 +12,11 @@ Times include the evaluations of f. The new ModAB is timed through
 `modab_rational.find_root_mp`, which does the steps on the raw mpf values and
 gives the same root and evaluations as the `ModAB` class (checked below).
 
-mpmath 1.5.0a2.dev39+g7783b37e7, backend: gmpy, Python 3.14.7.
+*new, gmpy2* is `modab_rational.find_root_mp` with `ctx=gmpy2`: the same solver
+on the MPFR numbers of gmpy2 2.3.2 (MPFR 4.2.2), with f written with
+the functions of gmpy2.
+
+mpmath 1.5.0a2.dev39+g7783b37e7, backend: gmpy, Python 3.14.11.
 
 ## 30 digits (solver precision 123 bits)
 
@@ -24,11 +28,13 @@ mpmath 1.5.0a2.dev39+g7783b37e7, backend: gmpy, Python 3.14.7.
 
 New better on 68, worse on 4, same on 29. Solved: old 101, new 101. More steps than the default maxsteps: old 0, new 0.
 
-| time, s | old | new |
-|---|---:|---:|
-| all 101 | 0.133 | 0.099 |
+| time, s | old | new | new, gmpy2 |
+|---|---:|---:|---:|
+| all 101 | 0.132 | 0.104 | 0.022 |
 
 `find_root_mp` gives the same root and evaluations as the new ModAB on all 101 problems.
+
+On gmpy2 the root and the evaluations are the same on all 101 problems.
 
 <details><summary>Per problem</summary>
 
@@ -148,11 +154,13 @@ New better on 68, worse on 4, same on 29. Solved: old 101, new 101. More steps t
 
 New better on 68, worse on 5, same on 28. Solved: old 101, new 101. More steps than the default maxsteps: old 19, new 0.
 
-| time, s | old | new |
-|---|---:|---:|
-| all 101 | 0.311 | 0.245 |
+| time, s | old | new | new, gmpy2 |
+|---|---:|---:|---:|
+| all 101 | 0.327 | 0.253 | 0.061 |
 
 `find_root_mp` gives the same root and evaluations as the new ModAB on all 101 problems.
+
+On gmpy2 the root and the evaluations are the same on all 101 problems.
 
 <details><summary>Per problem</summary>
 
@@ -272,11 +280,13 @@ New better on 68, worse on 5, same on 28. Solved: old 101, new 101. More steps t
 
 New better on 70, worse on 3, same on 28. Solved: old 101, new 101. More steps than the default maxsteps: old 21, new 0.
 
-| time, s | old | new |
-|---|---:|---:|
-| all 101 | 0.986 | 0.672 |
+| time, s | old | new | new, gmpy2 |
+|---|---:|---:|---:|
+| all 101 | 0.947 | 0.702 | 0.232 |
 
 `find_root_mp` gives the same root and evaluations as the new ModAB on all 101 problems.
+
+On gmpy2 the root and the evaluations are the same on all 101 problems.
 
 <details><summary>Per problem</summary>
 
@@ -396,11 +406,13 @@ New better on 70, worse on 3, same on 28. Solved: old 101, new 101. More steps t
 
 New better on 70, worse on 5, same on 26. Solved: old 101, new 101. More steps than the default maxsteps: old 22, new 0.
 
-| time, s | old | new |
-|---|---:|---:|
-| all 101 | 5.621 | 4.579 |
+| time, s | old | new | new, gmpy2 |
+|---|---:|---:|---:|
+| all 101 | 5.475 | 4.533 | 2.471 |
 
 `find_root_mp` gives the same root and evaluations as the new ModAB on all 101 problems.
+
+On gmpy2 the root and the evaluations are the same on all 101 problems.
 
 <details><summary>Per problem</summary>
 

@@ -1,10 +1,12 @@
 """
-ModAB in arbitrary precision, on top of mpmath.
+ModAB in arbitrary precision, on top of mpmath or gmpy2.
 
 The same rational ModAB as the C library (4-point rational step), written for
 mpmath numbers: the solver proposed for mpmath.findroot(..., solver='modAB').
 mpmath is imported only when find_root_mp is called, so pymodab itself does not
-depend on it; install it with `pip install pymodab[mpmath]`.
+depend on it; install it with `pip install pymodab[mpmath]`. With ctx=gmpy2 the
+same steps are done on gmpy2's MPFR numbers, and mpmath is not needed; install
+it with `pip install pymodab[gmpy2]`.
 
 The guards that the C code needs only because of the range of doubles
 (overflow, underflow, subnormals) are dropped, since an mpf has an unbounded
@@ -25,6 +27,8 @@ def find_root_mp(f, x1, x2, tol=None, maxsteps=None, dps=None, ctx=None):
     f : callable
         A function of one variable. It is called with mpmath numbers
         (``mpf``), so use the functions of mpmath in it (``mpmath.cos``, ...).
+        With ``ctx=gmpy2`` it is called with gmpy2 numbers (``mpfr``), so use
+        the functions of gmpy2 instead (``gmpy2.cos``, ...).
     x1, x2 : number or str
         The bracket. Strings such as ``'0.1'`` are converted exactly at the
         working precision.
@@ -38,16 +42,19 @@ def find_root_mp(f, x1, x2, tol=None, maxsteps=None, dps=None, ctx=None):
         enough for bisection alone to reach the tolerance.
     dps : int, optional
         The number of decimal digits to work with. Default: ``ctx.dps``
-        (``mpmath.mp.dps``, 15 unless changed). Ignored for ``mpmath.fp``.
-    ctx : mpmath context, optional
-        ``mpmath.mp`` (default), ``mpmath.fp`` or another context.
+        (``mpmath.mp.dps``, 15 unless changed), or the precision of the
+        current gmpy2 context. Ignored for ``mpmath.fp``.
+    ctx : mpmath context or the gmpy2 module, optional
+        ``mpmath.mp`` (default), ``mpmath.fp`` or another context, or
+        ``gmpy2`` to work with MPFR numbers, without mpmath.
 
     Returns
     -------
-    mpf
+    mpf, or gmpy2.mpfr with ``ctx=gmpy2``
         The root, rounded to the working precision (dps digits). Outside
         ``workdps`` it still holds all of them, but mpmath prints numbers at
-        ``mp.dps``: use ``mpmath.nstr(x, dps)`` to see them.
+        ``mp.dps``: use ``mpmath.nstr(x, dps)`` to see them. An mpfr is
+        printed with all its digits.
 
     Raises
     ------
@@ -61,8 +68,17 @@ def find_root_mp(f, x1, x2, tol=None, maxsteps=None, dps=None, ctx=None):
     >>> x = find_root_mp(lambda x: cos(x) - x, 0, 1, dps=30)
     >>> print(nstr(x, 30))
     0.739085133215160641655312087674
+
+    With gmpy2:
+
+    >>> import gmpy2
+    >>> x = find_root_mp(lambda x: gmpy2.cos(x) - x, 0, 1, dps=30, ctx=gmpy2)
+    >>> print(f"{x:.30g}")
+    0.739085133215160641655312087674
     """
     global _evaluations
+    if getattr(ctx, '__name__', None) == 'gmpy2':
+        return _find_root_gmpy2(ctx, f, x1, x2, tol, maxsteps, dps)
     if ctx is None:
         import mpmath
         ctx = mpmath.mp
@@ -320,6 +336,75 @@ def _find_root_mpf(ctx, f, a, b, tol, maxsteps, count):
         else:
             xr, yr = x2, y2
             x2, y2, last = x3, y3, RIGHT
+
+
+class _Gmpy2Context:
+    """The part of an mpmath context that ModAB uses, for gmpy2 numbers."""
+
+    def __init__(self, gmpy2, prec):
+        self.prec = prec
+        self.zero, self.one = gmpy2.mpfr(0), gmpy2.mpfr(1)
+        self.eps = gmpy2.div_2exp(self.one, prec - 1)
+        self.mag = gmpy2.get_exp
+        self.isnan = gmpy2.is_nan
+        self.isfinite = gmpy2.is_finite
+        self._mul_2exp, self._div_2exp = gmpy2.mul_2exp, gmpy2.div_2exp
+
+    def ldexp(self, x, n):
+        return self._mul_2exp(x, n) if n >= 0 else self._div_2exp(x, -n)
+
+
+def _find_root_gmpy2(gmpy2, f, x1, x2, tol, maxsteps, dps):
+    """
+    find_root_mp on gmpy2 numbers (mpfr), with the same precision, tolerance
+    and steps as with mpmath. The solver and f run in a copy of the current
+    gmpy2 context, with the working precision, rounding to nearest and the
+    widest exponent range; the current context is not changed.
+    """
+    global _evaluations
+    mpfr = gmpy2.mpfr
+    count = 0
+
+    def g(x):
+        nonlocal count
+        count += 1
+        y = f(x)
+        if type(y) is not mpfr:
+            try:
+                y = mpfr(y)
+            except TypeError:
+                raise TypeError(
+                    f"f returned {type(y).__module__}.{type(y).__name__}, which "
+                    "is not a real gmpy2 number: with ctx=gmpy2, use the "
+                    "functions of gmpy2 in f (gmpy2.cos, ...)") from None
+        return y
+
+    current = gmpy2.get_context()
+    if dps is None:
+        prec = current.precision
+    else:  # as mpmath converts dps
+        prec = max(2, round((int(dps) + 1) * 3.3219280948873626))
+    _evaluations = 0
+    try:
+        with gmpy2.context(current, precision=prec + 20,
+                           round=gmpy2.RoundToNearest, subnormalize=False,
+                           emin=gmpy2.get_emin_min(),
+                           emax=gmpy2.get_emax_max()):
+            a, b = mpfr(x1), mpfr(x2)
+            if not (gmpy2.is_finite(a) and gmpy2.is_finite(b)):
+                raise ValueError("The interval boundaries must be finite.")
+            kwargs = {} if tol is None else {'tol': mpfr(tol)}
+            solver = ModAB(_Gmpy2Context(gmpy2, prec + 20), g, (a, b), **kwargs)
+            tol = solver.tol
+            if maxsteps is None:
+                maxsteps = solver.maxsteps
+            for k, (x, err) in enumerate(solver, 1):
+                if err < tol*max(1, abs(x)) or k >= maxsteps:
+                    break
+    finally:
+        _evaluations = count
+    with gmpy2.context(current, precision=prec, round=gmpy2.RoundToNearest):
+        return +x
 
 
 def get_evaluation_count_mp():

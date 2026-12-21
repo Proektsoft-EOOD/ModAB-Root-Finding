@@ -28,6 +28,15 @@ print(nstr(x, 50), get_evaluation_count_mp())
 
 `find_root_mp` drives the solver as `findroot` does (precision + 20 bits, tol = eps·2^10, stop when the bracket is below tol·max(1, |x|)). With mpmath's `mp` context it does the steps on mpmath's raw numbers (`_mpf_` tuples, with the `libmp` functions): the same operations, in the same order and with the same rounding as the `ModAB` class, but without creating mpf objects or converting Python numbers in the loop. It is not part of the pull request.
 
+With `ctx=gmpy2` it runs the `ModAB` class on the MPFR numbers of [gmpy2](https://gmpy2.readthedocs.io/) instead, with the same evaluations; `f` must then use the functions of gmpy2:
+
+```python
+import gmpy2
+
+x = find_root_mp(lambda x: gmpy2.cos(x) - x, 0, 1, dps=50, ctx=gmpy2)
+print(f"{x:.50g}")
+```
+
 ### ⏱ Benchmark results
 
 All bracketing solvers of mpmath on the 101 test problems of [ModAB_test.py](ModAB_test.py), at 30, 100, 300 and 1000 digits:
@@ -37,68 +46,101 @@ All bracketing solvers of mpmath on the 101 test problems of [ModAB_test.py](Mod
 * `anderson` - Anderson-Björck method (1973)
 * `ridder` - Ridder’s method (1979)
 * `brent` - Brent’s method (1973)
-* `modAB` - Modified Anderson-Björck method (Ganchovski & Traykov, 2023), the `ModAB` of mpmath today (master da32e879)
 * `RModAB` - the proposed rational ModAB, timed through `find_root_mp`
+* `RModAB, gmpy2` - RModAB on the numbers of gmpy2 instead of mpmath (`find_root_mp` with `ctx=gmpy2`), only in the time tables
 
-Every solver is driven as `findroot` drives it, with the same step cap for all (4·prec + 400) instead of each solver's maxsteps; counts are each solver's own evaluations. Illinois, Pegasus, Anderson and Ridder stop when `|f(x)| < tol`, the others when the bracket is below tol, so every root is checked the same way: a run **fails** unless f changes sign within `4·tol·max(1, |x|)` of the returned root. The failing solvers stop early, with a small residual but a wrong root, mostly on multiple roots and flat functions; that is why the evaluations are compared only on the problems that all solvers solve.
+Every solver is driven as `findroot` drives it, with the same step cap for all (4·prec + 400) instead of each solver's maxsteps; counts are each solver's own evaluations. Illinois, Pegasus, Anderson and Ridder stop when `|f(x)| < tol`, the others when the bracket is below tol, so every root is checked the same way: a run **fails** unless f changes sign within `4·tol·max(1, |x|)` of the returned root. The failing solvers stop early, with a small residual but a wrong root, mostly on multiple roots and flat functions; that is why the evaluations and times are compared only on the problems that all solvers solve.
 
 #### Evaluations on the problems all solvers solve (number of problems in brackets)
 
-| Digits | bisect | illinois | pegasus | anderson | ridder | brent | modAB | <mark>**RModAB**</mark> |
-|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 30 (76) | 8682 | 2598 | 2491 | 2669 | 2550 | 2682 | 1679 | <mark>**1573**</mark> |
-| 100 (78) | 26857 | 5762 | 5697 | 5798 | 5402 | 6019 | 3526 | <mark>**3392**</mark> |
-| 300 (78) | 77985 | 14472 | 14409 | 14520 | 12932 | 18156 | 8446 | <mark>**8224**</mark> |
-| 1000 (77) | 253669 | 44607 | 44817 | 45326 | 38898 | 57750 | 28476 | <mark>**27938**</mark> |
+| Digits | bisect | illinois | pegasus | anderson | ridder | brent | <mark>**RModAB**</mark> |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 30 (76) | 8682 | 2598 | 2491 | 2669 | 2550 | 2682 | <mark>**1573**</mark> |
+| 100 (78) | 26857 | 5762 | 5697 | 5798 | 5402 | 6019 | <mark>**3392**</mark> |
+| 300 (78) | 77985 | 14472 | 14409 | 14520 | 12932 | 18156 | <mark>**8224**</mark> |
+| 1000 (77) | 253669 | 44607 | 44817 | 45326 | 38898 | 57750 | <mark>**27938**</mark> |
 
 #### Evaluations relative to RModAB, on the problems all solvers solve
 
-| Digits | bisect | illinois | pegasus | anderson | ridder | brent | modAB | <mark>**RModAB**</mark> |
-|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 30 | 5.52x | 1.65x | 1.58x | 1.70x | 1.62x | 1.71x | 1.07x | <mark>**1.00x**</mark> |
-| 100 | 7.92x | 1.70x | 1.68x | 1.71x | 1.59x | 1.77x | 1.04x | <mark>**1.00x**</mark> |
-| 300 | 9.48x | 1.76x | 1.75x | 1.77x | 1.57x | 2.21x | 1.03x | <mark>**1.00x**</mark> |
-| 1000 | 9.08x | 1.60x | 1.60x | 1.62x | 1.39x | 2.07x | 1.02x | <mark>**1.00x**</mark> |
+| Digits | bisect | illinois | pegasus | anderson | ridder | brent | <mark>**RModAB**</mark> |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 30 | 5.52x | 1.65x | 1.58x | 1.70x | 1.62x | 1.71x | <mark>**1.00x**</mark> |
+| 100 | 7.92x | 1.70x | 1.68x | 1.71x | 1.59x | 1.77x | <mark>**1.00x**</mark> |
+| 300 | 9.48x | 1.76x | 1.75x | 1.77x | 1.57x | 2.21x | <mark>**1.00x**</mark> |
+| 1000 | 9.08x | 1.60x | 1.60x | 1.62x | 1.39x | 2.07x | <mark>**1.00x**</mark> |
 
 #### Failed problems, of 101 (f does not change sign within 4·tol of the returned root)
 
-| Digits | bisect | illinois | pegasus | anderson | ridder | brent | modAB | <mark>**RModAB**</mark> |
+| Digits | bisect | illinois | pegasus | anderson | ridder | brent | <mark>**RModAB**</mark> |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 30 | 0 | 17 | 16 | 23 | 17 | 0 | <mark>**0**</mark> |
+| 100 | 0 | 16 | 16 | 23 | 15 | 0 | <mark>**0**</mark> |
+| 300 | 0 | 18 | 16 | 23 | 14 | 0 | <mark>**0**</mark> |
+| 1000 | 0 | 16 | 16 | 23 | 16 | 0 | <mark>**0**</mark> |
+
+#### Time, s, on the problems all solvers solve (number of problems in brackets)
+
+| Digits | bisect | illinois | pegasus | anderson | ridder | brent | <mark>**RModAB**</mark> | RModAB, gmpy2 |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 30 | 0 | 17 | 16 | 23 | 17 | 0 | 0 | <mark>**0**</mark> |
-| 100 | 0 | 16 | 16 | 23 | 15 | 0 | 0 | <mark>**0**</mark> |
-| 300 | 0 | 18 | 16 | 23 | 14 | 0 | 0 | <mark>**0**</mark> |
-| 1000 | 0 | 16 | 16 | 23 | 16 | 0 | 0 | <mark>**0**</mark> |
+| 30 (76) | 0.247 | 0.091 | 0.088 | 0.099 | 0.087 | 0.146 | <mark>**0.068**</mark> | 0.014 |
+| 100 (78) | 0.858 | 0.219 | 0.217 | 0.247 | 0.192 | 0.357 | <mark>**0.141**</mark> | 0.032 |
+| 300 (78) | 2.997 | 0.606 | 0.580 | 0.641 | 0.522 | 1.188 | <mark>**0.346**</mark> | 0.107 |
+| 1000 (77) | 23.802 | 2.827 | 2.904 | 3.185 | 2.840 | 6.851 | <mark>**1.943**</mark> | 1.043 |
 
-#### Time, s (all 101 problems, including the evaluations of f)
+#### Time relative to RModAB, on the problems all solvers solve
 
-| Digits | bisect | illinois | pegasus | anderson | ridder | brent | modAB | <mark>**RModAB**</mark> |
+| Digits | bisect | illinois | pegasus | anderson | ridder | brent | <mark>**RModAB**</mark> | RModAB, gmpy2 |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 30 | 0.33 | 0.17 | 0.20 | 0.38 | 0.12 | 0.37 | 0.15 | <mark>**0.12**</mark> |
-| 100 | 1.06 | 0.39 | 0.47 | 1.02 | 0.28 | 1.09 | 0.31 | <mark>**0.27**</mark> |
-| 300 | 3.37 | 1.09 | 1.34 | 2.37 | 0.79 | 2.97 | 0.91 | <mark>**0.69**</mark> |
-| 1000 | 27.64 | 5.79 | 7.83 | 12.72 | 5.09 | 20.66 | 6.47 | <mark>**5.38**</mark> |
+| 30 | 3.63x | 1.34x | 1.29x | 1.46x | 1.28x | 2.15x | <mark>**1.00x**</mark> | 0.21x |
+| 100 | 6.09x | 1.55x | 1.54x | 1.75x | 1.36x | 2.53x | <mark>**1.00x**</mark> | 0.23x |
+| 300 | 8.66x | 1.75x | 1.68x | 1.85x | 1.51x | 3.43x | <mark>**1.00x**</mark> | 0.31x |
+| 1000 | 12.25x | 1.45x | 1.49x | 1.64x | 1.46x | 3.53x | <mark>**1.00x**</mark> | 0.54x |
 
-Ridder is as fast at 30 digits and faster at 1000 digits only because it stops early, with a wrong root, on its 14–17 failed problems.
+#### Time, s, all 101 problems
+
+| Digits | bisect | illinois | pegasus | anderson | ridder | brent | <mark>**RModAB**</mark> | RModAB, gmpy2 |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 30 | 0.313 | 0.165 | 0.186 | 0.393 | 0.125 | 0.344 | <mark>**0.114**</mark> | 0.023 |
+| 100 | 1.039 | 0.407 | 0.486 | 0.940 | 0.296 | 0.964 | <mark>**0.269**</mark> | 0.061 |
+| 300 | 3.559 | 1.168 | 1.410 | 2.515 | 0.851 | 3.119 | <mark>**0.738**</mark> | 0.232 |
+| 1000 | 27.229 | 5.935 | 7.999 | 12.643 | 4.865 | 17.905 | <mark>**4.669**</mark> | 2.449 |
+
+All solvers run on the numbers of mpmath. *RModAB, gmpy2* is RModAB on the numbers of gmpy2 (`ctx=gmpy2`), with the same evaluations, so what it gains over RModAB comes from the library. All times include the evaluations of f. The last table includes the failed runs, which return an unconverged root and usually stop early, so it favours Illinois, Pegasus, Anderson and Ridder: use the two tables above it to compare the solvers.
+
+RModAB is timed through `find_root_mp`, which does the same steps in less time than the `ModAB` class. As a solver of `findroot`, driven like the others, the class takes 0.101 s at 30 digits, 0.211 s at 100 digits, 0.490 s at 300 digits and 2.404 s at 1000 digits on the problems all solvers solve.
+
+#### gmpy2 instead of mpmath (`ctx=gmpy2`)
+
+`find_root_mp` on all 101 problems, best of 3 runs. *Same* counts the problems with the same evaluations and the same root to the last bit:
+
+| Digits | Evals mpmath | Evals gmpy2 | Same | mpmath, s | gmpy2, s | Ratio |
+|---:|---:|---:|---:|---:|---:|---:|
+| 15 | 2218 | 2218 | 101 of 101 | 0.0735 | 0.0148 | 5.0 |
+| 30 | 3294 | 3294 | 101 of 101 | 0.1059 | 0.0208 | 5.1 |
+| 100 | 8031 | 8031 | 101 of 101 | 0.2519 | 0.0603 | 4.2 |
+| 300 | 21204 | 21204 | 101 of 101 | 0.6903 | 0.2270 | 3.0 |
+| 1000 | 70111 | 70111 | 101 of 101 | 4.4739 | 2.4883 | 1.8 |
 
 #### Old vs new ModAB
 
-| Digits | Evaluations, old | Evaluations, new | Change | Superlinear (≈80 problems) | Bisection-bound (≈20) | Time old, s | Time new, s | Change |
-|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 30 | 3487 | **3294** | -5.5 % | -12.4 % | -1.8 % | 0.133 | **0.099** | -26 % |
-| 100 | 8330 | **8031** | -3.6 % | -11.0 % | -2.0 % | 0.311 | **0.245** | -21 % |
-| 300 | 21830 | **21204** | -2.9 % | -10.9 % | -2.2 % | 0.986 | **0.672** | -32 % |
-| 1000 | 72055 | **70111** | -2.7 % | -8.9 % | -2.5 % | 5.621 | **4.579** | -19 % |
+| Digits | Evaluations, old | Evaluations, new | Change | Superlinear (≈80 problems) | Bisection-bound (≈20) | Time old, s | Time new, s | Change | Time new, gmpy2, s |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 30 | 3487 | **3294** | -5.5 % | -12.4 % | -1.8 % | 0.132 | **0.104** | -21 % | 0.022 |
+| 100 | 8330 | **8031** | -3.6 % | -11.0 % | -2.0 % | 0.327 | **0.253** | -23 % | 0.061 |
+| 300 | 21830 | **21204** | -2.9 % | -10.9 % | -2.2 % | 0.947 | **0.702** | -26 % | 0.232 |
+| 1000 | 72055 | **70111** | -2.7 % | -8.9 % | -2.5 % | 5.475 | **4.533** | -17 % | 2.471 |
 
 #### Notes:
 
-Last Run on: 17.12.2026  
+Last Run on: 22.12.2026  
 Intel(R) Core(TM) i7-1065G7 CPU @ 1.30GHz  
 Windows 11  
-Python Version: 3.14.7  
+Python Version: 3.14.11  
 mpmath Version: 1.5.0a2.dev39+g7783b37e7, backend: gmpy (gmpy2)  
 Precision: the solvers work at the given digits + 20 bits; tol = eps·2^10; step cap 4·prec + 400  
-modAB: `ModAB` of mpmath master (da32e879)  
-RModAB: `modab_rational.py`, the proposed rational ModAB, timed through `find_root_mp`
+RModAB: `modab_rational.py`, the proposed rational ModAB, timed through `find_root_mp`  
+RModAB, gmpy2: the same with `ctx=gmpy2`, on gmpy2 2.3.2 (MPFR 4.2.2), with f written with the functions of gmpy2  
+Old ModAB: `ModAB` of mpmath master (da32e879)
 
 Detailed results: [Benchmark-all-solvers.md](Benchmark-all-solvers.md), [Benchmark-old-vs-new.md](Benchmark-old-vs-new.md), and [Benchmark-all-solvers-maxsteps10000.md](Benchmark-all-solvers-maxsteps10000.md) with a fixed maxsteps = 10000 for all solvers, where the picture is the same: the solvers that fail stop on a small residual, not for lack of steps. [../BenchmarkResultsMpmath.md](../BenchmarkResultsMpmath.md) has the 30-digit run per problem in the format of the SciPy benchmark.
 
@@ -132,20 +174,22 @@ mpf still rounds, so the rounding guards stay: the clamp of a step to the bracke
 
 | File | What it is |
 |---|---|
-| [modab_rational.py](modab_rational.py) | The proposed `ModAB` class and its helpers, identical to the pull request, and after them `find_root_mp` and `get_evaluation_count_mp` (the same as in pymodab). |
+| [modab_rational.py](modab_rational.py) | The proposed `ModAB` class and its helpers, identical to the pull request, and after them `find_root_mp` and `get_evaluation_count_mp` with its gmpy2 backend (the same as in pymodab). |
 | [modab_old.py](modab_old.py) | `ModAB` as in mpmath master (da32e879), for comparison. |
 | [mpmath_modab.patch](mpmath_modab.patch) | The pull request as a patch against mpmath master (da32e879): `mpmath/calculus/optimization.py` and the tests in `mpmath/tests/test_rootfinding.py`, which use only `findroot` and cover every changed line, as mpmath's CI requires. Apply with `git apply`. |
 | [ref_rmodab.py](ref_rmodab.py) | Line-by-line float port of `RModAB.cs`, used as the reference. |
 | [compare_with_csharp.py](compare_with_csharp.py) | The port against the C# reference: step formulas, exactness on the models, whole runs in doubles. |
 | [bench_common.py](bench_common.py) | Shared driver and grading for the benchmarks. |
 | [bench_old_vs_new.py](bench_old_vs_new.py) | Old vs new ModAB. |
-| [bench_all_solvers.py](bench_all_solvers.py) | All bracketing solvers of mpmath; `--maxsteps N` for a fixed maxsteps. |
+| [bench_all_solvers.py](bench_all_solvers.py) | All bracketing solvers of mpmath and RModAB; `--maxsteps N` for a fixed maxsteps. |
+| [compare_gmpy2.py](compare_gmpy2.py) | `find_root_mp` on gmpy2 against mpmath: roots, evaluations and times, in [Compare-with-gmpy2.md](Compare-with-gmpy2.md). |
 | [ModAB_test.py](ModAB_test.py) | The 101 test problems. |
 
-To reproduce, run from this folder with mpmath installed (`pip install mpmath`, optionally `gmpy2`, which makes mpmath faster; the reports name the version and backend they were made with). The 1000-digit runs take a few minutes, mostly in Bisection and Brent:
+To reproduce, run from this folder with mpmath installed (`pip install mpmath`, optionally `gmpy2`, which makes mpmath faster and adds the gmpy2 times; the reports name the version and backend they were made with). The 1000-digit runs take a few minutes, mostly in Bisection and Brent:
 
 ```sh
 python compare_with_csharp.py > Compare-with-CSharp.md
+python compare_gmpy2.py 15 30 100 300 1000 > Compare-with-gmpy2.md
 python bench_old_vs_new.py 30 100 300 1000 > Benchmark-old-vs-new.md
 python bench_all_solvers.py 30 100 300 1000 > Benchmark-all-solvers.md
 python bench_all_solvers.py --maxsteps 10000 30 100 300 1000 > Benchmark-all-solvers-maxsteps10000.md

@@ -9,7 +9,7 @@ import sys
 import time
 import mpmath
 from mpmath import mp
-from bench_common import solve, step_cap, mpf
+from bench_common import solve, step_cap, mpf, gmpy2, gmpy2_problems, solve_gmpy2
 from ModAB_test import all_problems
 import modab_old, modab_rational
 
@@ -29,6 +29,11 @@ def run(dps):
         if (modab_rational.get_evaluation_count_mp() != n['n']
                 or x != +n['x']):
             mismatch.append(p.name)
+    rows_g = []
+    if gmpy2:
+        rows_g = [solve_gmpy2(modab_rational.find_root_mp,
+                              modab_rational.get_evaluation_count_mp, p, n)
+                  for p, (_, _, n) in zip(gmpy2_problems(), rows)]
     solver_prec = mp.prec + 20
 
     def status(r):
@@ -63,14 +68,25 @@ def run(dps):
           f"Solved: old {n_ok[0]}, new {n_ok[1]}. "
           f"More steps than the default maxsteps: old {n_over[0]}, new {n_over[1]}.\n")
     t_old = sum(o['t'] for _, o, _ in rows)
-    print("| time, s | old | new |")
-    print("|---|---:|---:|")
-    print(f"| all 101 | {t_old:.3f} | {t_fast:.3f} |\n")
+    if gmpy2:
+        t_g = sum(r['t'] for r in rows_g)
+        print("| time, s | old | new | new, gmpy2 |")
+        print("|---|---:|---:|---:|")
+        print(f"| all 101 | {t_old:.3f} | {t_fast:.3f} | {t_g:.3f} |\n")
+    else:
+        print("| time, s | old | new |")
+        print("|---|---:|---:|")
+        print(f"| all 101 | {t_old:.3f} | {t_fast:.3f} |\n")
     if mismatch:
         print(f"`find_root_mp` differs from the new ModAB on: {', '.join(mismatch)}.\n")
     else:
         print("`find_root_mp` gives the same root and evaluations as the new ModAB "
               "on all 101 problems.\n")
+    if gmpy2:
+        differ = [f"{p.name} ({r['n']} evaluations, {r['status']})"
+                  for p, r in zip(all_problems, rows_g) if not r['same']]
+        print("On gmpy2 the root and the evaluations are the same " +
+              (f"except on: {', '.join(differ)}.\n" if differ else "on all 101 problems.\n"))
     print("<details><summary>Per problem</summary>\n")
     print("| func | old | new | diff | notes |")
     print("|---|---:|---:|---:|---|")
@@ -103,6 +119,10 @@ if __name__ == '__main__':
     print("Times include the evaluations of f. The new ModAB is timed through")
     print("`modab_rational.find_root_mp`, which does the steps on the raw mpf values and")
     print("gives the same root and evaluations as the `ModAB` class (checked below).\n")
+    if gmpy2:
+        print("*new, gmpy2* is `modab_rational.find_root_mp` with `ctx=gmpy2`: the same solver")
+        print(f"on the MPFR numbers of gmpy2 {gmpy2.version()} ({gmpy2.mpfr_version()}), with f written with")
+        print("the functions of gmpy2.\n")
     print(f"mpmath {mpmath.__version__}, backend: {mpmath.libmp.BACKEND}, "
           f"Python {sys.version.split()[0]}.\n")
     for d in digits:

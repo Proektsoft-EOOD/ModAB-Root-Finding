@@ -8,7 +8,9 @@ Usage: python RootBenchmarkMpmath.py [digits] [iterations] > BenchmarkResultsMpm
 Every solver is driven as mpmath.findroot drives it: precision + 20 bits,
 tol = eps*2**10, stop when the error estimate is below tol*max(1, |x|), with
 the same step cap for all, 4*prec + 400, instead of each solver's maxsteps.
-RModAB is pymodab.find_root_mp, which does the same. Evaluations are the
+RModAB is pymodab.find_root_mp, which does the same. All run on the
+numbers of mpmath; the time tables have one more column, "with gmpy2", for RModAB
+with ctx=gmpy2, if gmpy2 is installed. Evaluations are the
 solver's own calls to f (findroot evaluates f once more for its own checks).
 Illinois, Pegasus, Anderson and Ridder stop when |f(x)| < tol, the others
 when the bracket is below tol, so every root is checked the same way: f must
@@ -29,9 +31,8 @@ from mpmath import mp, mpf
 import mpmath.calculus.optimization as opt
 import pymodab
 from pymodab import find_root_mp, get_evaluation_count_mp
-from bench_common import solve, step_cap
+from bench_common import solve, step_cap, gmpy2, gmpy2_problems, solve_gmpy2
 from ModAB_test import all_problems
-import modab_old
 
 # RModAB must be last for the relative-factor rows
 solvers = [
@@ -41,11 +42,11 @@ solvers = [
     ("anderson", opt.Anderson),
     ("ridder", opt.Ridder),
     ("brent", opt.Brent),
-    ("modAB", modab_old.ModAB),
     ("RModAB", None),
 ]
 NAMES = [name for name, _ in solvers]
 MODAB_IDX = len(solvers) - 1
+TIME_NAMES = NAMES + (["with gmpy2"] if gmpy2 else [])  # columns of the time tables
 
 
 def drive(cls, p, cap):
@@ -86,7 +87,7 @@ def stats_block(data, col_w, *, integer_vals, failed=None):
     stats = {}
     for stat in ("avg", "median", "min", "max"):
         row = []
-        for j in range(len(NAMES)):
+        for j in range(len(data[0])):
             vals = sorted(data[i][j] for i in range(len(data)))
             if stat == "avg":
                 row.append(sum(vals) / len(vals))
@@ -108,6 +109,11 @@ def stats_block(data, col_w, *, integer_vals, failed=None):
     print()
 
 
+def header(names, col_w):
+    print(f"{'Func':>6}| " + "| ".join(f"{name:>{col_w}}" for name in names) + "|")
+    print("----- |" + " ------: |" * len(names))
+
+
 def common_block(counts, times, ok, col_w=8):
     """Evaluations and times summed over the problems that all solvers solve.
 
@@ -118,12 +124,13 @@ def common_block(counts, times, ok, col_w=8):
     common = [i for i in range(len(ok)) if all(ok[i])]
     print(f"Problems all solvers solve ({len(common)} of {len(ok)})")
     print("===")
-    print(f"{'Func':>6}| " + "| ".join(f"{name:>{col_w}}" for name in NAMES) + "|")
-    print("----- |" + " ------: |" * len(NAMES))
+    header(NAMES, col_w)
     evals = [sum(counts[i][j] for i in common) for j in range(len(NAMES))]
-    ms = [sum(times[i][j] for i in common) for j in range(len(NAMES))]
+    ms = [sum(times[i][j] for i in common) for j in range(len(TIME_NAMES))]
     print(f"{'EVALS':>6}| " + "".join(f"{int(v):>{col_w}}| " for v in evals))
     print(f"{'FACTOR':>6}| " + "".join(f"{v / evals[MODAB_IDX]:>{col_w - 1}.3f}x| " for v in evals))
+    print()
+    header(TIME_NAMES, col_w)
     print(f"{'TIME':>6}| " + "".join(f"{v:>{col_w}.2f}| " for v in ms))
     print(f"{'FACTOR':>6}| " + "".join(f"{v / ms[MODAB_IDX]:>{col_w - 1}.3f}x| " for v in ms))
     print()
@@ -148,6 +155,14 @@ def run(dps, iterations):
     separator = "----- |" + " ------: |" * len(solvers)
 
     res = [[run_one(cls, p, cap) for _, cls in solvers] for p in all_problems]
+    problems_g = gmpy2_problems() if gmpy2 else [None]*len(all_problems)
+    if gmpy2:
+        for row, pg in zip(res, problems_g):
+            x, n, status = row[MODAB_IDX]
+            r = solve_gmpy2(find_root_mp, get_evaluation_count_mp, pg,
+                            dict(x=x, n=n, status=status))
+            if not r['same']:
+                print(f"ctx=gmpy2 differs from mpmath on {pg.name}", file=sys.stderr)
     failed = [sum(res[i][j][2] != 'ok' for i in range(len(all_problems)))
               for j in range(len(solvers))]
 
@@ -191,26 +206,37 @@ def run(dps, iterations):
 
     print(f"Execution times  (ms per problem, {iterations} iterations)")
     print("===")
-    print(f"{'Func':>6}| " + "| ".join(f"{name:>{cnt_w}}" for name in NAMES) + "|")
-    print(separator)
+    header(TIME_NAMES, cnt_w)
     times = []
-    for p in all_problems:
+    for p, pg in zip(all_problems, problems_g):
         row = []
-        for name, cls in solvers:
+        for name, cls in solvers + ([("gmpy2", None)] if gmpy2 else []):
             start = time.perf_counter()
             for _ in range(iterations):
-                if cls is None:
+                if name == "gmpy2":
+                    find_root_mp(pg.f, pg.a, pg.b, dps=dps, ctx=gmpy2)
+                elif cls is None:
                     find_root_mp(p.f, p.a, p.b)
                 else:
                     drive(cls, p, cap)
             row.append((time.perf_counter() - start) * 1000)
         times.append(row)
         print(f"{p.name:>6}| " + "".join(f"{t:>{cnt_w}.2f}| " for t in row))
-    print(f"{'SUM':>6}| " + "".join(f"{sum(t[j] for t in times):>{cnt_w}.2f}| " for j in range(len(NAMES))))
+    print(f"{'SUM':>6}| " + "".join(f"{sum(t[j] for t in times):>{cnt_w}.2f}| " for j in range(len(TIME_NAMES))))
     stats_block(times, cnt_w, integer_vals=False)
 
     ok = [[status == 'ok' for _, _, status in row] for row in res]
     common_block(counts, times, ok, cnt_w)
+    import modab_rational
+    common = [p for p, row in zip(all_problems, ok) if all(row)]
+    start = time.perf_counter()
+    for p in common:
+        for _ in range(iterations):
+            drive(modab_rational.ModAB, p, cap)
+    t = (time.perf_counter() - start) * 1000
+    print("As a solver of `findroot` (the `ModAB` class, driven like the others), instead of through `find_root_mp`, "
+          f"RModAB takes {t:.2f} ms on these problems.")
+    print()
 
     print("#### Notes:\n")
     print(f"Last Run on: {time.strftime('%d.%m.%Y')}  ")
@@ -220,8 +246,11 @@ def run(dps, iterations):
     print(f"mpmath Version: {mpmath.__version__}, backend: {mpmath.libmp.BACKEND}  ")
     print(f"Precision: {dps} digits, solvers work at {mp.prec + 20} bits; "
           f"tol = eps·2^10, step cap 4·prec + 400 = {cap}  ")
-    print("modAB: ModAB of mpmath master (da32e879), the Modified Anderson-Björck method before the rational step  ")
-    print(f"RModAB: pymodab {pymodab.__version__} `find_root_mp`, the rational modab (RModAB) with the 4-point rational step, on mpmath")
+    print(f"RModAB: pymodab {pymodab.__version__} `find_root_mp`, the rational modab (RModAB) with the 4-point rational step, " +
+          "on mpmath" + ("  " if gmpy2 else ""))
+    if gmpy2:
+        print(f"with gmpy2: the time of RModAB with `ctx=gmpy2`, on the numbers of gmpy2 {gmpy2.version()} ({gmpy2.mpfr_version()}), "
+              "with f written with the functions of gmpy2; the roots and evaluations are the same")
 
 
 if __name__ == "__main__":
@@ -239,14 +268,15 @@ if __name__ == "__main__":
     print("* `anderson` - Anderson-Björck method (1973)")
     print("* `ridder` - Ridder’s method (1979)")
     print("* `brent` - Brent’s method (1973)")
-    print("* `modAB` - Modified Anderson-Björck method (Ganchovski & Traykov, 2023), as in mpmath")
     print("* `RModAB` - Rational Modified Anderson-Björck method (Ganchovski & Traykov, 2023; improved 2026 by L.Tomov and N.Ganchovski), pymodab `find_root_mp`")
+    if gmpy2:
+        print("* `with gmpy2` - RModAB with `ctx=gmpy2`, on the numbers of gmpy2 instead of mpmath, only in the time tables")
     print()
-    print("All solvers are driven as `mpmath.findroot` drives them: precision + 20 bits, tol = eps·2^10, stop when the error "
+    print("All solvers run on the numbers of mpmath and are driven as `mpmath.findroot` drives them: precision + 20 bits, tol = eps·2^10, stop when the error "
           "estimate is below tol·max(1, |x|), with the same step cap for all (4·prec + 400) instead of each solver's maxsteps. "
           "Evaluations are each solver's own calls to f. Illinois, Pegasus, Anderson and Ridder stop when |f(x)| < tol, the others when "
           "the bracket is below tol, so every root is checked the same way: it counts as **failed** (F) unless f changes sign within "
           "4·tol·max(1, |x|) of it. A failed run usually stops early, with few evaluations, so the evaluation and time statistics "
-          "favour the solvers with failures; the last table compares the solvers only on the problems that all of them solve.")
+          "favour the solvers with failures; the last two tables compare the solvers only on the problems that all of them solve.")
     print()
     run(dps, iterations)
