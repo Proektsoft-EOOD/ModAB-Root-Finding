@@ -49,7 +49,10 @@ namespace Root.Benchmark
                     var evals = Solver.EvaluationCount;
                     if (p.Roots.Length == 0)
                         returnCode = Solver.ReturnCode.Invalid;
-                    else if (returnCode == Solver.ReturnCode.Success && !p.IsRoot(root, tol))
+                    // A root is accepted within the tolerance the solvers stop at, aTol + rTol·|x|.
+                    // An absolute 1e-14 was stricter than that for |x| > 0 and flagged results
+                    // within it as false convergence (f05 and f89 for Ridders).
+                    else if (returnCode == Solver.ReturnCode.Success && !p.IsRoot(root, tol + tol * Math.Abs(root)))
                     {
                         returnCode = Solver.ReturnCode.FalseConvergence;
                         evals = Solver.MaxIterations + 2;
