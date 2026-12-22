@@ -189,36 +189,38 @@ The modAB algorithm is benchmarked against the available algorithms in Python/Sc
 
 #### Function evaluations
 
-  Func|   bisect|   brentq|   brenth|   ridder|   chandr| cybrentq| modAB_ct| <mark>**RModAB**</mark>|
------ | ------: | ------: | ------: | ------: | ------: | ------: | ------: | ------: |
-   SUM|     4883|     2810|     2769|     3425|     2112|     2810|     1993| <mark>**1842**</mark>| 
-   AVG|       48|       28|       27|       34|       21|       28|       20| <mark>**18**</mark>| 
-MEDIAN|       49|       13|       12|       16|       12|       13|       13| <mark>**11**</mark>| 
-   MIN|        3|        4|        4|        3|        3|        4|        3| <mark>**3**</mark>| 
-   MAX|       53|      102|      102|      202|       70|      102|       78| <mark>**56**</mark>| 
-FACTOR|   2.651x|   1.526x|   1.503x|   1.859x|   1.147x|   1.526x|   1.082x| <mark>**1.000x**</mark>| 
+  Func|   bisect|   brentq|   brenth|   ridder|  toms748|   chandr| cybrentq| modAB_ct| <mark>**RModAB**</mark>|
+----- | ------: | ------: | ------: | ------: | ------: | ------: | ------: | ------: | ------: |
+   SUM|     4883|     2810|     2769|     3425|     3011|     2112|     2810|     1993| <mark>**1842**</mark>| 
+   AVG|       48|       28|       27|       34|       30|       21|       28|       20| <mark>**18**</mark>| 
+MEDIAN|       49|       13|       12|       16|       14|       12|       13|       13| <mark>**11**</mark>| 
+   MIN|        3|        4|        4|        3|        5|        3|        4|        3| <mark>**3**</mark>| 
+   MAX|       53|      102|      102|      202|      141|       70|      102|       78| <mark>**56**</mark>| 
+FACTOR|   2.651x|   1.526x|   1.503x|   1.859x|   1.651x|   1.147x|   1.526x|   1.082x| <mark>**1.000x**</mark>| 
 
 #### Execution times  (ms per problem, 200 iterations)
 
-  Func|   bisect|   brentq|   brenth|   ridder|   chandr| cybrentq| modAB_ct| <mark>**RModAB**</mark>|
------ | ------: | ------: | ------: | ------: | ------: | ------: | ------: | ------: |
-   SUM|  1303.85|   791.93|   772.24|   923.24| 53644.78|   110.69|   166.43| <mark>**80.17**</mark>| 
-   AVG|  12.9094|   7.8409|   7.6459|   9.1410| 531.1364|   1.0960|   1.6478| <mark>**0.7937**</mark>| 
-MEDIAN|  13.1224|   4.0630|   4.0778|   5.0796| 306.8648|   0.6165|   1.2839| <mark>**0.6142**</mark>| 
-   MIN|   1.4222|   1.5422|   1.8839|   1.4045|  66.5092|   0.2350|   0.5485| <mark>**0.1640**</mark>| 
-   MAX|  15.9013|  29.5304|  29.3203|  51.3805|1828.4041|   5.8780|   4.4759| <mark>**2.7698**</mark>| 
-FACTOR|  16.264x|   9.879x|   9.633x|  11.516x| 669.163x|   1.381x|   2.076x| <mark>**1.000x**</mark>| 
+  Func|   bisect|   brentq|   brenth|   ridder|  toms748|   chandr| cybrentq| modAB_ct| <mark>**RModAB**</mark>|
+----- | ------: | ------: | ------: | ------: | ------: | ------: | ------: | ------: | ------: |
+   SUM|  1399.93|   862.00|   840.77|   986.81| 33112.25| 58654.08|   115.15|   172.28| <mark>**85.39**</mark>| 
+   AVG|  13.8607|   8.5346|   8.3245|   9.7704| 331.1225| 580.7334|   1.1401|   1.7058| <mark>**0.8454**</mark>| 
+MEDIAN|  14.0051|   4.3078|   4.2654|   5.2955| 176.2688| 339.8156|   0.6417|   1.3121| <mark>**0.6249**</mark>| 
+   MIN|   1.2119|   1.7921|   1.8417|   1.3900|  22.7836|  69.0940|   0.2199|   0.5370| <mark>**0.1630**</mark>| 
+   MAX|  17.1047|  40.4887|  39.0524|  53.7373| 1413.6930| 1990.1064|   5.9775|   4.6637| <mark>**3.1444**</mark>| 
+FACTOR|  16.395x|  10.095x|   9.847x|  11.557x| 391.671x| 686.925x|   1.349x|   2.018x| <mark>**1.000x**</mark>| 
 #### Notes:  
 
-Last Run on: 12.12.2026  
+Last Run on: 22.12.2026  
 Intel(R) Core(TM) i7-1065G7 CPU @ 1.30GHz (1.50 GHz) with 16.0 GB RAM  
 Windows 11 Home  
-Python Version: 3.14.7  
+Python Version: 3.14.11  
 numpy Version: 2.4.6  
 scipy Version: 1.18.0  
 cybrentq Version: 0.1.5 - by Gledis Caushaj (https://github.com/gledi-ai/cybrentq)  
 modAB_ct: pymodab version 1.0.5 from PyPI - the previous implementation with ctypes  
-RModAB: pymodab version 1.2.4 - the latest implementation, rational modab (RModAB), as native C extension  
+RModAB: pymodab version 1.2.6 - the latest implementation, rational modab (RModAB), as native C extension  
+toms748: fails on f100 (ERR), since it raises an error when f is not finite at an endpoint, and f(0) = −∞. Its sum and factor cover the other 100 problems  
+toms748 and chandr are implemented in Python and the other methods in C or Cython, so their execution times are mostly interpreter overhead  
 
 ### Benchmark results: mpmath
 

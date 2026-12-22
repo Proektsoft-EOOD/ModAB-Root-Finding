@@ -9,7 +9,7 @@ from cybrentq import brentq as cy_brentq
 from dataclasses import dataclass
 from typing import Callable
 import numpy as np
-from scipy.optimize import bisect as sp_bisect, brentq, brenth, ridder as sp_ridder, elementwise
+from scipy.optimize import bisect as sp_bisect, brentq, brenth, ridder as sp_ridder, toms748, elementwise
 
 # Function-call counting wrapper
 class CountedFunc:
@@ -56,6 +56,7 @@ scipy_bisect = make_scipy_solver(sp_bisect, "sp_bisect")
 scipy_brentq = make_scipy_solver(brentq,    "sp_brentq")
 scipy_brenth = make_scipy_solver(brenth,    "sp_brenth")
 scipy_ridder = make_scipy_solver(sp_ridder, "sp_ridder")
+scipy_toms748 = make_scipy_solver(toms748, "sp_toms748")
 scipy_chandrupatla = wrap_find_root()
 
 def cybrentq_solver(f, a, b, precision=1e-14):
@@ -250,6 +251,7 @@ solvers = [
     ("brentq", scipy_brentq),
     ("brenth", scipy_brenth),
     ("ridder", scipy_ridder),
+    ("toms748", scipy_toms748),
     ("chandr", scipy_chandrupatla),
     ("cybrentq", cybrentq_solver),
     ("modAB_ct", mod_ab_ctypes),
@@ -316,6 +318,14 @@ def _print_stats_block(data, col_w, solver_names, *, integer_vals=False):
     print(line)
     print()
 
+def checked_solve(solver, f, p, eps):
+    """Run a solver and raise if it failed. The wrappers above return NaN on failure, and
+    the few evaluations made before it must not count as a solved problem."""
+    root = solver(f, p.a, p.b, eps)
+    if math.isnan(root):
+        raise ArithmeticError(f"no root found for {p.name}")
+    return root
+
 def run():
     eps = 1e-14
     col_w = 22  # column width for results / function-value tables
@@ -332,7 +342,7 @@ def run():
         for name, solver in solvers:
             cf = CountedFunc(p.f)
             try:
-                result = solver(cf, p.a, p.b, eps)
+                result = checked_solve(solver, cf, p, eps)
                 line += f"{result:>{col_w}.15g}| "
             except Exception:
                 line += f"{'ERR':>{col_w}}| "
@@ -351,7 +361,7 @@ def run():
         for name, solver in solvers:
             cf = CountedFunc(p.f)
             try:
-                result = solver(cf, p.a, p.b, eps)
+                result = checked_solve(solver, cf, p, eps)
                 fv = abs(cf(result))
                 row.append(fv)
                 line += f"{cf(result):>{col_w}.15g}| "
@@ -375,7 +385,7 @@ def run():
         for j, (name, solver) in enumerate(solvers):
             cf = CountedFunc(p.f)
             try:
-                solver(cf, p.a, p.b, eps)
+                checked_solve(solver, cf, p, eps)
                 totals[j] += cf.count
                 row.append(float(cf.count))
                 line += f"{cf.count:>{cnt_w}}| "
@@ -402,10 +412,14 @@ def run():
     print(separator)
     time_data = []
     total_time = [0.0] * len(solvers)
-    for p in all_problems:
+    for i, p in enumerate(all_problems):
         line = f"{p.name:>6}| "
         row = []
         for j, (name, solver) in enumerate(solvers):
+            if math.isnan(count_data[i][j]):  # failed above, there is nothing to time
+                row.append(float('nan'))
+                line += f"{'ERR':>{cnt_w}}| "
+                continue
             start = time.perf_counter()
             for _ in range(iterations):
                 try:
