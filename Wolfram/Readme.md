@@ -38,7 +38,7 @@ To run the benchmark: `wolframscript -file Benchmark.wl`, or evaluate `Benchmark
 Methods:
 * `RModAB` - the rational Modified Anderson-Björck method, `RModAB.wl`, xtol = 1e-14, ytol = 0
 * `Brent` - `FindRoot[f[x], {x, a, b}, Method -> "Brent"]`
-* `Automatic` - `FindRoot[f[x], {x, a, b}]`: the method FindRoot picks for two starting values
+* `Automatic` - `FindRoot[f[x], {x, a, b}]`: the method FindRoot picks for two starting values (default is Brent)
 * `Secant` - `FindRoot[f[x], {x, a, b}, Method -> "Secant"]`
 * `Newton` - `FindRoot[f[x], {x, (a + b)/2}, Method -> "Newton"]`
 * `ACNewton` - `FindRoot[f[x], {x, (a + b)/2}, Method -> "AffineCovariantNewton"]`
@@ -47,36 +47,38 @@ FindRoot runs with `AccuracyGoal -> 14`, `PrecisionGoal -> 14` and `MaxIteration
 
 #### Function evaluations
 
-| | <mark>**RModAB**</mark> | Brent | Automatic | Secant | Newton | ACNewton |
-|---|---:|---:|---:|---:|---:|---:|
-| All 101 problems | <mark>**1845**</mark> | 4130 | 4130 | 21928 | 25241 | 10304 |
-| The 99 problems RModAB and Brent both solve | <mark>**1749**</mark> | 4066 | 4066 | 20922 | 23579 | 8501 |
-| The 56 problems all methods solve | <mark>**554**</mark> | 689 | 689 | 1289 | 1305 | 2694 |
-| Relative to RModAB, on those 56 | <mark>**1.00×**</mark> | 1.24× | 1.24× | 2.33× | 2.36× | 4.86× |
+| | <mark>**RModAB**</mark> | Brent* |  Secant | Newton | ACNewton |
+|---|---:|---:|---:|---:|---:|
+| All 101 problems | <mark>**1845**</mark> | 4130 | 21928 | 25241 | 10304 |
+| The 99 problems RModAB and Brent both solve | <mark>**1749**</mark> | 4066 | 20922 | 23579 | 8501 |
+| The 56 problems all methods solve | <mark>**554**</mark> | 689 | 1289 | 1305 | 2694 |
+| Relative to RModAB, on those 56 | <mark>**1.00×**</mark> | 1.24× | 2.33× | 2.36× | 4.86× |
+
+*Automatic
 
 #### Results, of 101
 
-| | <mark>**RModAB**</mark> | Brent | Automatic | Secant | Newton | ACNewton |
-|---|---:|---:|---:|---:|---:|---:|
-| ok | <mark>**101**</mark> | 99 | 99 | 71 | 69 | 77 |
-| root outside the bracket | <mark>**0**</mark> | 0 | 0 | 7 | 1 | 1 |
-| failed | <mark>**0**</mark> | 2 | 2 | 23 | 31 | 23 |
+| | <mark>**RModAB**</mark> | Brent | Secant | Newton | ACNewton |
+|---|---:|---:|---:|---:|---:|
+| ok | <mark>**101**</mark> | 99 | 71 | 69 | 77 |
+| root outside the bracket | <mark>**0**</mark> | 0 | 7 | 1 | 1 |
+| failed | <mark>**0**</mark> | 2 | 23 | 31 | 23 |
 
 #### RModAB vs each method, on the problems both solve
 
 Each column compares RModAB with one method, on the problems that both solve. The Brent column is RModAB vs Brent on the 99 problems that both solve.
 
-| | Brent | Automatic | Secant | Newton | ACNewton |
-|---|---:|---:|---:|---:|---:|
-| Problems that both solve | 99 | 99 | 71 | 69 | 77 |
-| Evaluations, RModAB | <mark>**1749**</mark> | <mark>**1749**</mark> | <mark>**1125**</mark> | <mark>**772**</mark> | <mark>**1205**</mark> |
-| Evaluations, respective method | 4066 | 4066 | 3226 | 2272 | 4389 |
-| Method relative to RModAB | 2.32× | 2.32× | 2.87× | 2.94× | 3.64× |
-| Average per problem, RModAB | <mark>**17.67**</mark> | <mark>**17.67**</mark> | <mark>**15.85**</mark> | <mark>**11.19**</mark> | <mark>**15.65**</mark> |
-| Average per problem, method | 41.07 | 41.07 | 45.44 | 32.93 | 57.00 |
-| RModAB needs fewer | 79 | 79 | 71 | 67 | 65 |
-| Same | 9 | 9 | 0 | 0 | 3 |
-| Method needs fewer | 11 | 11 | 0 | 2 | 9 |
+| | Brent | Secant | Newton | ACNewton |
+|---|---:|---:|---:|---:|
+| Problems that both solve | 99 | 71 | 69 | 77 |
+| Evaluations, RModAB | <mark>**1749**</mark> | <mark>**1125**</mark> | <mark>**772**</mark> | <mark>**1205**</mark> |
+| Evaluations, respective method | 4066 | 3226 | 2272 | 4389 |
+| Method relative to RModAB | 2.32× | 2.87× | 2.94× | 3.64× |
+| Average per problem, RModAB | <mark>**17.67**</mark> | <mark>**15.85**</mark> | <mark>**11.19**</mark> | <mark>**15.65**</mark> |
+| Average per problem, method | 41.07 | 45.44 | 32.93 | 57.00 |
+| RModAB needs fewer | 79 | 71 | 67 | 65 |
+| Same | 9 | 0 | 0 | 3 |
+| Method needs fewer | 11 | 0 | 2 | 9 |
 
 #### Observations
 
