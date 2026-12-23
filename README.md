@@ -28,7 +28,7 @@ The ModAB algorithm combines the reliability of bisection with the speed of the 
 6. **Closing step** - Keeps each new point at least half the tolerance away from the endpoint just evaluated, so a one-sided convergence still closes the bracket
 7. **Adaptive fallback** - Returns to bisection if progress slows
 
-This hybrid approach achieves superlinear convergence of order from 1.618 to 1.870 (with the 4-point model) while maintaining the worst-case optimality of bisection.
+This hybrid approach achieves superlinear convergence at simple roots while maintaining the worst-case optimality of bisection. With the 4-point model, the order is typically 1.870 per function evaluation. It drops to 1.618 when all new points fall on one side of the root, and can reach 2 for some functions, such as `exp(x) - 1`.
 The current version with steps 5 and 6 is called **Rational ModAB (RModAB)**.
 
 ## 🎬 Interactive demos
