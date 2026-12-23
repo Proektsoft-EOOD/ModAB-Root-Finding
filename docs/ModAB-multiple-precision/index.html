@@ -484,15 +484,19 @@ function constant(src, prec, name) {
 }
 
 // ---------------------------------------------------------------- solver
-// A port of modab_mpfr_find_root (mpfr/src/modab_mpfr.c). C swaps of whole
-// variables are swaps of references here; all values and roundings are the same.
+// A port of modab_mpfr_find_root (mpfr/src/modab_mpfr.c). The pointers that C
+// moves are references here; all values and roundings are the same.
 const LEFT = -1, RIGHT = 1;
 function findRoot(f, a, b, prec, record) {
   const wprec = prec + 20;
   const V = () => mk(wprec);
-  let x1 = V(), x2 = V(), x3 = V(), xl = V(), xr = V(), f1 = V(), f2 = V(), w = V(), tol = V(),
-    threshold = V(), ymin = V(), one = V(), m0 = V(), m1 = V(), m2 = V();
+  let x1 = V(), x2 = V(), x3 = V(), xl = V(), xr = V(), w = V(), tol = V(),
+    threshold = V(), one = V(), m0 = V(), m1 = V(), m2 = V();
   let y1 = V(), y2 = V(), y3 = V(), yl = V(), yr = V();
+  // Anderson-Björck scaled residuals of the bracket: they refer to y1, y2 until
+  // they are scaled, and to v1, v2 after that
+  let f1 = y1, f2 = y2;
+  const v1 = V(), v2 = V();
   const t = Array.from({ length: 16 }, V);
   const trace = [];
   let nf = 0, k = 0, status = 'ok', maxsteps = 0;
@@ -528,6 +532,7 @@ function findRoot(f, a, b, prec, record) {
       B.mpfr_add(lim, xs, d, RND);
       if (B.mpfr_greater_p(x, lim)) { B.mpfr_set(x, lim, RND); clamped = true; }
     }
+    if (B.mpfr_less_p(x, x1)) B.mpfr_set(x, x1, RND); // xs - d can round below x1
     if (B.mpfr_less_p(x2, x)) B.mpfr_set(x, x2, RND);
     return clamped;
   }
@@ -708,30 +713,29 @@ function findRoot(f, a, b, prec, record) {
         if (!B.mpfr_nan_p(m1) && !B.mpfr_nan_p(m2) && B.mpfr_cmpabs(m1, m2) < 0) {
           ab = switching = true;
           B.mpfr_mul_2ui(threshold, w, 1, RND);
-          B.mpfr_set(f1, y1, RND);
-          B.mpfr_set(f2, y2, RND);
+          f1 = y1; f2 = y2;
         }
       }
     }
     entry.switched = switching;
 
     if (ab) {
-      B.mpfr_set(ymin, B.mpfr_cmpabs(y2, y1) < 0 ? y2 : y1, RND);
+      const ymin = B.mpfr_cmpabs(y2, y1) < 0 ? y2 : y1; // stays in place until the next call to f
       if (pos3 === pos1) {
-        if (side === LEFT) { abFactor(m0, y3, f1); B.mpfr_mul(f2, f2, m0, RND); }
+        if (side === LEFT) { abFactor(m0, y3, f1); B.mpfr_mul(v2, f2, m0, RND); f2 = v2; }
         else if (!switching) side = LEFT;
         else { B.mpfr_mul_d(m0, y1, 0.99, RND); if (B.mpfr_cmpabs(y3, m0) <= 0) side = LEFT; }
         if (!B.mpfr_equal_p(x3, x1)) { [xl, x1] = [x1, xl]; [yl, y1] = [y1, yl]; hasL = true; }
         [x1, x3] = [x3, x1]; [y1, y3] = [y3, y1];
-        B.mpfr_set(f1, y1, RND);
+        f1 = y1;
         last = LEFT;
       } else {
-        if (side === RIGHT) { abFactor(m0, y3, f2); B.mpfr_mul(f1, f1, m0, RND); }
+        if (side === RIGHT) { abFactor(m0, y3, f2); B.mpfr_mul(v1, f1, m0, RND); f1 = v1; }
         else if (!switching) side = RIGHT;
         else { B.mpfr_mul_d(m0, y2, 0.99, RND); if (B.mpfr_cmpabs(y3, m0) <= 0) side = RIGHT; }
         if (!B.mpfr_equal_p(x3, x2)) { [xr, x2] = [x2, xr]; [yr, y2] = [y2, yr]; hasR = true; }
         [x2, x3] = [x3, x2]; [y2, y3] = [y3, y2];
-        B.mpfr_set(f2, y2, RND);
+        f2 = y2;
         last = RIGHT;
       }
       B.mpfr_sub(m0, x2, x1, RND);

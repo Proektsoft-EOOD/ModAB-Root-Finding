@@ -24,9 +24,10 @@
  *  - products with powers of 2 (margin, and the default tol) are exact, so
  *    they are exponent shifts.
  * Values that mpmath computes twice (the bracket width) are computed once,
- * points and residuals move between the variables by swapping pointers
- * rather than copying, and the solver's own numbers are allocated in one
- * block with MPFR's custom interface.
+ * and the solver's own numbers are allocated in one block with MPFR's custom
+ * interface. When the bracket shrinks, no number is copied: the points and
+ * residuals stay where they are and only the pointers to them move, and a
+ * scaled residual that is still equal to the true one points to it.
  */
 #include <stdint.h>
 #include "modab_mpfr.h"
@@ -36,11 +37,11 @@
 #define RIGHT 1
 
 /* The solver's own numbers, in one block of memory. The residuals that are
- * passed to f (y1, y2, y3, and yl, yr, which they are swapped with) are
+ * passed to f (y1, y2, y3, and yl, yr, which trade places with them) are
  * allocated by MPFR as usual, so that f may treat its argument y as any
  * other mpfr_t (swap it, for example). */
 enum {
-    X1, X2, X3, XL, XR, F1, F2, W, TOL, THR, YMIN, ONE, M0, M1, M2,
+    X1, X2, X3, XL, XR, F1, F2, W, TOL, THR, ONE, M0, M1, M2,
     T0, T1, T2, T3, T4, T5, T6, T7, T8, T9, T10, T11, T12, T13, T14, T15,
     NBLOCK
 };
@@ -52,6 +53,23 @@ enum { Y1, Y2, Y3, YL, YR, NRES };
 typedef struct {
     mpfr_ptr t[16];
 } scratch;
+
+/* Exchanges two pointers; the numbers stay where they are. */
+static void swap_pointers(mpfr_ptr *a, mpfr_ptr *b) {
+    mpfr_ptr p = *a;
+    *a = *b;
+    *b = p;
+}
+
+/* The new point replaces an endpoint of the bracket, the endpoint becomes the
+ * dropped point of its side, and the storage of the point dropped before is
+ * free for the next new point. */
+static void shift_pointers(mpfr_ptr *dropped, mpfr_ptr *endpoint, mpfr_ptr *new_point) {
+    mpfr_ptr p = *dropped;
+    *dropped = *endpoint;
+    *endpoint = *new_point;
+    *new_point = p;
+}
 
 /* m = 1 - y3/y, or 0.5 unless m > 0: the Anderson-Bjorck factor. */
 static void ab_factor(mpfr_ptr m, mpfr_srcptr y3, mpfr_srcptr y) {
@@ -85,8 +103,17 @@ static void ab_secant(scratch *ws, mpfr_ptr x, mpfr_srcptr x1, mpfr_srcptr y1,
         mpfr_set(x, x2, RND);
 }
 
+/* x = left if x < left. The clamp limit xs - d of clamp_step is rounded. When
+ * x1 is a power of 2, the numbers just below it are twice as dense as those
+ * above it, so xs can round to x1 while xs - d rounds to the number below x1,
+ * outside the bracket. */
+static void enforce_lower_bound(mpfr_ptr x, mpfr_srcptr left) {
+    if (mpfr_less_p(x, left))
+        mpfr_set(x, left, RND);
+}
+
 /* Keeps the rational step x within 0.7*d of the secant point xs, where d is
- * the distance from xs to the nearer endpoint, and at most x2. */
+ * the distance from xs to the nearer endpoint, and within [x1, x2]. */
 static void clamp_step(scratch *ws, mpfr_ptr x, mpfr_srcptr x1, mpfr_srcptr y1,
                        mpfr_srcptr x2, mpfr_srcptr y2, mpfr_srcptr w) {
     mpfr_ptr s = ws->t[0], xs = ws->t[1], s1 = ws->t[2], d = ws->t[3],
@@ -105,6 +132,7 @@ static void clamp_step(scratch *ws, mpfr_ptr x, mpfr_srcptr x1, mpfr_srcptr y1,
         if (mpfr_greater_p(x, lim))
             mpfr_swap(x, lim);
     }
+    enforce_lower_bound(x, x1);
     if (mpfr_less_p(x2, x))
         mpfr_set(x, x2, RND);
 }
@@ -305,8 +333,8 @@ int modab_mpfr_find_root(mpfr_ptr root, modab_mpfr_func f, void *data,
         mpfr_init2(y[i], wprec);
 
     mpfr_ptr x1 = v[X1], x2 = v[X2], x3 = v[X3], xl = v[XL], xr = v[XR],
-             f1 = v[F1], f2 = v[F2], w = v[W], tol = v[TOL], threshold = v[THR],
-             ymin = v[YMIN], m0 = v[M0], m1 = v[M1], m2 = v[M2];
+             w = v[W], tol = v[TOL], threshold = v[THR],
+             m0 = v[M0], m1 = v[M1], m2 = v[M2];
     mpfr_ptr y1 = y[Y1], y2 = y[Y2], y3 = y[Y3], yl = y[YL], yr = y[YR];
     scratch ws;
     for (int i = 0; i < 16; ++i)
@@ -361,7 +389,9 @@ int modab_mpfr_find_root(mpfr_ptr root, modab_mpfr_func f, void *data,
     }
 
     /* (x1, y1), (x2, y2): the bracket with the true residuals;
-     * f1, f2: the Anderson-Bjorck scaled residuals of the bracket. */
+     * f1, f2: the Anderson-Bjorck scaled residuals of the bracket. They point
+     * to y1, y2 until they are scaled, and to v[F1], v[F2] after that. */
+    mpfr_srcptr f1 = y1, f2 = y2;
     int ab = 0;           /* Anderson-Bjorck phase */
     int side = 0;         /* side moved on the previous Anderson-Bjorck step */
     int residual_steps = 0;
@@ -460,19 +490,21 @@ int modab_mpfr_find_root(mpfr_ptr root, modab_mpfr_func f, void *data,
                 if (!mpfr_nan_p(m1) && !mpfr_nan_p(m2) && mpfr_cmpabs(m1, m2) < 0) {
                     ab = switching = 1;
                     mpfr_mul_2ui(threshold, w, 1, RND);
-                    mpfr_set(f1, y1, RND);
-                    mpfr_set(f2, y2, RND);
+                    f1 = y1;
+                    f2 = y2;
                 }
             }
         }
 
         if (ab) {
-            /* min(|y1|, |y2|) of the bracket before the update */
-            mpfr_set(ymin, mpfr_cmpabs(y2, y1) < 0 ? y2 : y1, RND);
+            /* min(|y1|, |y2|) of the bracket before the update. The number
+             * stays in place until the next call to f. */
+            mpfr_srcptr ymin = mpfr_cmpabs(y2, y1) < 0 ? y2 : y1;
             if (pos3 == pos1) {
                 if (side == LEFT) {
                     ab_factor(m0, y3, f1);
-                    mpfr_mul(f2, f2, m0, RND);
+                    mpfr_mul(v[F2], f2, m0, RND);
+                    f2 = v[F2];
                 } else if (!switching) {
                     side = LEFT;
                 } else {
@@ -481,19 +513,21 @@ int modab_mpfr_find_root(mpfr_ptr root, modab_mpfr_func f, void *data,
                     if (mpfr_cmpabs(y3, m0) <= 0)
                         side = LEFT;
                 }
-                if (!mpfr_equal_p(x3, x1)) {
-                    mpfr_swap(xl, x1);
-                    mpfr_swap(yl, y1);
+                if (mpfr_equal_p(x3, x1)) {
+                    swap_pointers(&x1, &x3);
+                    swap_pointers(&y1, &y3);
+                } else {
+                    shift_pointers(&xl, &x1, &x3);
+                    shift_pointers(&yl, &y1, &y3);
                     has_l = 1;
                 }
-                mpfr_swap(x1, x3);
-                mpfr_swap(y1, y3);
-                mpfr_set(f1, y1, RND);
+                f1 = y1;
                 last = LEFT;
             } else {
                 if (side == RIGHT) {
                     ab_factor(m0, y3, f2);
-                    mpfr_mul(f1, f1, m0, RND);
+                    mpfr_mul(v[F1], f1, m0, RND);
+                    f1 = v[F1];
                 } else if (!switching) {
                     side = RIGHT;
                 } else {
@@ -501,14 +535,15 @@ int modab_mpfr_find_root(mpfr_ptr root, modab_mpfr_func f, void *data,
                     if (mpfr_cmpabs(y3, m0) <= 0)
                         side = RIGHT;
                 }
-                if (!mpfr_equal_p(x3, x2)) {
-                    mpfr_swap(xr, x2);
-                    mpfr_swap(yr, y2);
+                if (mpfr_equal_p(x3, x2)) {
+                    swap_pointers(&x2, &x3);
+                    swap_pointers(&y2, &y3);
+                } else {
+                    shift_pointers(&xr, &x2, &x3);
+                    shift_pointers(&yr, &y2, &y3);
                     has_r = 1;
                 }
-                mpfr_swap(x2, x3);
-                mpfr_swap(y2, y3);
-                mpfr_set(f2, y2, RND);
+                f2 = y2;
                 last = RIGHT;
             }
 
@@ -535,17 +570,13 @@ int modab_mpfr_find_root(mpfr_ptr root, modab_mpfr_func f, void *data,
             }
             mpfr_div_2ui(threshold, threshold, 1, RND);
         } else if (pos3 == pos1) {
-            mpfr_swap(xl, x1);
-            mpfr_swap(yl, y1);
-            mpfr_swap(x1, x3);
-            mpfr_swap(y1, y3);
+            shift_pointers(&xl, &x1, &x3);
+            shift_pointers(&yl, &y1, &y3);
             has_l = 1;
             last = LEFT;
         } else {
-            mpfr_swap(xr, x2);
-            mpfr_swap(yr, y2);
-            mpfr_swap(x2, x3);
-            mpfr_swap(y2, y3);
+            shift_pointers(&xr, &x2, &x3);
+            shift_pointers(&yr, &y2, &y3);
             has_r = 1;
             last = RIGHT;
         }
