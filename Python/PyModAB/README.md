@@ -70,7 +70,7 @@ Returns the number of function evaluations from the last root-finding call.
 
 #### `find_root_mp(f, x1, x2, tol=None, maxsteps=None, dps=None, ctx=None)`
 
-The same rational ModAB in arbitrary precision, written in Python on top of [mpmath](https://mpmath.org/). It is the solver proposed for `mpmath.findroot(..., solver='modAB')`. mpmath is needed only for this function (or [gmpy2](https://pypi.org/project/gmpy2/) instead, see below):
+The same rational ModAB in arbitrary precision, written in Python on top of [mpmath](https://mpmath.org/), which has no ModAB solver of its own. mpmath is needed only for this function (or [gmpy2](https://pypi.org/project/gmpy2/) instead, see below):
 
 ```bash
 pip install pymodab[mpmath]

@@ -19,7 +19,7 @@ so the totals for all 101 problems favour the solvers that fail: compare
 the solvers on the problems all of them solve (are ok on).
 
 All solvers run on the numbers of mpmath. Bisect, Illinois, Pegasus, Anderson,
-Ridder and Brent are those of the installed mpmath. RModAB is the proposed
+Ridder and Brent are those of the installed mpmath. RModAB is the
 rational ModAB, timed through `modab_rational.find_root_mp`, which gives the
 same root and evaluations as the `ModAB` class (checked on every problem) in
 less time; the time of the class is below each time table. Times include the

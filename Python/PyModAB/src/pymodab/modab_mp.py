@@ -2,7 +2,7 @@
 ModAB in arbitrary precision, on top of mpmath or gmpy2.
 
 The same rational ModAB as the C library (4-point rational step), written for
-mpmath numbers: the solver proposed for mpmath.findroot(..., solver='modAB').
+mpmath numbers. The ModAB class can also be used as a solver of mpmath.findroot.
 mpmath is imported only when find_root_mp is called, so pymodab itself does not
 depend on it; install it with `pip install pymodab[mpmath]`. With ctx=gmpy2 the
 same steps are done on gmpy2's MPFR numbers, and mpmath is not needed; install

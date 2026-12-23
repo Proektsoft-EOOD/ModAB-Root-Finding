@@ -1,5 +1,5 @@
 """
-Old ModAB (mpmath master) vs the proposed rational ModAB on the 101 problems.
+Old ModAB, as it was in mpmath, vs the rational ModAB on the 101 problems.
 
 Usage: python bench_old_vs_new.py 30 100 300 1000 > Benchmark-old-vs-new.md
 

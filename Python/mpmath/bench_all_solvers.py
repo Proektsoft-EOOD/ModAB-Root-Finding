@@ -1,5 +1,5 @@
 """
-All bracketing solvers of mpmath and the proposed rational ModAB (RModAB) on the
+All bracketing solvers of mpmath and the rational ModAB (RModAB) on the
 101 problems, on the numbers of mpmath. The time tables have one more column, for
 RModAB on the numbers of gmpy2 (ctx=gmpy2), if gmpy2 is installed.
 bench_old_vs_new.py compares RModAB with the old ModAB.
@@ -130,7 +130,7 @@ if __name__ == '__main__':
     print("so the totals for all 101 problems favour the solvers that fail: compare")
     print("the solvers on the problems all of them solve (are ok on).\n")
     print("All solvers run on the numbers of mpmath. Bisect, Illinois, Pegasus, Anderson,")
-    print("Ridder and Brent are those of the installed mpmath. RModAB is the proposed")
+    print("Ridder and Brent are those of the installed mpmath. RModAB is the")
     print("rational ModAB, timed through `modab_rational.find_root_mp`, which gives the")
     print("same root and evaluations as the `ModAB` class (checked on every problem) in")
     print("less time; the time of the class is below each time table. Times include the")

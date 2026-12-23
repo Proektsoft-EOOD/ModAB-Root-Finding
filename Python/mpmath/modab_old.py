@@ -1,5 +1,6 @@
 """
-ModAB as in mpmath master (da32e879), kept for comparison with modab_rational.py.
+ModAB as it was in mpmath (commit da32e879) before it was removed, kept for
+comparison with modab_rational.py.
 
 Usage:
     from mpmath import findroot

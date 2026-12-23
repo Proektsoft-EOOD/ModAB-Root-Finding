@@ -1,8 +1,8 @@
 ## Rational ModAB for mpmath
 
-The rational Modified Anderson-Björck method (RModAB, `C#/Root/Solvers/RModAB.cs`) ported to [mpmath](https://mpmath.org/), the Python library for arbitrary-precision arithmetic. It is proposed as the new `ModAB` solver of `mpmath.findroot` in [mpmath pull request #1289](https://github.com/mpmath/mpmath/pull/1289), and is also available in [pymodab](../PyModAB) as `find_root_mp`.
+The rational Modified Anderson-Björck method (RModAB, `C#/Root/Solvers/RModAB.cs`) ported to [mpmath](https://mpmath.org/), the Python library for arbitrary-precision arithmetic. It is available in [pymodab](../PyModAB) as `find_root_mp`. It was also proposed for `mpmath.findroot` in [mpmath pull request #1289](https://github.com/mpmath/mpmath/pull/1289), which was closed without merging, and the old `ModAB` was then removed from mpmath ([#1296](https://github.com/mpmath/mpmath/pull/1296)). So pymodab is the place to get it.
 
-The new solver needs fewer function evaluations than the `ModAB` of mpmath today, and than all the other bracketing solvers of mpmath, at 30 to 1000 digits. Like Bisection and Brent, and unlike Illinois, Pegasus, Anderson and Ridder, it finds every root of the 101 test problems to the full tolerance.
+It needs fewer function evaluations than the old `ModAB` of mpmath, and than all the bracketing solvers of mpmath, at 30 to 1000 digits. Like Bisection and Brent, and unlike Illinois, Pegasus, Anderson and Ridder, it finds every root of the 101 test problems to the full tolerance.
 
 ### 🛠️ Usage
 
@@ -26,7 +26,7 @@ x = find_root_mp(lambda x: cos(x) - x, 0, 1, dps=50)
 print(nstr(x, 50), get_evaluation_count_mp())
 ```
 
-`find_root_mp` drives the solver as `findroot` does (precision + 20 bits, tol = eps·2^10, stop when the bracket is below tol·max(1, |x|)). With mpmath's `mp` context it does the steps on mpmath's raw numbers (`_mpf_` tuples, with the `libmp` functions): the same operations, in the same order and with the same rounding as the `ModAB` class, but without creating mpf objects or converting Python numbers in the loop. It is not part of the pull request.
+`find_root_mp` drives the solver as `findroot` does (precision + 20 bits, tol = eps·2^10, stop when the bracket is below tol·max(1, |x|)). With mpmath's `mp` context it does the steps on mpmath's raw numbers (`_mpf_` tuples, with the `libmp` functions): the same operations, in the same order and with the same rounding as the `ModAB` class, but without creating mpf objects or converting Python numbers in the loop.
 
 With `ctx=gmpy2` it runs the `ModAB` class on the MPFR numbers of [gmpy2](https://gmpy2.readthedocs.io/) instead, with the same evaluations; `f` must then use the functions of gmpy2:
 
@@ -46,7 +46,7 @@ All bracketing solvers of mpmath on the 101 test problems of [ModAB_test.py](Mod
 * `anderson` - Anderson-Björck method (1973)
 * `ridder` - Ridder’s method (1979)
 * `brent` - Brent’s method (1973)
-* `RModAB` - the proposed rational ModAB, timed through `find_root_mp`
+* `RModAB` - the rational ModAB, timed through `find_root_mp`
 * `RModAB, gmpy2` - RModAB on the numbers of gmpy2 instead of mpmath (`find_root_mp` with `ctx=gmpy2`), only in the time tables
 
 Every solver is driven as `findroot` drives it, with the same step cap for all (4·prec + 400) instead of each solver's maxsteps; counts are each solver's own evaluations. Illinois, Pegasus, Anderson and Ridder stop when `|f(x)| < tol`, the others when the bracket is below tol, so every root is checked the same way: a run **fails** unless f changes sign within `4·tol·max(1, |x|)` of the returned root. The failing solvers stop early, with a small residual but a wrong root, mostly on multiple roots and flat functions; that is why the evaluations and times are compared only on the problems that all solvers solve.
@@ -139,9 +139,9 @@ Python Version: 3.14.11
 mpmath Version: 1.5.0a2.dev39+g7783b37e7, backend: gmpy (gmpy2)  
 Precision: the solvers work at the given digits + 20 bits; tol = eps·2^10; step cap 4·prec + 400  
 Times of all solvers: the fastest of 3 runs at 30, 100 and 300 digits, one run at 1000 digits  
-RModAB: `modab_rational.py`, the proposed rational ModAB, timed through `find_root_mp`  
+RModAB: `modab_rational.py`, the rational ModAB, timed through `find_root_mp`  
 RModAB, gmpy2: the same with `ctx=gmpy2`, on gmpy2 2.3.2 (MPFR 4.2.2), with f written with the functions of gmpy2  
-Old ModAB: `ModAB` of mpmath master (da32e879)
+Old ModAB: `ModAB` of mpmath at commit da32e879, since removed from mpmath
 
 Detailed results: [Benchmark-all-solvers.md](Benchmark-all-solvers.md), [Benchmark-old-vs-new.md](Benchmark-old-vs-new.md), and [Benchmark-all-solvers-maxsteps10000.md](Benchmark-all-solvers-maxsteps10000.md) with a fixed maxsteps = 10000 for all solvers, where the picture is the same: the solvers that fail stop on a small residual, not for lack of steps. [../BenchmarkResultsMpmath.md](../BenchmarkResultsMpmath.md) has the 30-digit run per problem in the format of the SciPy benchmark.
 
@@ -175,9 +175,9 @@ mpf still rounds, so the rounding guards stay: the clamp of a step to the bracke
 
 | File | What it is |
 |---|---|
-| [modab_rational.py](modab_rational.py) | The proposed `ModAB` class and its helpers, identical to the pull request, and after them `find_root_mp` and `get_evaluation_count_mp` with its gmpy2 backend (the same as in pymodab). |
-| [modab_old.py](modab_old.py) | `ModAB` as in mpmath master (da32e879), for comparison. |
-| [mpmath_modab.patch](mpmath_modab.patch) | The pull request as a patch against mpmath master (da32e879): `mpmath/calculus/optimization.py` and the tests in `mpmath/tests/test_rootfinding.py`, which use only `findroot` and cover every changed line, as mpmath's CI requires. Apply with `git apply`. |
+| [modab_rational.py](modab_rational.py) | The `ModAB` class and its helpers, and after them `find_root_mp`, with its gmpy2 backend, and `get_evaluation_count_mp`: the same solver as in pymodab. |
+| [modab_old.py](modab_old.py) | `ModAB` as it was in mpmath (commit da32e879), for comparison. |
+| [mpmath_modab.patch](mpmath_modab.patch) | The closed pull request with the lower bound of the step added, kept for reference, as a patch against mpmath at commit da32e879: `mpmath/calculus/optimization.py` and the tests in `mpmath/tests/test_rootfinding.py`, which use only `findroot` and cover every changed line. Apply with `git apply`. |
 | [ref_rmodab.py](ref_rmodab.py) | Line-by-line float port of `RModAB.cs`, used as the reference. |
 | [compare_with_csharp.py](compare_with_csharp.py) | The port against the C# reference: step formulas, exactness on the models, whole runs in doubles. |
 | [bench_common.py](bench_common.py) | Shared driver and grading for the benchmarks. |

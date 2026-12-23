@@ -1,6 +1,5 @@
 """
-Rational ModAB (4-point) for mpmath: proposed replacement for
-mpmath.calculus.optimization.ModAB, ported from C#/Root/Solvers/RModAB.cs.
+Rational ModAB (4-point) for mpmath, ported from C#/Root/Solvers/RModAB.cs.
 
 Usage:
     from mpmath import findroot
@@ -18,12 +17,11 @@ exponent. Rounding guards (clamps to the bracket, reuse of endpoint residuals,
 the closing step) are kept, and x/0 is checked explicitly, because mpf raises
 ZeroDivisionError instead of returning inf.
 
-The ModAB class and its helpers are the code of the mpmath pull request. The
-functions after them (find_root_mp, get_evaluation_count_mp) are the same as in
-pymodab: with mpmath's mp context, find_root_mp runs the steps of
-ModAB.__iter__ on the raw mpf values, with the same operations and rounding,
-which takes 1.6-1.9x less time in the solver. With ctx=gmpy2 it runs the ModAB
-class on gmpy2's MPFR numbers, without mpmath:
+The ModAB class with its helpers and the functions after them (find_root_mp,
+get_evaluation_count_mp) are the same as in pymodab. With mpmath's mp context,
+find_root_mp runs the steps of ModAB.__iter__ on the raw mpf values, with the
+same operations and rounding, which takes 1.6-1.9x less time in the solver.
+With ctx=gmpy2 it runs the ModAB class on gmpy2's MPFR numbers, without mpmath:
     find_root_mp(lambda x: gmpy2.cos(x) - x, 0, 1, dps=50, ctx=gmpy2)
 """
 
@@ -285,7 +283,7 @@ def _curvature_changes_sign(xl, yl, x1, y1, x2, y2, xr, yr):
 
 
 # --------------------------------------------------------------------------
-# Faster driver, as in pymodab (not part of the mpmath pull request)
+# Faster driver, as in pymodab
 
 _evaluations = 0
 
