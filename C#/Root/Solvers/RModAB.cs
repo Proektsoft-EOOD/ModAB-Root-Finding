@@ -5,6 +5,41 @@ namespace Proektsoft.Root
 
     public static partial class Solver
     {
+        // A point of the bracket. Y is always the true residual. F is the ordinate for the
+        // Anderson-Björck steps: it starts equal to Y and is scaled while the point is retained.
+        // Points dropped from the bracket use only X and Y.
+        private struct Point(double x, double y)
+        {
+            public double X = x, Y = y, F = y;
+
+            // Secant through the scaled ordinates F.
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public static double SafeSecant(Point p1, Point p2)
+            {
+                var a = Math.Abs(p1.F);
+                var b = Math.Abs(p2.F);
+                var den = a + b;
+                if (!(den > 0.0))
+                    return SafeMidpoint(p1, p2);
+
+                if (double.IsInfinity(den))
+                {
+                    if (double.IsInfinity(a) || double.IsInfinity(b))
+                        return SafeMidpoint(p1, p2);
+
+                    a *= 0.5;
+                    b *= 0.5;
+                    den = a + b;
+                }
+                var x = (b / den) * p1.X + (a / den) * p2.X;
+                return x < p1.X ? p1.X : x > p2.X ? p2.X : x;
+            }
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public static double SafeMidpoint(Point p1, Point p2) =>
+                0.5 * p1.X + 0.5 * p2.X;
+        }
+
         // The Anderson-Björck phase adds two changes:
         //     1. Rational correction: the AB secant is corrected for curvature by a 4-point rational
         //        model through the AB-scaled bracket and the endpoints last dropped on each side
@@ -17,20 +52,15 @@ namespace Proektsoft.Root
         public static double RModAB(Func<double, double> f, double x1, double x2, out ReturnCode returnCode,
             double aTol = 1e-14, double rTol = 1e-14)
         {
-            if (!Initialize(f, x1, x2, aTol, rTol, out Node p1, out Node p2, out var F))
+            if (!Initialize(f, x1, x2, aTol, rTol, out Node n1, out Node n2, out var F))
             {
                 returnCode = ReturnCode.Invalid;
                 return double.NaN;
             }
             returnCode = ReturnCode.Success;
-            // p1.Y and p2.Y always hold the true residuals at the endpoints of the bracket.
-            if (p1.Y == 0.0)
-                return p1.X;
-            if (p2.Y == 0.0)
-                return p2.X;
-
-            // The Anderson-Björck corrected ordinates, used only on the AB path.
-            double f1 = 0.0, f2 = 0.0;
+            if (n1.Y == 0.0) return n1.X;
+            if (n2.Y == 0.0) return n2.X;
+            Point p1 = new(n1.X, n1.Y), p2 = new(n2.X, n2.Y);
             var isAB = false;
             var sideMoved = 0; // The side that was moved on the previous Anderson-Björck step.
             const int LEFT = -1, RIGHT = 1;
@@ -47,7 +77,7 @@ namespace Proektsoft.Root
             var residualSteps = 0;
             var lastMoved = 0; // The endpoint set by the last evaluation: LEFT, RIGHT or 0 for none.
             // The last endpoints dropped on each side.
-            double xl = double.NaN, yl = double.NaN, xr = double.NaN, yr = double.NaN;
+            Point pL = new(double.NaN, double.NaN), pR = pL;
             for (var i = 1; i <= MaxIterations; ++i)
             {
                 var dx = p2.X - p1.X;
@@ -61,15 +91,23 @@ namespace Proektsoft.Root
                     // needs no check of its own there. The 4-point model can follow an inflection,
                     // but using it across one (even with a tighter clamp) helped atan/tanh/cubic by
                     // 1-2 % and cost more on sign(x)|x|^q roots and on random sub-brackets.
-                    if (CurvatureChangesSign(xl, yl, p1.X, p1.Y, p2.X, p2.Y, xr, yr))
-                        x3 = Node.SafeSecant(p1.X, f1, p2.X, f2);
-                    else if (!double.IsNaN(xl) && !double.IsNaN(xr))
-                        x3 = RationalStep4(p1.X, f1, p2.X, f2, xl, yl, xr, yr);
+                    if (CurvatureChangesSign(pL, p1, p2, pR))
+                        x3 = Point.SafeSecant(p1, p2);
                     else
-                        x3 = lastMoved == LEFT ?
-                            RationalStep(p1.X, f1, p2.X, f2, xl, yl) :
-                            RationalStep(p1.X, f1, p2.X, f2, xr, yr);
+                    {
+                        if (!double.IsNaN(pL.X) && !double.IsNaN(pR.X))
+                            x3 = RationalStep4(p1, p2, pL, pR);
+                        else
+                            x3 = lastMoved == LEFT ?
+                                RationalStep3(p1, p2, pL) :
+                                RationalStep3(p1, p2, pR);
 
+                        // This lower bound covers both rational branches.
+                        // It must run before the width test and endpoint reuse.
+                        x3 = EnforceLowerBound(x3, p1.X);
+                    }
+                    // Any of these steps can underflow onto an endpoint, not only the secant.
+                    x3 = RecoverUnderflowedSecant(x3, p1, p2);
                     eps = aTol + rTol * Math.Abs(x3);
                     // Closing step: when AB converges from one side, its next point lands within eps/2
                     // of the endpoint just evaluated and the bracket does not shrink. A step of eps/2
@@ -85,7 +123,7 @@ namespace Proektsoft.Root
                 }
                 else
                 {
-                    x3 = Node.SafeMidpoint(p1, p2);
+                    x3 = Point.SafeMidpoint(p1, p2);
                     eps = aTol + rTol * Math.Abs(x3);
                 }
                 if (dx <= eps)
@@ -118,40 +156,41 @@ namespace Proektsoft.Root
                             isAB = true;
                             switching = true;
                             fallbackThreshold = C * dx;
-                            f1 = p1.Y;
-                            f2 = p2.Y;
+                            // Start from the true residuals: F can be scaled from an earlier AB phase.
+                            p1.F = p1.Y;
+                            p2.F = p2.Y;
                         }
                     }
                 }
-                var p3 = new Node(x3, y3);
+                var p3 = new Point(x3, y3);
                 if (isAB) // Anderson-Björck step
                 {
                     double y1 = p1.Y, y2 = p2.Y; // True residuals of the bracket before the update.
                     if (SameSign(y1, y3))
                     {
                         if (sideMoved == LEFT)
-                            f2 *= GetABFactor(y3, f1); // Apply Anderson-Björck factor to the right side
+                            p2.F *= GetABFactor(p3, p1); // Apply Anderson-Björck factor to the right side
                         else if (!switching || Math.Abs(y3) <= PlateauRatio * Math.Abs(y1))
                             sideMoved = LEFT; // A switching bisection on a plateau starts the AB phase afresh.
 
                         if (x3 != p1.X)
-                        {
-                            xl = p1.X; yl = p1.Y;
-                        }
-                        p1 = p3; f1 = y3; lastMoved = LEFT;
+                            pL = p1;
+
+                        p1 = p3; 
+                        lastMoved = LEFT;
                     }
                     else
                     {
                         if (sideMoved == RIGHT)
-                            f1 *= GetABFactor(y3, f2); // Apply Anderson-Björck factor to the left side
+                            p1.F *= GetABFactor(p3, p2); // Apply Anderson-Björck factor to the left side
                         else if (!switching || Math.Abs(y3) <= PlateauRatio * Math.Abs(y2))
                             sideMoved = RIGHT; // A switching bisection on a plateau starts the AB phase afresh.
 
                         if (x3 != p2.X)
-                        {
-                            xr = p2.X; yr = p2.Y;
-                        }
-                        p2 = p3; f2 = y3; lastMoved = RIGHT;
+                            pR = p2;
+
+                        p2 = p3; 
+                        lastMoved = RIGHT;
                     }
                     // Fallback if AB fails to reduce the bracket width, unless it still shrinks the
                     // residual more than 42 times (2^(1074/200) = 41.4: at this rate the residual
@@ -185,22 +224,53 @@ namespace Proektsoft.Root
                 }
                 else if (SameSign(p1.Y, y3)) // Bisection step
                 {
-                    xl = p1.X; yl = p1.Y;
-                    p1 = p3; lastMoved = LEFT;
+                    pL = p1; 
+                    p1 = p3; 
+                    lastMoved = LEFT;
                 }
                 else
                 {
-                    xr = p2.X; yr = p2.Y;
-                    p2 = p3; lastMoved = RIGHT;
+                    pR = p2; 
+                    p2 = p3; 
+                    lastMoved = RIGHT;
                 }
             }
             returnCode = ReturnCode.MaxIterationsExceeded;
             return double.NaN;
         }
 
+        // The rational steps already apply the upper bound; this adds the lower one.
+        // Equal endpoints, signed zero and NaN pass through unchanged.
+        private static double EnforceLowerBound(double x, double left) =>
+            x < left ? left : x;
+
+        // A tiny secant weight can round to zero even when its displacement is
+        // representable. Then near + far rounds to far and the proposal x lands
+        // on an endpoint. Divide the width first and measure from the nearer
+        // endpoint. Returns x unchanged unless this gives a point strictly
+        // inside (p1.X, p2.X).
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static double RecoverUnderflowedSecant(double x, Point p1, Point p2)
+            => x == p1.X || x == p2.X ? RecoverFromEndpoint(x, p1, p2) : x;
+
+        // Rarely reached, so it is kept out of the loop to leave more registers for it.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static double RecoverFromEndpoint(double x, Point p1, Point p2)
+        {
+            double a = Math.Abs(p1.F), b = Math.Abs(p2.F);
+            double near = Math.Min(a, b), far = Math.Max(a, b);
+            if (near > 0 && double.IsFinite(far) && near / far == 0)
+            {
+                double d = ((p2.X - p1.X) / far) * near;
+                double retry = a < b ? p1.X + d : p2.X - d;
+                if (p1.X < retry && retry < p2.X) return retry;
+            }
+            return x;
+        }
+
         // Root of the linear-fractional model  f(x) = (x - r) / (p*x + q)  through the bracket
-        // (x1, y1), (x2, y2) and a third point (x3, y3) outside it. The bracket ordinates are the
-        // AB-scaled residuals and y3 is the true residual of the dropped endpoint. The model fits
+        // p1, p2 and a third point p3 outside it. The bracket ordinates y1, y2 are the AB-scaled F
+        // and y3 is the true residual Y of the dropped endpoint. The model fits
         // both nearly-quadratic shapes and functions with a pole; for a straight line it gives the
         // secant point. With w = x2 - x1, u = x3 - x1 and the residuals relative to y2,
         // q1 = y1/y2 and q3 = y3/y2 (so the step does not depend on the scale of f), and
@@ -220,19 +290,19 @@ namespace Proektsoft.Root
         // caller reuses it instead of evaluating f; the closing step may first move the point to
         // x2 - eps/2.
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static double RationalStep(double x1, double y1, double x2, double y2, double x3, double y3)
+        private static double RationalStep3(Point p1, Point p2, Point p3)
         {
-            var k = 1.0 / y2;
+            var k = 1.0 / p2.F;
             if (!double.IsFinite(k))
-                return Node.SafeSecant(x1, y1, x2, y2);
+                return Point.SafeSecant(p1, p2);
 
-            double q1 = y1 * k, q3 = y3 * k;
+            double q1 = p1.F * k, q3 = p3.Y * k;
             var c = 1.0 - q1;
-            double w = x2 - x1, u = x3 - x1;
+            double w = p2.X - p1.X, u = p3.X - p1.X;
             var D = w * (q3 - q1) - u * q3 * c;
             var t = w * u * q1 * (q3 - 1.0) / D;
             if (!double.IsFinite(t))
-                return Node.SafeSecant(x1, y1, x2, y2);
+                return Point.SafeSecant(p1, p2);
 
             var a = Math.Abs(q1);
             var lim = 0.7 * (a < 1.0 ? w * a : w); // c * 0.7 * d
@@ -241,21 +311,21 @@ namespace Proektsoft.Root
             if (Math.Abs(dev) > lim)
                 t = (Math.CopySign(lim, dev) - w * q1) / c;
 
-            var x = x1 + t;
+            var x = p1.X + t;
             // Rounding can put x on x2 when the bracket is a few ulps wide.
-            return x < x2 ? x : x2;
+            return x < p2.X ? x : p2.X;
         }
 
-        // Root of the model  f(x) = (x - r) / (p*x² + q*x + s)  through the bracket (x1, y1), (x2, y2)
-        // and the endpoints dropped on each side, (xl, yl) left of it and (xr, yr) right of it. The
-        // bracket ordinates are the AB-scaled residuals and yl, yr are true residuals, as in
-        // RationalStep. The model contains the 3-point one (p = 0) and the secant, so it is exact
+        // Root of the model  f(x) = (x - r) / (p*x² + q*x + s)  through the bracket p1, p2 and the
+        // endpoints dropped on each side, pL = (xl, yl) left of it and pR = (xr, yr) right of it. As
+        // in RationalStep3, the bracket ordinates y1, y2 are the AB-scaled F and yl, yr are the true
+        // residuals Y. The model contains the 3-point one (p = 0) and the secant, so it is exact
         // for them too. Through the four latest iterates such a model has order 1.928
         // (t⁴ = t³ + t² + t + 1) against 1.839 for three; here the dropped endpoints can be older.
         // With h = 1/f, the condition that (x - r)*h is a quadratic gives
         //     r = x1 + h[x2, xl, xr] / h[x1, x2, xl, xr].
         // The root does not change when all h are multiplied by one factor. With the residuals
-        // relative to y2 as in RationalStep (q1 = y1/y2, ql = yl/y2, qr = yr/y2, c = 1 - q1) and h
+        // relative to y2 as in RationalStep3 (q1 = y1/y2, ql = yl/y2, qr = yr/y2, c = 1 - q1) and h
         // multiplied by q1*ql*qr, every h becomes a product of q's and needs no division. With the
         // distances u = (x1 - xl)/w and v = (xr - x2)/w in units of w = x2 - x1, this is r = x1 + t,
         //     A = qr*(ql*c*u + ql - q1),   B = ql*(q1*(1 - qr) + qr*c*v),
@@ -265,7 +335,7 @@ namespace Proektsoft.Root
         // divisions: 1/y2 and 1/w, which are independent, and the one for t. The distances are taken
         // in units of w so that the products of up to four of them do not underflow or overflow for
         // brackets far from 1 in size (with w itself, the step broke when x was scaled by 2^±300).
-        // The step is clamped as in RationalStep, within 0.7 of the distance from the AB secant point
+        // The step is clamped as in RationalStep3, within 0.7 of the distance from the AB secant point
         // to the nearer endpoint.
         // On the 101 benchmark problems: 1844 evaluations against 1870 with three points; on
         // 200,000 random functions -0.76 %, with no failures, and on random sub-brackets -1.2 %.
@@ -280,18 +350,17 @@ namespace Proektsoft.Root
         // [1e-4, inf), [0, 1e4], [1e-6, 1e6], ...) were neutral or worse on the benchmark, on random
         // brackets and functions, and on the benchmark with noise of 1e-14 to 1e-8 added to f.
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static double RationalStep4(double x1, double y1, double x2, double y2,
-            double xl, double yl, double xr, double yr)
+        private static double RationalStep4(Point p1, Point p2, Point pL, Point pR)
         {
-            var k = 1.0 / y2;
+            var k = 1.0 / p2.F;
             if (!double.IsFinite(k))
-                return Node.SafeSecant(x1, y1, x2, y2);
+                return Point.SafeSecant(p1, p2);
 
-            double q1 = y1 * k, ql = yl * k, qr = yr * k;
+            double q1 = p1.F * k, ql = pL.Y * k, qr = pR.Y * k;
             var c = 1.0 - q1;
-            var w = x2 - x1;
+            var w = p2.X - p1.X;
             var s = 1.0 / w;
-            double u = (x1 - xl) * s, v = (xr - x2) * s;
+            double u = (p1.X - pL.X) * s, v = (pR.X - p2.X) * s;
             var A = qr * (ql * c * u + (ql - q1));
             var qr1 = 1.0 - qr;
             var u1 = 1.0 + u;
@@ -300,39 +369,41 @@ namespace Proektsoft.Root
             var C = q1 * (ql * qr1 * u1 + qr * (1.0 - ql) * v);
             var t = w * C * u * v1 / (B * u * u1 + A * v * v1);
             if (!double.IsFinite(t))
-                return Node.SafeSecant(x1, y1, x2, y2);
+                return Point.SafeSecant(p1, p2);
 
             var a = Math.Abs(q1);
-            var lim = 0.7 * (a < 1.0 ? w * a : w); // c * 0.7 * d, see RationalStep
+            var lim = 0.7 * (a < 1.0 ? w * a : w); // c * 0.7 * d, see RationalStep3
             var dev = t * c + w * q1;              // c * (x - xs)
             if (Math.Abs(dev) > lim)
                 t = (Math.CopySign(lim, dev) - w * q1) / c;
 
-            var x = x1 + t;
-            return x < x2 ? x : x2;
+            var x = p1.X + t;
+            return x < p2.X ? x : p2.X;
         }
 
-        // True if the second divided differences on the left (xl, x1, x2) and on the right
-        // (x1, x2, xr) have opposite signs: an inflection within the bracket, where a model with
-        // one-signed curvature does worse than the secant. Scaled by positive factors, they are
-        //     pl = (f2 - f1)*(x1 - xl) - (f1 - fl)*(x2 - x1),
-        //     pr = (fr - f2)*(x2 - x1) - (f2 - f1)*(xr - x2),
+        // True if the second divided differences on the left (pL, p1, p2) and on the right
+        // (p1, p2, pR) have opposite signs: an inflection within the bracket, where a model with
+        // one-signed curvature does worse than the secant. All ordinates are true residuals Y. Scaled
+        // by positive factors, the differences are
+        //     dl = (f2 - f1)*(x1 - xl) - (f1 - fl)*(x2 - x1),
+        //     dr = (fr - f2)*(x2 - x1) - (f2 - f1)*(xr - x2),
         // so only their signs are compared, with no division or product of the two.
-        // False when xl or xr is NaN (no endpoint dropped on that side yet).
+        // False when pL or pR is NaN (no endpoint dropped on that side yet).
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static bool CurvatureChangesSign(double xl, double yl, double x1, double y1,
-            double x2, double y2, double xr, double yr)
+        private static bool CurvatureChangesSign(Point pL, Point p1, Point p2, Point pR)
         {
-            double dy = y2 - y1, w = x2 - x1;
-            var pl = dy * (x1 - xl) - (y1 - yl) * w;
-            var pr = (yr - y2) * w - dy * (xr - x2);
-            return (pl < 0.0 && pr > 0.0) || (pl > 0.0 && pr < 0.0);
+            double dy = p2.Y - p1.Y, w = p2.X - p1.X;
+            var dl = dy * (p1.X - pL.X) - (p1.Y - pL.Y) * w;
+            var dr = (pR.Y - p2.Y) * w - dy * (pR.X - p2.X);
+            return (dl < 0.0 && dr > 0.0) || (dl > 0.0 && dr < 0.0);
         }
 
+        // Anderson-Björck factor for the retained endpoint, when the new point p3 replaces p on
+        // the same side as before: the true residual of p3 against the scaled ordinate of p.
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static double GetABFactor(double y3, double yMoved)
+        private static double GetABFactor(Point p3, Point p)
         {
-            var m = 1.0 - y3 / yMoved;
+            var m = 1.0 - p3.Y / p.F;
             return m > 0.0 ? m : 0.5;
         }
     }
