@@ -184,6 +184,8 @@ def _find_root_mpf(ctx, f, a, b, tol, maxsteps, count):
             hi = add(xs, d)
             if mpf_gt(x, hi):
                 x = hi
+        if mpf_lt(x, x1):
+            x = x1
         return x2 if mpf_lt(x2, x) else x
 
     def rational_step3(x1, y1, x2, y2, x3, y3):
@@ -608,7 +610,8 @@ def _ab_secant(ctx, x1, y1, x2, y2):
 def _clamp_step(x, x1, y1, x2, y2):
     """
     Keep the rational step x within 0.7*d of the secant point xs, where d
-    is the distance from xs to the nearer endpoint.
+    is the distance from xs to the nearer endpoint, and within [x1, x2]:
+    when x1 is a power of 2, xs can round to x1 and xs - d below it.
     """
     a = abs(y1)
     s = a / (a + abs(y2))
@@ -619,7 +622,7 @@ def _clamp_step(x, x1, y1, x2, y2):
         x = xs - d
     elif x > xs + d:
         x = xs + d
-    return min(x, x2)
+    return min(max(x, x1), x2)
 
 def _rational_step3(ctx, x1, y1, x2, y2, x3, y3):
     """

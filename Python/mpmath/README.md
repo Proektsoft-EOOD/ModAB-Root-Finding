@@ -82,32 +82,32 @@ Every solver is driven as `findroot` drives it, with the same step cap for all (
 
 | Digits | bisect | illinois | pegasus | anderson | ridder | brent | <mark>**RModAB**</mark> | RModAB, gmpy2 |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 30 (76) | 0.247 | 0.091 | 0.088 | 0.099 | 0.087 | 0.146 | <mark>**0.068**</mark> | 0.014 |
-| 100 (78) | 0.858 | 0.219 | 0.217 | 0.247 | 0.192 | 0.357 | <mark>**0.141**</mark> | 0.032 |
-| 300 (78) | 2.997 | 0.606 | 0.580 | 0.641 | 0.522 | 1.188 | <mark>**0.346**</mark> | 0.107 |
-| 1000 (77) | 23.802 | 2.827 | 2.904 | 3.185 | 2.840 | 6.851 | <mark>**1.943**</mark> | 1.043 |
+| 30 (76) | 0.241 | 0.088 | 0.085 | 0.100 | 0.085 | 0.152 | <mark>**0.070**</mark> | 0.013 |
+| 100 (78) | 0.835 | 0.219 | 0.211 | 0.237 | 0.195 | 0.360 | <mark>**0.141**</mark> | 0.031 |
+| 300 (78) | 2.904 | 0.574 | 0.556 | 0.615 | 0.496 | 1.141 | <mark>**0.342**</mark> | 0.101 |
+| 1000 (77) | 23.718 | 2.889 | 2.928 | 3.193 | 2.849 | 6.794 | <mark>**1.884**</mark> | 1.050 |
 
 #### Time relative to RModAB, on the problems all solvers solve
 
 | Digits | bisect | illinois | pegasus | anderson | ridder | brent | <mark>**RModAB**</mark> | RModAB, gmpy2 |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 30 | 3.63x | 1.34x | 1.29x | 1.46x | 1.28x | 2.15x | <mark>**1.00x**</mark> | 0.21x |
-| 100 | 6.09x | 1.55x | 1.54x | 1.75x | 1.36x | 2.53x | <mark>**1.00x**</mark> | 0.23x |
-| 300 | 8.66x | 1.75x | 1.68x | 1.85x | 1.51x | 3.43x | <mark>**1.00x**</mark> | 0.31x |
-| 1000 | 12.25x | 1.45x | 1.49x | 1.64x | 1.46x | 3.53x | <mark>**1.00x**</mark> | 0.54x |
+| 30 | 3.44x | 1.26x | 1.21x | 1.43x | 1.21x | 2.17x | <mark>**1.00x**</mark> | 0.19x |
+| 100 | 5.92x | 1.55x | 1.50x | 1.68x | 1.38x | 2.55x | <mark>**1.00x**</mark> | 0.22x |
+| 300 | 8.49x | 1.68x | 1.63x | 1.80x | 1.45x | 3.34x | <mark>**1.00x**</mark> | 0.30x |
+| 1000 | 12.59x | 1.53x | 1.55x | 1.69x | 1.51x | 3.61x | <mark>**1.00x**</mark> | 0.56x |
 
 #### Time, s, all 101 problems
 
 | Digits | bisect | illinois | pegasus | anderson | ridder | brent | <mark>**RModAB**</mark> | RModAB, gmpy2 |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 30 | 0.313 | 0.165 | 0.186 | 0.393 | 0.125 | 0.344 | <mark>**0.114**</mark> | 0.023 |
-| 100 | 1.039 | 0.407 | 0.486 | 0.940 | 0.296 | 0.964 | <mark>**0.269**</mark> | 0.061 |
-| 300 | 3.559 | 1.168 | 1.410 | 2.515 | 0.851 | 3.119 | <mark>**0.738**</mark> | 0.232 |
-| 1000 | 27.229 | 5.935 | 7.999 | 12.643 | 4.865 | 17.905 | <mark>**4.669**</mark> | 2.449 |
+| 30 | 0.308 | 0.164 | 0.182 | 0.389 | 0.123 | 0.350 | <mark>**0.119**</mark> | 0.023 |
+| 100 | 1.012 | 0.411 | 0.478 | 0.930 | 0.302 | 0.968 | <mark>**0.266**</mark> | 0.061 |
+| 300 | 3.442 | 1.104 | 1.333 | 2.429 | 0.810 | 3.039 | <mark>**0.717**</mark> | 0.220 |
+| 1000 | 27.140 | 6.059 | 8.068 | 12.716 | 4.897 | 17.817 | <mark>**4.573**</mark> | 2.473 |
 
 All solvers run on the numbers of mpmath. *RModAB, gmpy2* is RModAB on the numbers of gmpy2 (`ctx=gmpy2`), with the same evaluations, so what it gains over RModAB comes from the library. All times include the evaluations of f. The last table includes the failed runs, which return an unconverged root and usually stop early, so it favours Illinois, Pegasus, Anderson and Ridder: use the two tables above it to compare the solvers.
 
-RModAB is timed through `find_root_mp`, which does the same steps in less time than the `ModAB` class. As a solver of `findroot`, driven like the others, the class takes 0.101 s at 30 digits, 0.211 s at 100 digits, 0.490 s at 300 digits and 2.404 s at 1000 digits on the problems all solvers solve.
+RModAB is timed through `find_root_mp`, which does the same steps in less time than the `ModAB` class. As a solver of `findroot`, driven like the others, the class takes 0.109 s at 30 digits, 0.211 s at 100 digits, 0.473 s at 300 digits and 2.362 s at 1000 digits on the problems all solvers solve.
 
 #### gmpy2 instead of mpmath (`ctx=gmpy2`)
 
@@ -115,29 +115,30 @@ RModAB is timed through `find_root_mp`, which does the same steps in less time t
 
 | Digits | Evals mpmath | Evals gmpy2 | Same | mpmath, s | gmpy2, s | Ratio |
 |---:|---:|---:|---:|---:|---:|---:|
-| 15 | 2218 | 2218 | 101 of 101 | 0.0735 | 0.0148 | 5.0 |
-| 30 | 3294 | 3294 | 101 of 101 | 0.1059 | 0.0208 | 5.1 |
-| 100 | 8031 | 8031 | 101 of 101 | 0.2519 | 0.0603 | 4.2 |
-| 300 | 21204 | 21204 | 101 of 101 | 0.6903 | 0.2270 | 3.0 |
-| 1000 | 70111 | 70111 | 101 of 101 | 4.4739 | 2.4883 | 1.8 |
+| 15 | 2218 | 2218 | 101 of 101 | 0.0741 | 0.0143 | 5.2 |
+| 30 | 3294 | 3294 | 101 of 101 | 0.1086 | 0.0209 | 5.2 |
+| 100 | 8031 | 8031 | 101 of 101 | 0.2521 | 0.0574 | 4.4 |
+| 300 | 21204 | 21204 | 101 of 101 | 0.6944 | 0.2182 | 3.2 |
+| 1000 | 70111 | 70111 | 101 of 101 | 4.5148 | 2.4808 | 1.8 |
 
 #### Old vs new ModAB
 
 | Digits | Evaluations, old | Evaluations, new | Change | Superlinear (≈80 problems) | Bisection-bound (≈20) | Time old, s | Time new, s | Change | Time new, gmpy2, s |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 30 | 3487 | **3294** | -5.5 % | -12.4 % | -1.8 % | 0.132 | **0.104** | -21 % | 0.022 |
-| 100 | 8330 | **8031** | -3.6 % | -11.0 % | -2.0 % | 0.327 | **0.253** | -23 % | 0.061 |
-| 300 | 21830 | **21204** | -2.9 % | -10.9 % | -2.2 % | 0.947 | **0.702** | -26 % | 0.232 |
-| 1000 | 72055 | **70111** | -2.7 % | -8.9 % | -2.5 % | 5.475 | **4.533** | -17 % | 2.471 |
+| 30 | 3487 | **3294** | -5.5 % | -12.4 % | -1.8 % | 0.133 | **0.109** | -18 % | 0.023 |
+| 100 | 8330 | **8031** | -3.6 % | -11.0 % | -2.0 % | 0.337 | **0.262** | -22 % | 0.061 |
+| 300 | 21830 | **21204** | -2.9 % | -10.9 % | -2.2 % | 0.955 | **0.719** | -25 % | 0.227 |
+| 1000 | 72055 | **70111** | -2.7 % | -8.9 % | -2.5 % | 5.554 | **4.700** | -15 % | 2.526 |
 
 #### Notes:
 
-Last Run on: 22.12.2026  
+Last Run on: 23.12.2026  
 Intel(R) Core(TM) i7-1065G7 CPU @ 1.30GHz  
 Windows 11  
 Python Version: 3.14.11  
 mpmath Version: 1.5.0a2.dev39+g7783b37e7, backend: gmpy (gmpy2)  
 Precision: the solvers work at the given digits + 20 bits; tol = eps·2^10; step cap 4·prec + 400  
+Times of all solvers: the fastest of 3 runs at 30, 100 and 300 digits, one run at 1000 digits  
 RModAB: `modab_rational.py`, the proposed rational ModAB, timed through `find_root_mp`  
 RModAB, gmpy2: the same with `ctx=gmpy2`, on gmpy2 2.3.2 (MPFR 4.2.2), with f written with the functions of gmpy2  
 Old ModAB: `ModAB` of mpmath master (da32e879)

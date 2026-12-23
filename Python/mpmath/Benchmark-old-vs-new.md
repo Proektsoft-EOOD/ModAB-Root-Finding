@@ -30,7 +30,7 @@ New better on 68, worse on 4, same on 29. Solved: old 101, new 101. More steps t
 
 | time, s | old | new | new, gmpy2 |
 |---|---:|---:|---:|
-| all 101 | 0.132 | 0.104 | 0.022 |
+| all 101 | 0.133 | 0.109 | 0.023 |
 
 `find_root_mp` gives the same root and evaluations as the new ModAB on all 101 problems.
 
@@ -156,7 +156,7 @@ New better on 68, worse on 5, same on 28. Solved: old 101, new 101. More steps t
 
 | time, s | old | new | new, gmpy2 |
 |---|---:|---:|---:|
-| all 101 | 0.327 | 0.253 | 0.061 |
+| all 101 | 0.337 | 0.262 | 0.061 |
 
 `find_root_mp` gives the same root and evaluations as the new ModAB on all 101 problems.
 
@@ -282,7 +282,7 @@ New better on 70, worse on 3, same on 28. Solved: old 101, new 101. More steps t
 
 | time, s | old | new | new, gmpy2 |
 |---|---:|---:|---:|
-| all 101 | 0.947 | 0.702 | 0.232 |
+| all 101 | 0.955 | 0.719 | 0.227 |
 
 `find_root_mp` gives the same root and evaluations as the new ModAB on all 101 problems.
 
@@ -408,7 +408,7 @@ New better on 70, worse on 5, same on 26. Solved: old 101, new 101. More steps t
 
 | time, s | old | new | new, gmpy2 |
 |---|---:|---:|---:|
-| all 101 | 5.475 | 4.533 | 2.471 |
+| all 101 | 5.554 | 4.700 | 2.526 |
 
 `find_root_mp` gives the same root and evaluations as the new ModAB on all 101 problems.
 

@@ -42,11 +42,11 @@ with the functions of gmpy2. Its gain over RModAB comes from the library.
 
 | time, s | bisect | illinois | pegasus | anderson | ridder | brent | RModAB | RModAB, gmpy2 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| on the 76 problems all solve | 0.244 | 0.091 | 0.088 | 0.102 | 0.089 | 0.147 | 0.066 | 0.015 |
-| all 101 | 0.312 | 0.366 | 0.375 | 3.119 | 0.129 | 0.342 | 0.112 | 0.024 |
+| on the 76 problems all solve | 0.241 | 0.091 | 0.087 | 0.100 | 0.084 | 0.141 | 0.066 | 0.014 |
+| all 101 | 0.305 | 0.361 | 0.372 | 2.997 | 0.121 | 0.327 | 0.111 | 0.023 |
 
 As a solver of `findroot` (the `ModAB` class, driven like the others) RModAB
-takes 0.101 s on the 76 problems.
+takes 0.098 s on the 76 problems.
 
 On gmpy2 RModAB gives the same root and evaluations on all 101 problems.
 
@@ -171,11 +171,11 @@ On gmpy2 RModAB gives the same root and evaluations on all 101 problems.
 
 | time, s | bisect | illinois | pegasus | anderson | ridder | brent | RModAB | RModAB, gmpy2 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| on the 78 problems all solve | 0.850 | 0.224 | 0.214 | 0.247 | 0.196 | 0.368 | 0.141 | 0.033 |
-| all 101 | 1.032 | 0.593 | 0.650 | 3.397 | 0.303 | 0.981 | 0.270 | 0.063 |
+| on the 78 problems all solve | 0.879 | 0.215 | 0.217 | 0.245 | 0.199 | 0.352 | 0.142 | 0.032 |
+| all 101 | 1.053 | 0.571 | 0.645 | 3.348 | 0.304 | 0.946 | 0.270 | 0.062 |
 
 As a solver of `findroot` (the `ModAB` class, driven like the others) RModAB
-takes 0.213 s on the 78 problems.
+takes 0.204 s on the 78 problems.
 
 On gmpy2 RModAB gives the same root and evaluations on all 101 problems.
 
@@ -300,11 +300,11 @@ On gmpy2 RModAB gives the same root and evaluations on all 101 problems.
 
 | time, s | bisect | illinois | pegasus | anderson | ridder | brent | RModAB | RModAB, gmpy2 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| on the 78 problems all solve | 2.974 | 0.600 | 0.580 | 0.656 | 0.530 | 1.184 | 0.342 | 0.106 |
-| all 101 | 3.539 | 1.274 | 1.518 | 4.158 | 0.861 | 3.118 | 0.729 | 0.229 |
+| on the 78 problems all solve | 2.959 | 0.609 | 0.582 | 0.658 | 0.519 | 1.194 | 0.357 | 0.102 |
+| all 101 | 3.520 | 1.281 | 1.526 | 4.180 | 0.849 | 3.137 | 0.752 | 0.225 |
 
 As a solver of `findroot` (the `ModAB` class, driven like the others) RModAB
-takes 0.486 s on the 78 problems.
+takes 0.491 s on the 78 problems.
 
 On gmpy2 RModAB gives the same root and evaluations on all 101 problems.
 
@@ -429,11 +429,11 @@ On gmpy2 RModAB gives the same root and evaluations on all 101 problems.
 
 | time, s | bisect | illinois | pegasus | anderson | ridder | brent | RModAB | RModAB, gmpy2 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| on the 76 problems all solve | 23.781 | 2.305 | 2.318 | 3.139 | 2.585 | 6.640 | 1.784 | 0.975 |
-| all 101 | 27.324 | 5.813 | 7.850 | 12.175 | 4.881 | 18.073 | 4.600 | 2.450 |
+| on the 76 problems all solve | 23.797 | 2.304 | 2.351 | 2.644 | 2.645 | 6.838 | 1.791 | 1.019 |
+| all 101 | 27.347 | 5.821 | 7.905 | 11.814 | 4.982 | 18.190 | 4.612 | 2.554 |
 
 As a solver of `findroot` (the `ModAB` class, driven like the others) RModAB
-takes 2.196 s on the 76 problems.
+takes 2.192 s on the 76 problems.
 
 On gmpy2 RModAB gives the same root and evaluations on all 101 problems.
 
