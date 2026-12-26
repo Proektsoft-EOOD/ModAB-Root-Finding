@@ -1,0 +1,770 @@
+"""
+Rational ModAB (RModAB) in arbitrary precision, on mpmath or gmpy2.
+
+Usage:
+    from modab_rational import find_root_mp
+    find_root_mp(f, a, b, dps=50)
+
+on gmpy2's MPFR numbers, without mpmath:
+    find_root_mp(lambda x: gmpy2.cos(x) - x, 0, 1, dps=50, ctx=gmpy2)
+
+or, through mpmath's findroot, with the same steps:
+    from mpmath import findroot
+    from modab_rational import ModAB
+    findroot(f, (a, b), solver=ModAB)
+
+It is a port of MPFR/src/modab_mpfr.c, and evaluates f at the same points. From
+51 digits up, f is evaluated at a lower precision while the bracket is wide:
+the precision of the context (mpmath.mp.prec, or that of the current gmpy2
+context) is lowered before each call to f and restored after it. The arithmetic
+of the solver itself stays at the working precision. The signs of f at both ends
+of the last bracket are confirmed at the working precision; if one was wrong,
+the search is repeated with all evaluations at the working precision.
+
+pymodab has the same code in modab_mp.py.
+"""
+import functools
+import operator
+
+
+class ModAB:
+    """
+    1d-solver generating pairs of approximative root and error.
+
+    Uses the rational Modified Anderson-Björck method (RModAB) to find a root
+    of f in [a, b]. It switches between Bisection and an Anderson-Björck phase,
+    and falls back to Bisection when the Anderson-Björck phase stops shrinking
+    the bracket.  In the Anderson-Björck phase the secant point is corrected
+    for curvature by a rational model through the bracket and the endpoints
+    last dropped on each side (4 points, or 3 while one side has none yet).
+
+    Pro:
+    * Robust and guaranteed to converge (like Bisection)
+    * Fast convergence on smooth functions (like Muller)
+
+    Contra:
+    * Needs an initial sign change bracket
+
+    f is evaluated at a lower precision while the bracket is wide, if the
+    precision is high. For all evaluations at the full precision, set
+    vary_prec = False in a subclass, or pass it to the constructor.
+
+    https://doi.org/10.3390/a19050332
+    """
+    maxsteps = 200
+    vary_prec = True
+
+    def __init__(self, ctx, f, x0, **kwargs):
+        self.ctx = ctx
+        if len(x0) != 2:
+            raise ValueError(f'expected interval of 2 points, got {len(x0)}')
+
+        self.f = f
+
+        # Enforce ordering: self.a as lower bound, self.b as upper bound
+        self.a, self.b = x0
+        if self.a > self.b:
+            self.a, self.b = self.b, self.a
+        self.tol = kwargs.get('tol', ctx.eps * 2**10)
+        self.vary_prec = kwargs.get('vary_prec', self.vary_prec)
+        # Bisection alone needs about prec + log2(b - a) steps.
+        if self.b > self.a and ctx.isfinite(self.b - self.a):
+            n = 2*ctx.prec + ctx.mag(self.b - self.a)
+            self.maxsteps = max(self.maxsteps, n)
+
+    def __iter__(self):
+        num = _numbers(self.ctx, self.ctx.prec)
+        for x, width in self.steps(num):
+            yield num.wrap(x), num.wrap(width)
+
+    def steps(self, num):
+        """The iterations on the raw numbers"""
+        convert = self.ctx.convert
+        a, b, tol = (num.unwrap(+convert(x)) for x in (self.a, self.b, self.tol))
+        return _iterate(num, self.f, a, b, tol, self.vary_prec)
+
+
+# --------------------------------------------------------------------------
+# The functions, as in pymodab
+
+_evaluations = 0
+
+
+def find_root_mp(f, x1, x2, tol=None, maxsteps=None, dps=None, ctx=None,
+                 vary_prec=True):
+    """
+    Find the root of f(x) = 0 within [x1, x2] in arbitrary precision.
+
+    Parameters
+    ----------
+    f : callable
+        A function of one variable. It is called with mpmath numbers
+        (``mpf``), so use the functions of mpmath in it (``mpmath.cos``, ...).
+        With ``ctx=gmpy2`` it is called with gmpy2 numbers (``mpfr``), so use
+        the functions of gmpy2 instead (``gmpy2.cos``, ...).
+    x1, x2 : number or str
+        The bracket. Strings such as ``'0.1'`` are converted exactly at the
+        working precision.
+    tol : number, optional
+        The bracket width at which the search stops, relative to max(1, |x|).
+        Default: ``eps * 2**10`` at the working precision plus 20 bits, as in
+        ``mpmath.findroot``, which gives the root to about 9 bits beyond the
+        working precision.
+    maxsteps : int, optional
+        The maximum number of steps. Default: ``max(200, 2*prec + mag(x2 - x1))``,
+        enough for bisection alone to reach the tolerance.
+    dps : int, optional
+        The number of decimal digits to work with. Default: ``ctx.dps``
+        (``mpmath.mp.dps``, 15 unless changed), or the precision of the
+        current gmpy2 context. Ignored for ``mpmath.fp``.
+    ctx : mpmath context or the gmpy2 module, optional
+        ``mpmath.mp`` (default), ``mpmath.fp`` or another context, or
+        ``gmpy2`` to work with MPFR numbers, without mpmath.
+    vary_prec : bool, optional
+        Evaluate f at a lower precision while the bracket is wide, if the
+        working precision is at least 192 bits (51 digits). The precision of
+        the context is lowered before each call to f and restored after it.
+        It is faster at high precision, and finds the root to the same
+        tolerance. If f has a fixed precision of its own, or keeps values
+        between the calls, use ``False``: all evaluations are then at the
+        working precision. Default: ``True``.
+
+    Returns
+    -------
+    mpf, or gmpy2.mpfr with ``ctx=gmpy2``
+        The root, rounded to the working precision (dps digits). Outside
+        ``workdps`` it still holds all of them, but mpmath prints numbers at
+        ``mp.dps``: use ``mpmath.nstr(x, dps)`` to see them. An mpfr is
+        printed with all its digits.
+
+    Raises
+    ------
+    ValueError
+        If f(x1) and f(x2) have the same sign, f returns NaN, or x1 or x2 is
+        not finite.
+
+    Examples
+    --------
+    >>> from mpmath import cos, nstr
+    >>> from modab_rational import find_root_mp
+    >>> x = find_root_mp(lambda x: cos(x) - x, 0, 1, dps=30)
+    >>> print(nstr(x, 30))
+    0.739085133215160641655312087674
+
+    With gmpy2:
+
+    >>> import gmpy2
+    >>> x = find_root_mp(lambda x: gmpy2.cos(x) - x, 0, 1, dps=30, ctx=gmpy2)
+    >>> print(f"{x:.30g}")
+    0.739085133215160641655312087674
+    """
+    global _evaluations
+    count = 0
+
+    def g(x):
+        nonlocal count
+        count += 1
+        return f(x)
+
+    _evaluations = 0
+    try:
+        if getattr(ctx, '__name__', None) == 'gmpy2':
+            return _find_root_gmpy2(ctx, g, x1, x2, tol, maxsteps, dps, vary_prec)
+        if ctx is None:
+            import mpmath
+            ctx = mpmath.mp
+        prec = ctx.prec
+        try:
+            if dps is not None:
+                ctx.dps = dps
+            root_prec = ctx.prec
+            ctx.prec += 20
+            kwargs = {} if tol is None else {'tol': ctx.convert(tol)}
+            solver = ModAB(ctx, g, (ctx.convert(x1), ctx.convert(x2)),
+                           vary_prec=vary_prec, **kwargs)
+            num = _numbers(ctx, ctx.prec)
+            x = _last(solver.steps(num), maxsteps or solver.maxsteps)
+            ctx.prec = root_prec
+            return +num.wrap(x)
+        finally:
+            ctx.prec = prec
+    finally:
+        _evaluations = count
+
+
+def _last(steps, maxsteps):
+    """The point of the last step, or of step maxsteps"""
+    for k, (x, width) in enumerate(steps, 1):
+        if k >= maxsteps:
+            break
+    return x
+
+
+def _find_root_gmpy2(gmpy2, f, x1, x2, tol, maxsteps, dps, vary_prec):
+    """
+    find_root_mp on gmpy2 numbers (mpfr), with the same precision, tolerance
+    and steps as with mpmath. f runs in a copy of the current gmpy2 context,
+    with rounding to nearest and the widest exponent range; the current context
+    is not changed.
+    """
+    mpfr = gmpy2.mpfr
+    current = gmpy2.get_context()
+    if dps is None:
+        prec = current.precision
+    else:  # as mpmath converts dps
+        prec = max(2, round((int(dps) + 1) * 3.3219280948873626))
+    wprec = prec + 20
+    with gmpy2.context(current, precision=wprec, round=gmpy2.RoundToNearest,
+                       subnormalize=False, emin=gmpy2.get_emin_min(),
+                       emax=gmpy2.get_emax_max()):
+        a, b = sorted((mpfr(x1), mpfr(x2)))
+        tol = gmpy2.div_2exp(mpfr(1), wprec - 11) if tol is None else mpfr(tol)
+        if maxsteps is None:
+            maxsteps = 200
+            if a < b and gmpy2.is_finite(b - a):
+                maxsteps = max(maxsteps, 2*wprec + gmpy2.get_exp(b - a))
+        x = _last(_iterate(_numbers(gmpy2, wprec), f, a, b, tol, vary_prec),
+                  maxsteps)
+    with gmpy2.context(current, precision=prec, round=gmpy2.RoundToNearest):
+        return +x
+
+
+def get_evaluation_count_mp():
+    """
+    Get the number of function evaluations from the last find_root_mp call.
+
+    Examples
+    --------
+    >>> from modab_rational import find_root_mp, get_evaluation_count_mp
+    >>> x = find_root_mp(lambda x: x**2 - 2, 1, 2, dps=50)
+    >>> get_evaluation_count_mp()
+    10
+    """
+    return _evaluations
+
+
+# --------------------------------------------------------------------------
+# The numbers. The solver is written once, over the operations below, so the
+# same steps run on mpmath's raw values, on gmpy2's mpfr and on floats. All
+# results are rounded to nearest at the working precision of the solver, which
+# does not depend on the precision that is set for f. The divisor of div is
+# never zero.
+
+_CONSTANTS = 0.5, 42.0, 0.3, 1.7  # half, c42, s_min, s_max
+
+
+class _MpNumbers:
+    """
+    The raw values (_mpf_ tuples) of an mpmath MPContext. They are 1.6-1.9
+    times faster than mpf objects.
+    """
+
+    def __init__(self, ctx, prec):
+        from mpmath.libmp import (mpf_add, mpf_sub, mpf_mul, mpf_div, mpf_abs,
+                                  mpf_shift, mpf_sign, mpf_lt, mpf_le,
+                                  from_float, fzero, fone, finf, fninf, fnan)
+        self.ctx, self.prec = ctx, prec
+        self.zero, self.one, self.nan = fzero, fone, fnan
+        self.half, self.c42, self.s_min, self.s_max = map(from_float, _CONSTANTS)
+        self.minus_inf, self.inf = fninf, finf
+        self.add = lambda x, y: mpf_add(x, y, prec, 'n')
+        self.sub = lambda x, y: mpf_sub(x, y, prec, 'n')
+        self.mul = lambda x, y: mpf_mul(x, y, prec, 'n')
+        self.div = lambda x, y: mpf_div(x, y, prec, 'n')
+        self.round = lambda x, bits: mpf_add(x, fzero, bits, 'n')
+        self.abs, self.ldexp, self.sign = mpf_abs, mpf_shift, mpf_sign
+        self.lt, self.le = mpf_lt, mpf_le
+        self.halve = lambda x: mpf_shift(x, -1)
+        self.is_nan = lambda x: x == fnan
+        self.is_finite = lambda x: bool(x[1]) or x == fzero
+        self.is_regular = lambda x: bool(x[1])
+        self.exponent = lambda x: x[2] + x[3]
+        self.mpf, self.wrap = ctx.mpf, ctx.make_mpf
+
+    @staticmethod
+    def unwrap(x):
+        return x._mpf_
+
+    def set_prec(self, prec):
+        self.ctx.prec = prec
+
+    def call(self, f, x):
+        y = f(self.wrap(x))
+        if type(y) is not self.mpf:
+            y = self.ctx.convert(y)
+            if not hasattr(y, '_mpf_'):
+                raise TypeError(f"f returned a non-real value {y!r}")
+        return y._mpf_
+
+
+class _Gmpy2Numbers:
+    """
+    The mpfr numbers of gmpy2. The solver has its own context, so the traps
+    in the context of the user affect only f.
+    """
+
+    def __init__(self, gmpy2, prec):
+        self.mpfr = mpfr = gmpy2.mpfr
+        self.prec = prec
+        self.current = gmpy2.get_context()
+        own = gmpy2.context(precision=prec, emin=gmpy2.get_emin_min(),
+                            emax=gmpy2.get_emax_max())
+        self.zero, self.one, self.nan = mpfr(0), mpfr(1), gmpy2.nan()
+        self.half, self.c42, self.s_min, self.s_max = map(mpfr, _CONSTANTS)
+        self.minus_inf, self.inf = gmpy2.inf(-1), gmpy2.inf()
+        self.add, self.sub, self.mul, self.div = own.add, own.sub, own.mul, own.div
+        self.round = mpfr
+        self.abs, self.sign = own.abs, gmpy2.sign
+        self.ldexp = lambda x, n: (own.mul_2exp(x, n) if n >= 0 else
+                                   own.div_2exp(x, -n))
+        self.lt, self.le = operator.lt, operator.le
+        self.halve = functools.partial(self.mul, self.half)
+        self.is_nan, self.is_finite = gmpy2.is_nan, gmpy2.is_finite
+        self.is_regular = gmpy2.is_regular
+        self.exponent = gmpy2.get_exp
+        self.wrap = self.unwrap = lambda x: x
+
+    def set_prec(self, prec):
+        self.current.precision = prec
+
+    def call(self, f, x):
+        y = f(x)
+        if type(y) is not self.mpfr:
+            try:
+                y = self.mpfr(y)
+            except TypeError:
+                raise TypeError(
+                    f"f returned {type(y).__module__}.{type(y).__name__}, which "
+                    "is not a real gmpy2 number: with ctx=gmpy2, use the "
+                    "functions of gmpy2 in f (gmpy2.cos, ...)") from None
+        return y
+
+
+class _CtxNumbers:
+    """
+    The numbers of any other mpmath context, such as mpmath.fp (Python
+    floats). They have a single precision.
+    """
+
+    def __init__(self, ctx, prec):
+        self.convert, self.prec = ctx.convert, prec
+        self.zero, self.one, self.nan = ctx.zero, ctx.one, ctx.nan
+        self.half, self.c42, self.s_min, self.s_max = map(ctx.convert, _CONSTANTS)
+        self.minus_inf, self.inf = ctx.ninf, ctx.inf
+        self.add, self.sub = operator.add, operator.sub
+        self.mul, self.div = operator.mul, operator.truediv
+        self.round = lambda x, bits: x
+        self.abs = abs
+        self.ldexp = lambda x, n: x * 2.0**n  # math.ldexp raises on overflow
+        self.lt, self.le = operator.lt, operator.le
+        self.halve = lambda x: 0.5*x
+        self.is_nan, self.is_finite = ctx.isnan, ctx.isfinite
+        self.is_regular = lambda x: bool(x) and ctx.isfinite(x)
+        self.sign = lambda x: (x > 0) - (x < 0)
+        self.exponent = ctx.mag
+        self.wrap = self.unwrap = lambda x: x
+
+    def set_prec(self, prec):
+        pass
+
+    def call(self, f, x):
+        return self.convert(f(x))
+
+
+def _numbers(ctx, prec):
+    if getattr(ctx, '__name__', None) == 'gmpy2':
+        return _Gmpy2Numbers(ctx, prec)
+    from mpmath.ctx_mp import MPContext
+    return (_MpNumbers if isinstance(ctx, MPContext) else _CtxNumbers)(ctx, prec)
+
+
+# --------------------------------------------------------------------------
+# The solver: a port of MPFR/src/modab_mpfr.c, with the same names, operations
+# and roundings. A point is a tuple (x, y, prec), with y = f(x) evaluated at the
+# precision prec. In all functions, b is the point evaluated last, a is the
+# opposite end of the bracket, and a0, b0 are the points dropped last beyond a
+# and b. A side that has none yet takes it at infinity.
+
+# The precision of f, in bits
+_VARY_FROM = 192  # the least working precision for incremental precision
+_MIN_PREC = 128
+_AB_FACTOR = 6    # bits of f for each lost bit in the Anderson-Björck phase
+_MARGIN = 96      # bits added to the estimate
+_SURE_BITS = 32   # the least number of bits of a residual that can be trusted
+
+
+def _is_inside(num, x, a, b):
+    """Checks if x is within the bracket, ends included. False for NaN."""
+    if num.le(a[0], b[0]):
+        return num.le(a[0], x) and num.le(x, b[0])
+    return num.le(b[0], x) and num.le(x, a[0])
+
+
+def _next_inside(num, x, end):
+    """The number next to x in the direction of end."""
+    sign = num.sign(x)
+    if not sign:  # There is no smallest number: bisect
+        return num.ldexp(end, -1)
+    up = num.lt(x, end)
+    e = num.exponent(x)
+    ulp = num.ldexp(num.one, e - num.prec)
+    if up == (sign < 0) and num.abs(x) == num.ldexp(num.one, e - 1):
+        ulp = num.ldexp(ulp, -1)  # Below a power of 2, numbers are twice as dense
+    return num.add(x, ulp) if up else num.sub(x, ulp)
+
+
+def _is_near_linear(num, y1, y2, y3, halvings):
+    """
+    Compares the midpoint value y3 with that of the chord. The more symmetric
+    the bracket, the larger the allowed deviation. Infinite values fail the test,
+    since they give NaN or compare infinity with itself.
+    """
+    add, sub, mul, fabs, ldexp = num.add, num.sub, num.mul, num.abs, num.ldexp
+    ym = num.halve(add(y1, y2))
+    r = sub(num.one, fabs(num.div(ym, sub(y2, y1))))
+    s = mul(mul(r, r), add(fabs(ym), fabs(y3)))
+    return num.lt(fabs(sub(ym, y3)), ldexp(s, -halvings))
+
+
+def _rational_step(num, a, b, a0, b0, weight):
+    """
+    Root of f(x) = (x - r)/(p*x^2 + q*x + s) through a, b (with the weight of a)
+    and the dropped points a0, b0. A point at infinity turns it into the 3-point
+    model with p = 0. Distances are relative to the bracket width and ordinates
+    to fa - fb. The result is NaN if an ordinate of the bracket is infinite.
+    """
+    add, sub, mul, div, lt = num.add, num.sub, num.mul, num.div, num.lt
+    zero, one = num.zero, num.one
+    fa, fb = a[1], b[1]
+    if weight is not None:
+        fa = mul(fa, weight)
+    if lt(num.abs(fa), num.abs(fb)):  # Measure from the end with the smaller ordinate
+        a, b, a0, b0 = b, a, b0, a0
+        fa, fb = fb, fa
+    d = sub(fa, fb)
+    if not num.is_finite(d):
+        return num.nan
+    k = div(one, d)
+    yb = mul(fb, k)  # Within [-1/2, 0)
+    w = sub(a[0], b[0])
+    u = div(w, sub(b[0], b0[0]))
+    v = div(w, sub(a0[0], a[0]))  # 0 for a point at infinity
+    step = mul(w, yb)             # The secant step
+    is_rational = u == zero or v == zero
+    if not is_rational:
+        # The curvature does not change sign: da - dy and dy - db have the same sign
+        dy = sub(a[1], b[1])
+        db = mul(sub(b[1], b0[1]), u)
+        da = mul(sub(a0[1], a[1]), v)
+        is_rational = lt(da, dy) and lt(dy, db) or lt(dy, da) and lt(db, dy)
+    if is_rational:
+        ya, ya0, yb0 = mul(fa, k), mul(a0[1], k), mul(b0[1], k)
+        u1, v1 = add(u, one), add(v, one)
+        A = mul(mul(ya0, u), v1)
+        B = mul(mul(yb0, v), u1)
+        dya = sub(ya, ya0)
+        # s = -(B*dya*(1 + v) + A*(ya - yb0)) / (B*(yb*dya*v + ya0) + A*(ya*(yb0 - yb)*u + yb0))
+        s = add(mul(mul(B, dya), v1), mul(A, sub(ya, yb0)))
+        den = add(mul(B, add(mul(mul(yb, dya), v), ya0)),
+                  mul(A, add(mul(mul(ya, sub(yb0, yb)), u), yb0)))
+        # The step in units of the secant step is s, within 0.3 to 1.7
+        if den != zero:
+            s = sub(zero, div(s, den))
+        elif s != zero:
+            s = num.minus_inf if lt(zero, s) else num.inf
+        else:
+            s = num.nan
+        if lt(s, num.s_min):
+            step = mul(step, num.s_min)
+        elif lt(num.s_max, s):
+            step = mul(step, num.s_max)
+        elif not num.is_nan(s):
+            step = mul(step, s)
+    return sub(b[0], step)
+
+
+def _closing_step(num, x, at_a, a, b, a0, eps, h, threshold):
+    """
+    Closing step: x falls within h = eps/2 of an end of the bracket. Step inside
+    from that end, to get to the other side of the root. At b, the step is eps/2.
+    Returns the new x and threshold. x is an end of the bracket if there are no
+    numbers inside.
+    """
+    sub, lt, fabs = num.sub, num.lt, num.abs
+    xa, xb = a[0], b[0]
+    b_is_right = lt(xa, xb)
+    if at_a:
+        # At the retained end a, it is the step of the secant through a and the
+        # point dropped beyond it, if that is longer and ends at least eps/2
+        # before b. Otherwise only a step that falls on a itself is moved.
+        is_longer = False
+        d = sub(a0[1], a[1])
+        if d != num.zero:
+            u = num.mul(fabs(sub(xa, a0[0])), num.div(a[1], d))
+            is_longer = lt(h, u) and lt(u, sub(fabs(sub(xa, xb)), h))
+        if not is_longer:
+            if x != xa:
+                return x, threshold
+            u = h
+        x = num.add(xa, u) if b_is_right else sub(xa, u)
+        if lt(eps, threshold):  # If a is just flat: bisect
+            threshold = eps
+    else:
+        x = sub(xb, h) if b_is_right else num.add(xb, h)
+    if x == xa:  # eps/2 is lost to rounding: take the next number inside
+        x = _next_inside(num, x, xb)
+    elif x == xb:
+        x = _next_inside(num, x, xa)
+    return x, threshold
+
+
+def _round_prec(bits, wprec):
+    """Rounds a precision up to whole words, or to wprec if it is close."""
+    if bits <= _MIN_PREC:
+        return _MIN_PREC
+    return wprec if bits > 0.85*wprec else (bits + 63)//64*64
+
+
+class _Function:
+    """
+    f, evaluated at a precision that follows the size of the residuals.
+
+    While the bracket is wide, x and f(x) need only a part of the bits. A residual
+    that is 2^-lost of the largest one has about prec - lost right bits. Bisection
+    needs only its sign. In the Anderson-Björck phase, the right bits of the
+    residual limit the next two steps. With factor*lost bits for f, the lost bits
+    L grow as L[n+1] = L[n] - L[n-1] + factor*L[n-2], which has the order q,
+    q^3 = q^2 - q + factor. That is 2 for the factor 6, above the order of the method,
+    1.87. The factor 5 gives 1.87 here, but a little less in the tests, 1.81.
+
+    The estimate can be wrong, for example if f hides a cancellation, so a residual
+    that is too small for its precision is evaluated again, and at the end the
+    signs at both ends of the bracket are confirmed at the working precision.
+    """
+
+    def __init__(self, num, f, is_full):
+        self.num, self.f = num, f
+        self.is_full = is_full  # evaluate at the working precision only
+        self.scale = None       # exponent of the largest residual so far
+
+    def eval(self, x, prec):
+        """The point (x, f(x), prec)"""
+        num = self.num
+        if prec == num.prec:
+            y = num.call(self.f, x)
+        else:
+            num.set_prec(prec)
+            try:
+                y = num.call(self.f, x)
+            except Exception:
+                # It may be only from the lower precision, such as 1/(cos(x) - 1).
+                # If not, the working precision raises it again.
+                y = num.nan
+            finally:
+                num.set_prec(num.prec)
+        if not self.is_full and num.is_regular(y):
+            e = num.exponent(y)
+            if self.scale is None or e > self.scale:
+                self.scale = e
+        return x, y, prec
+
+    def lost_bits(self, y):
+        """The number of bits by which y is smaller than the largest residual"""
+        return self.scale - self.num.exponent(y) if self.num.is_regular(y) else 0
+
+    def eval_new(self, x, a, b, is_ab):
+        """Evaluates f at x inside the bracket, rounded to the precision of f."""
+        num = self.num
+        wprec = num.prec
+        lost = max(self.lost_bits(a[1]), self.lost_bits(b[1]))
+        bits = (_AB_FACTOR*lost if is_ab else lost) + _MARGIN
+        prec = _round_prec(bits, wprec)
+        if prec < wprec and num.is_regular(x):
+            # The rounding must be small compared to the distance of x from the ends
+            exponent = num.exponent
+            d = min(exponent(num.sub(x, a[0])), exponent(num.sub(x, b[0])))
+            x_bits = exponent(x) - d + (_MARGIN if is_ab else _SURE_BITS)
+            if x_bits > bits:
+                prec = _round_prec(x_bits, wprec)
+            if prec < wprec:
+                x = num.round(x, prec)
+        c = self.eval(x, prec)
+        while c[2] < wprec:
+            is_regular = num.is_regular(c[1])
+            lost = self.lost_bits(c[1])
+            if is_regular and c[2] >= lost + _SURE_BITS:
+                break
+            # Too few bits are right. Zero, infinity and NaN are also not to be
+            # trusted. In the Anderson-Björck phase, the method converges faster
+            # than expected, or the root moves with the precision: no incremental
+            # precision any more.
+            if is_ab or not is_regular:
+                self.is_full = True
+            c = self.eval(x, wprec if self.is_full else
+                          _round_prec(lost + _MARGIN, wprec))
+        return c
+
+    def confirm(self, a, b):
+        """
+        Evaluates f at the ends of the bracket again, if it was not at the working
+        precision. Returns the new a and b, whether their signs are the same as
+        before, and the end where f is zero, if any.
+        """
+        num = self.num
+        ends = [b, a]
+        for i, (x, y, prec) in enumerate(ends):
+            if prec < num.prec:
+                ends[i] = self.eval(x, num.prec)
+                z = ends[i][1]
+                if z == num.zero:
+                    return ends[1], ends[0], True, x
+                if num.is_nan(z) or num.sign(z) != num.sign(y):
+                    return ends[1], ends[0], False, None
+        return ends[1], ends[0], True, None
+
+
+def _search(num, f, xa, xb, tol, vary):
+    """
+    The iterations. Yields the new point x and the width of the bracket, before f
+    is evaluated at x. Ends when the width is at most tol*max(1, |x|), or with a
+    zero width when f(x) = 0. Returns True to repeat the search with vary = False,
+    if a sign of f was wrong at the lower precision.
+    """
+    add, sub, mul, lt, le = num.add, num.sub, num.mul, num.lt, num.le
+    fabs, ldexp, halve, sign = num.abs, num.ldexp, num.halve, num.sign
+    zero, one = num.zero, num.one
+    wprec = num.prec
+    # Above the rounding errors, a bisection step cannot be a closing one, unless
+    # the width is less than 2*eps
+    is_coarse = le(ldexp(one, 3 - wprec), tol)
+    if not (num.is_finite(xa) and num.is_finite(xb)):
+        raise ValueError("The interval boundaries must be finite.")
+
+    func, call = f, num.call
+    f = _Function(num, f, not vary)
+    a, b = (f.eval(x, _MIN_PREC if vary else wprec) for x in (xa, xb))
+    if vary and (num.is_nan(a[1]) or num.is_nan(b[1]) or
+                 sign(a[1])*sign(b[1]) >= 0):
+        # No sign change, zero or NaN: this must be certain
+        f.is_full = True
+        a, b = f.eval(xa, wprec), f.eval(xb, wprec)
+    if num.is_nan(a[1]) or num.is_nan(b[1]):
+        raise ValueError("Function returned NaN at interval boundaries.")
+    for x, y, _ in (a, b):
+        if y == zero:
+            yield x, zero
+            return
+    if sign(a[1]) == sign(b[1]):
+        raise ValueError("Function must have opposite signs at interval boundaries.")
+
+    a0, b0 = (num.minus_inf, a[1], wprec), (num.inf, b[1], wprec)
+    is_ab = False
+    threshold = zero
+    weight = None   # Anderson-Björck weight of a. The latest point b is never scaled.
+    halvings = 0    # margin of the switching test = 2^-halvings
+    slow_steps = 0  # steps in a row that lag behind, with the residual dropping 4 times
+    fast_steps = 0  # the same, dropping 42 times
+    width = fabs(sub(a[0], b[0]))
+    while True:
+        if is_ab:
+            x = _rational_step(num, a, b, a0, b0, weight)
+        if not is_ab or not _is_inside(num, x, a, b):
+            x = halve(add(a[0], b[0]))
+        eps = tol
+        ax = fabs(x)
+        if lt(one, ax):
+            eps = mul(tol, ax)
+        if le(width, eps):
+            a, b, same_signs, x0 = f.confirm(a, b)
+            if not same_signs:
+                return True
+            yield (x, width) if x0 is None else (x0, zero)
+            return
+
+        closing = False
+        if is_ab or not is_coarse or le(width, ldexp(eps, 1)):
+            h = halve(eps)
+            at_a = le(fabs(sub(x, a[0])), h)
+            closing = at_a or le(fabs(sub(x, b[0])), h)
+        if closing:
+            x, threshold = _closing_step(num, x, at_a, a, b, a0, eps, h, threshold)
+            if x == a[0] or x == b[0]:
+                # There are no numbers left inside the bracket: the tolerance is
+                # out of reach, unless the end that is larger in size meets it.
+                x = b[0] if lt(fabs(a[0]), fabs(b[0])) else a[0]
+                a, b, same_signs, x0 = f.confirm(a, b)
+                if not same_signs:
+                    return True
+                yield (x, width) if x0 is None else (x0, zero)
+                return
+        yield x, width
+
+        if f.is_full:
+            y = call(func, x)
+            c = x, y, wprec
+        else:
+            c = x, y, _ = f.eval_new(x, a, b, is_ab)
+            if f.is_full:
+                # The residuals so far may be wrong: confirm the bracket at once
+                a, b, same_signs, x0 = f.confirm(a, b)
+                if not same_signs:
+                    return True
+                if x0 is not None:
+                    yield x0, zero
+                    return
+        if y == zero:
+            yield x, zero
+            return
+        if num.is_nan(y):
+            raise ValueError(f"Function returned NaN at {num.wrap(x)}.")
+
+        switching = not is_ab and _is_near_linear(num, a[1], b[1], y, halvings)
+        if sign(y) == sign(b[1]):
+            if is_ab:  # a is retained once more: Anderson-Björck, m = 1 - y/b.y
+                m = sub(one, num.div(y, b[1]))
+                if not lt(zero, m):
+                    m = num.half
+                weight = m if weight is None else mul(weight, m)
+            b0 = b
+        else:
+            a0, b0, a, weight = b0, a, b, None
+        b = c
+        old_width = width
+        width = fabs(sub(b[0], a[0]))
+        if switching:
+            is_ab = True
+            threshold = old_width  # What bisection would have reached, times 4
+        elif is_ab:
+            # Return to bisection if the bracket lags behind, unless the residual
+            # drops 42 times for up to 7 steps, or 4 times for up to 3 steps. A
+            # closing step that lags behind always returns. Each return makes the
+            # next switch stricter.
+            if le(width, threshold):
+                slow_steps = fast_steps = 0
+            else:
+                # The smaller residual of the bracket before this step, now a and b0
+                y_min, y_b0, ay = fabs(a[1]), fabs(b0[1]), fabs(y)
+                if lt(y_b0, y_min):
+                    y_min = y_b0
+                keep = False
+                if not closing:
+                    if lt(mul(ay, num.c42), y_min):
+                        fast_steps += 1
+                        keep = fast_steps <= 7
+                    if not keep and lt(ldexp(ay, 2), y_min):
+                        slow_steps += 1
+                        keep = slow_steps <= 3
+                if not keep:
+                    is_ab = False
+                    weight = None
+                    halvings += 1
+                    slow_steps = fast_steps = 0
+            threshold = halve(threshold)
+
+
+def _iterate(num, f, a, b, tol, vary):
+    """All steps of the solver, with the second search if it is needed."""
+    if vary and num.prec >= _VARY_FROM:
+        if not (yield from _search(num, f, a, b, tol, True)):
+            return
+    yield from _search(num, f, a, b, tol, False)

@@ -1,6 +1,6 @@
 # pymodab: version history
 
-Version 1.2.8 brings the simplified RModAB, with the same solver in the C library, `find_root` and `find_root_mp`. `find_root_mp` evaluates `f` at a lower precision while the bracket is wide, from 51 digits up (`vary_prec`), which takes up to 76 % less time for functions that take long to calculate. The number of evaluations changes by less than 2 % on the 101 test problems. The `ModAB` class runs on the raw numbers as well, so it is nearly as fast as `find_root_mp`.
+Version 1.2.8 brings the simplified RModAB, with the same solver in the C library, `find_root` and `find_root_mp`. `find_root_mp` evaluates `f` at a lower precision while the bracket is wide, from 51 digits up (`vary_prec`), which takes up to 69 % less time for functions that take long to calculate. The number of evaluations changes by less than 2 % on the 101 test problems. The `ModAB` class runs on the raw numbers as well, so it is nearly as fast as `find_root_mp`.
 
 Earlier versions:
 - **1.2.7** – Fixes a rounding case in `find_root_mp` and the `ModAB` class. When the lower end of the bracket is a power of 2 with a very small residual, a shortened rational step could round to a point just below it, so `f` was evaluated outside the bracket. The step now stays within the bracket, and such searches need fewer evaluations. On the 101 test problems the roots and evaluations are the same as before. The C library and `find_root` are unchanged.

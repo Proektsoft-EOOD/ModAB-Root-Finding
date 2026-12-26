@@ -1,7 +1,8 @@
 """
-Reference output of the mpmath RModAB (Python/mpmath/modab_rational.py) on the
-101 problems of Python/mpmath/ModAB_test.py, in the format of
-`modab_mpfr_test <dps> -x`, so the two can be compared with diff:
+Reference output of the mpmath RModAB (Python/mpmath/code/modab_rational.py) on the
+101 problems of Python/mpmath/tests/ModAB_test.py, in the format of
+`modab_mpfr_test <dps> -x`, so the two can be compared with diff. They are the
+same (except f78 at 1000 digits, where float(x) depends on the version of mpmath):
 
     python reference.py 50 > py.txt
     ../bin/modab_mpfr_test 50 -x > c.txt
@@ -14,7 +15,8 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, '..', '..', 'Python', 'mpmath'))
+for folder in ('code', 'tests'):
+    sys.path.insert(0, os.path.join(HERE, '..', '..', 'Python', 'mpmath', folder))
 
 from mpmath import mp, mpf
 from modab_rational import find_root_mp, get_evaluation_count_mp

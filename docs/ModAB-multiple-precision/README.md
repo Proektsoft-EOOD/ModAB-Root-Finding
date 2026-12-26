@@ -10,11 +10,12 @@ A page that finds a root of f(x) on a bracket [a, b] to any number of digits
   point, colored by the kind of step (bisection, Anderson–Björck secant,
   3- or 4-point rational step, closing step);
 * the convergence curve: log₁₀|xₖ − x*| and the bracket width against the
-  number of evaluations, with the tolerance and the precision floor;
+  number of the point, with the tolerance and the precision floor;
 * the measured order of convergence, qₖ = log(eₖ/eₖ₋₁) / log(eₖ₋₁/eₖ₋₂) for
-  each step, and its geometric mean over the last run of interpolation steps
-  above the precision floor, with the reference values 1.618, √3, 1.839, 1.870 and 1.928;
-* a table of the iterations.
+  each step above the precision floor, and its geometric mean over the last
+  whole cycle of the sides of the new points (e.g. LRR), or over the last run of
+  interpolation steps if the sides do not repeat, with the reference values 1.618, √3, 1.839, 1.870 and 1.928;
+* a table of the iterations, with the precision of f at each point, in bits.
 
 Open it at
 
@@ -23,16 +24,30 @@ Open it at
 ## How it works
 
 The solver is a line-by-line JavaScript port of
-[`mpfr/src/modab_mpfr.c`](../../mpfr/src/modab_mpfr.c), calling the same MPFR
-functions in the same order, rounded to nearest. On 7 test functions at 1000
-digits it evaluates f at the same points, bit for bit, as the C version.
+[`MPFR/src/modab_mpfr.c`](../../MPFR/src/modab_mpfr.c), calling the same MPFR
+functions in the same order, rounded to nearest. It evaluates f at the same
+points and precisions, bit for bit, as the C version. This was checked by
+replaying all evaluations of 123 problems (the 101 of the benchmark, the other
+examples and 14 difficult functions) at 15, 30, 50, 100, 300 and 1000 digits
+through the C solver.
 As in the C version, the root gets ⌊(digits + 1)·log₂10 + ½⌋ bits, the solver
-20 more, and it stops when the bracket is narrower than
+20 more, and it stops when the bracket is not wider than
 2^(11 − working bits)·max(1, |x|).
 
 f(x) is parsed in the page (Python-like syntax: `**` or `^`, `a if c else b`,
 comparisons, `and`/`or`/`not`) and compiled to a tree of MPFR calls. Decimal
-constants are read at the working precision; parts without x are computed once.
+constants are read at the precision of the evaluation; parts without x are
+computed once for each precision.
+
+From 51 digits, f has an incremental precision: it is evaluated at a lower one
+while the bracket is still wide, and the result is confirmed at the working
+precision (see
+[MPFR/README.md](../../MPFR/README.md)). The 101 problems take 3.7 s instead of
+6.5 s at 1000 digits. The median measured order is 1.87 in both cases. For a
+single function it can differ, mostly by less than 0.05, since the residuals
+are only as accurate as needed. With
+*Fixed precision of f*, all evaluations have the working precision, which shows
+the order of the method itself. The C version has no such option.
 
 The errors eₖ are measured against a reference root, solved again from the same
 bracket with 64 more bits. Errors below 2¹⁰ units in the last place of the

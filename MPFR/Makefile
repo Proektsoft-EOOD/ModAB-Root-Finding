@@ -6,9 +6,10 @@
 #
 #   make            library, test and example in bin/
 #   make test       edge cases, then the 101 problems at 30 digits
-#   make compare    compare with the mpmath version at DPS digits (needs mpmath);
-#                   SOLVER=brent or SOLVER=mpbrent compares the Brent solvers
-#                   of test/brent_mpfr.c with test/brent_reference.py
+#   make compare    compare the Brent solvers of test/brent_mpfr.c with
+#                   test/brent_reference.py at DPS digits (needs mpmath),
+#                   SOLVER=brent (default) or SOLVER=mpbrent. SOLVER=rmodab
+#                   compares RModAB with the mpmath version
 #   make report     RModAB vs Brent, problem by problem, at DPS digits (comparison/)
 
 ifeq ($(origin CC),default)
@@ -20,7 +21,7 @@ CFLAGS  += -ffp-contract=off -Iinclude
 LDLIBS  += -lmpfr -lgmp
 PYTHON  ?= python
 DPS     ?= 50
-SOLVER  ?= rmodab
+SOLVER  ?= brent
 
 EXE := $(if $(filter Windows_NT,$(OS)),.exe,)
 

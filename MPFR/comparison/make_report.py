@@ -11,9 +11,10 @@ The trace (see trace.c) gives every evaluated point as log10|x_k - x*| and
 the kind of step. The order of convergence is measured as on the page
 docs/ModAB-multiple-precision: q_k = log(e_k/e_k-1) / log(e_k-1/e_k-2) for
 interpolation steps above the precision floor (2^10 units in the last place
-of the working precision), and the estimate is the geometric mean of q_k over
-the last run of such steps, without its first step when the run has three or
-more.
+of the working precision). The estimate is the geometric mean of q_k over the
+last run of such steps, without its first step when the run has three or more,
+since the steps of Brent's method have no cycle of sides. (The page averages
+only the last whole cycle.)
 """
 import json
 import math
@@ -135,7 +136,9 @@ def markdown(data, groups, dps, sm, path):
       f"(`brent_mpfr_find_root` in [test/brent_mpfr.c](../test/brent_mpfr.c)). "
       "Both stop when the bracket is narrower than 2^(11 − working bits)·max(1, |x|). "
       "Brent runs with no step limit. A † marks the problems where it needs more steps than "
-      "the default limit, max(200, 2·working bits + log₂(b − a)), which RModAB never reaches.\n")
+      "the default limit, max(200, 2·working bits + log₂(b − a)), which RModAB never reaches. "
+      "RModAB evaluates f at a lower precision while the bracket is wide, and Brent always at "
+      "the working precision. All evaluations count the same here.\n")
     w("**Order** is the measured order of convergence, as on the page "
       "[ModAB-multiple-precision](../../docs/ModAB-multiple-precision/README.md). "
       "Every evaluated point gets its error eₖ = |xₖ − x*|, where x* is a reference root found "
@@ -143,11 +146,12 @@ def markdown(data, groups, dps, sm, path):
       "above the precision floor (2¹⁰ units in the last place of the working precision), "
       "qₖ = log(eₖ/eₖ₋₁) / log(eₖ₋₁/eₖ₋₂). The order is the geometric mean of qₖ over the last run "
       "of such steps, without its first step when the run has three or more; the number of steps "
-      "used is in parentheses. Bisection steps, RModAB's closing steps and Brent's minimal steps "
+      "used is in parentheses. (The page averages only the last whole cycle of the sides of the "
+      "new points, which Brent's method does not have.) Bisection steps, RModAB's closing steps and Brent's minimal steps "
       "(a move of the tolerance) are not interpolation steps. A dash means there were no two "
       "consecutive interpolation steps above the floor (the root was found by bisection, or "
       "exactly). Reference values: 1.618 (secant), √3 ≈ 1.732, 1.839 (inverse quadratic "
-      "interpolation, and RModAB's 4-point step with alternating sides).\n")
+      "interpolation) and 1.870 (RModAB's 4-point step, the typical case).\n")
     w("Charts of every problem: [RModAB-vs-Brent-%d.pdf](RModAB-vs-Brent-%d.pdf).\n" % (dps, dps))
     t = sm['tot']
     w("## Summary\n")
@@ -321,7 +325,8 @@ def latex(data, groups, dps, sm, path):
 \texttt{C\#/Root/Solvers/Brent.cs}). Both stop when the bracket is narrower than
 $2^{11-\mathrm{working\ bits}}\max(1,|x|)$. Brent runs with no step limit; \dag\ marks the problems where it
 needs more steps than the default limit, $\max(200,\ 2\cdot\mathrm{working\ bits} + \log_2(b-a))$, which RModAB
-never reaches.
+never reaches. RModAB evaluates $f$ at a lower precision while the bracket is wide, and Brent always at the
+working precision. All evaluations count the same here.
 
 \medskip\textbf{Charts.} Left: the error of every evaluated point, $\log_{10}|x_k - x^*|$, against the number of
 function evaluations, where $x^*$ is a reference root found by RModAB from the same bracket with 64 more bits.
@@ -332,7 +337,7 @@ dashed line is the tolerance. Right: the order $q_k = \log(e_k/e_{k-1}) / \log(e
 consecutive interpolation steps above the floor (values outside $[0.5, 2.5]$ are drawn at the edge); the
 thick bar is the estimate, the geometric mean of $q_k$ over the last run of such steps, without its first
 step when the run has three or more. Dotted lines: 1.618 (secant), $\sqrt3\approx1.732$ and 1.839 (inverse
-quadratic interpolation, and RModAB's 4-point step with alternating sides). Series longer than %d points are
+quadratic interpolation); the order of RModAB's 4-point step is typically 1.870. Series longer than %d points are
 thinned evenly for drawing; the numbers use every point.
 """ % (dps, prec, wprec, MAXPTS))
     t = sm['tot']

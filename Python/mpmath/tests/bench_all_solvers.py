@@ -4,7 +4,7 @@ All bracketing solvers of mpmath and the rational ModAB (RModAB) on the
 RModAB on the numbers of gmpy2 (ctx=gmpy2), if gmpy2 is installed.
 bench_old_vs_new.py compares RModAB with the old ModAB.
 
-Usage: python bench_all_solvers.py 30 100 300 1000 > Benchmark-all-solvers.md
+Usage: python tests/bench_all_solvers.py 30 100 300 1000 > results/Benchmark-all-solvers.md
 
 See bench_common.solve for how the solvers are driven and graded.
 """
@@ -135,6 +135,8 @@ if __name__ == '__main__':
     print("same root and evaluations as the `ModAB` class (checked on every problem) in")
     print("less time; the time of the class is below each time table. Times include the")
     print("evaluations of f.\n")
+    print("From 51 digits up, RModAB evaluates f at a lower precision while the bracket is")
+    print("wide (see Compare-precision.md); the other solvers always use the working precision.\n")
     if gmpy2:
         print(f"*{GMPY2}*, only in the time tables, is `find_root_mp` with `ctx=gmpy2`: the")
         print(f"same solver on the MPFR numbers of gmpy2 {gmpy2.version()} ({gmpy2.mpfr_version()}), with f written")

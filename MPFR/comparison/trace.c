@@ -9,12 +9,15 @@
  * docs/ModAB-multiple-precision), and as the kind of step that produced it:
  *   E  an endpoint of the initial bracket
  *   B  bisection: x is the rounded midpoint of the bracket, computed as the
- *      solver computes it ((x1 + x2)/2 for RModAB, b + (c - b)/2 for Brent)
+ *      solver computes it ((x1 + x2)/2 for RModAB, b + (c - b)/2 for Brent),
+ *      and rounded to the precision of f, which is incremental in RModAB
  *   C  a closing step (RModAB) or a minimal step (Brent): x is within
  *      tol*max(1, |x|) of an endpoint of the bracket
  *   I  an interpolation step: anything else
  * The bracket is followed from the signs of f, as both solvers keep it.
  * Brent runs with no step limit, so its convergence can be seen to the end.
+ * RModAB can evaluate a point again at a higher precision. That counts as an
+ * evaluation, but the point is recorded once, with its last sign.
  *
  * Output, one block per problem:
  *   P name prec wprec floorL tolL xstarL refstatus
@@ -36,22 +39,33 @@ typedef struct {
     mpfr_prec_t wprec;
     mpfr_t *x;
     int *sign;
+    mpfr_prec_t *prec; /* of f */
     long n, cap;
+    int merge; /* record repeated points once */
 } recorder;
 
 static void recorded(mpfr_ptr y, mpfr_srcptr x, void *data) {
     recorder *r = data;
     r->p->f(y, x, NULL);
+    const int sign = mpfr_nan_p(y) ? 0 : mpfr_sgn(y);
+    if (r->merge)
+        for (long i = r->n - 1; i >= 0; --i)
+            if (mpfr_equal_p(r->x[i], x)) {
+                r->sign[i] = sign;
+                return;
+            }
     if (r->n == r->cap) {
         long cap = r->cap ? 2 * r->cap : 256;
         r->x = realloc(r->x, cap * sizeof *r->x);
         r->sign = realloc(r->sign, cap * sizeof *r->sign);
+        r->prec = realloc(r->prec, cap * sizeof *r->prec);
         for (long i = r->cap; i < cap; ++i)
             mpfr_init2(r->x[i], r->wprec);
         r->cap = cap;
     }
     mpfr_set(r->x[r->n], x, R);
-    r->sign[r->n] = mpfr_nan_p(y) ? 0 : mpfr_sgn(y);
+    r->sign[r->n] = sign;
+    r->prec[r->n] = mpfr_get_prec(y);
     ++r->n;
 }
 
@@ -95,7 +109,11 @@ static void classify(const recorder *r, int brent, char *kind) {
         if (!brent) {
             mpfr_add(m1, lo, hi, R);
             mpfr_div_2ui(m1, m1, 1, R);
-            bis = mpfr_equal_p(x, m1);
+            mpfr_t m;
+            mpfr_init2(m, r->prec[k]);
+            mpfr_set(m, m1, R);
+            bis = mpfr_equal_p(x, m);
+            mpfr_clear(m);
         } else {
             mpfr_sub(m1, hi, lo, R);           /* b = lo, c = hi */
             mpfr_div_2ui(m1, m1, 1, R);
@@ -181,6 +199,7 @@ int main(int argc, char **argv) {
         for (int s = 0; s < 2; ++s) {
             rec.p = p;
             rec.n = 0;
+            rec.merge = s == 0;
             long n = 0;
             int st = s == 0
                 ? modab_mpfr_find_root(root, recorded, &rec, a, b, NULL, 0, &n)
@@ -220,6 +239,7 @@ int main(int argc, char **argv) {
         mpfr_clear(rec.x[i]);
     free(rec.x);
     free(rec.sign);
+    free(rec.prec);
     free(kind);
     mpfr_clears(a, b, root, ref, diff, ab, (mpfr_ptr)0);
     problems_free();

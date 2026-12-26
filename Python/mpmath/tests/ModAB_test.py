@@ -125,7 +125,7 @@ problems2 = [
     Problem("f77", lambda x: 1 / (21 * x - 1) if x != mpf('1') / 21 else mpf('0'), -1, 1),
     Problem("f78", lambda x: x * x / 4 + math.ceil(float(x) / 2) - mpf('0.5'), -1, 1),
     Problem("f79", lambda x: math.ceil(10 * float(x) - 1) + mpf('0.5'), -1, 1),
-    Problem("f80", lambda x: x + mp.sin(x * mpf('1e6')) / 10 + mpf('1e-3'), -1, 1),
+    Problem("f80", lambda x: x + mp.sin(x * mpf('1e6')) / 10 + mpf('1e-3'), -1, 0.9),
     Problem("f81", lambda x: 1 + mp.sin(1 / (x + 1)) if x > -1 else mpf('-1'), -1, 1),
     Problem("f82", lambda x: 202 * x - 2 * math.floor((2 * float(x) + 1e-2) / 2e-2) - mpf('0.1'), -1, 1),
     Problem("f83", lambda x: (202 * x - 2 * math.floor((2 * float(x) + 1e-2) / 2e-2) - mpf('0.1'))**3, -1, 1),

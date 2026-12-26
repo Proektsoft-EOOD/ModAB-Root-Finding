@@ -95,22 +95,22 @@ print(get_evaluation_count_mp())  # 9
 
 Residuals that `f` returns as `int` or `float` are converted to `mpf` exactly. Installing [gmpy2](https://pypi.org/project/gmpy2/) makes mpmath itself faster, both in `f` and in the solver.
 
-##### Varying precision of `f`
+##### Incremental precision of `f`
 
 From 51 digits up, `f` is evaluated at a lower precision while the bracket is still wide, since only a part of the bits of x and f(x) matter then. The solver sets the precision of the context (`mpmath.mp.prec`, or that of the current gmpy2 context) before each call to `f` and restores it after the call. The functions of both libraries follow the context, so `f` needs no change. At the end, the signs of `f` at both ends of the bracket are confirmed at the working precision. If one was wrong, the search is repeated with all evaluations at the working precision.
 
-Change of the time to find a root, with the same number of evaluations:
+Change of the time to find a root, with the same number of evaluations, or one more or less:
 
 | f | Library | 60 digits | 100 digits | 300 digits | 1000 digits |
 |---|---|---:|---:|---:|---:|
-| `cos(x) - x` | mpmath | +7 % | +7 % | +1 % | -36 % |
-| `gamma(x) - 3` | mpmath | +7 % | +6 % | -27 % | -56 % |
-| `hyp2f1(1/3, 2, 3, x) - 1.2` | mpmath | -12 % | -25 % | -56 % | -72 % |
-| `zeta(x) - 2` | mpmath | -24 % | -38 % | -64 % | -74 % |
-| `cos(x) - x` | gmpy2 | +19 % | +13 % | -10 % | -42 % |
-| `gamma(x) - 3` | gmpy2 | -1 % | -15 % | -44 % | -63 % |
-| `erf(x) - 0.5` | gmpy2 | +4 % | -12 % | -46 % | -67 % |
-| `zeta(x) - 2` | gmpy2 | -34 % | -49 % | -69 % | -76 % |
+| `cos(x) - x` | mpmath | +6 % | +7 % | +1 % | -35 % |
+| `gamma(x) - 3` | mpmath | +7 % | +6 % | -25 % | -50 % |
+| `hyp2f1(1/3, 2, 3, x) - 1.2` | mpmath | -10 % | -23 % | -53 % | -69 % |
+| `zeta(x) - 2` | mpmath | -22 % | -47 % | -61 % | -67 % |
+| `cos(x) - x` | gmpy2 | +16 % | +16 % | -8 % | -40 % |
+| `gamma(x) - 3` | gmpy2 | +2 % | -14 % | -41 % | -63 % |
+| `erf(x) - 0.5` | gmpy2 | +4 % | -13 % | -45 % | -65 % |
+| `zeta(x) - 2` | gmpy2 | -32 % | -55 % | -63 % | -67 % |
 
 It saves most for functions that take long, and costs up to about 0.05 ms per root for simple ones. Use `vary_prec=False` to turn it off for simple functions below about 500 digits, or if `f` has a fixed precision of its own or keeps values between the calls. All results: [Compare-precision.md](https://github.com/Proektsoft-EOOD/ModAB-Root-Finding/blob/main/Python/mpmath/results/Compare-precision.md).
 
@@ -134,11 +134,11 @@ It takes the same steps, with the same roundings, so it gives the same evaluatio
 
 | Digits | Evaluations | mpmath, s | gmpy2, s | Ratio |
 |---:|---:|---:|---:|---:|
-| 15 | 2212 | 0.075 | 0.018 | 4.2 |
-| 30 | 3294 | 0.107 | 0.024 | 4.4 |
-| 100 | 8051 | 0.295 | 0.079 | 3.7 |
-| 300 | 21214 | 0.790 | 0.251 | 3.1 |
-| 1000 | 69228 | 4.122 | 2.200 | 1.9 |
+| 15 | 2212 | 0.078 | 0.021 | 3.7 |
+| 30 | 3285 | 0.120 | 0.027 | 4.4 |
+| 100 | 8045 | 0.318 | 0.083 | 3.8 |
+| 300 | 21199 | 0.849 | 0.256 | 3.3 |
+| 1000 | 69208 | 4.719 | 2.529 | 1.9 |
 
 What is different:
 - `f` must use the functions of gmpy2. A result of an mpmath function raises `TypeError`, but `math.cos(x)` returns a `float`, with only 53 bits, as it does with mpmath.
@@ -207,26 +207,26 @@ RModAB is benchmarked against the available algorithms in Python/SciPy in respec
 
   Func|   bisect|   brentq|   brenth|   ridder|  toms748|   chandr| cybrentq| modAB_ct| <mark>**RModAB**</mark>|
 ----- | ------: | ------: | ------: | ------: | ------: | ------: | ------: | ------: | ------: |
-   SUM|     4883|     2810|     2769|     3425|     3011|     2112|     2810|     1993| <mark>**1846**</mark>| 
+   SUM|     4883|     2811|     2769|     3425|     3015|     2105|     2811|     1987| <mark>**1840**</mark>| 
    AVG|       48|       28|       27|       34|       30|       21|       28|       20| <mark>**18**</mark>| 
 MEDIAN|       49|       13|       12|       16|       14|       12|       13|       13| <mark>**11**</mark>| 
    MIN|        3|        4|        4|        3|        5|        3|        4|        3| <mark>**3**</mark>| 
    MAX|       53|      102|      102|      202|      141|       70|      102|       78| <mark>**56**</mark>| 
-FACTOR|   2.645x|   1.522x|   1.500x|   1.855x|   1.647x|   1.144x|   1.522x|   1.080x| <mark>**1.000x**</mark>| 
+FACTOR|   2.654x|   1.528x|   1.505x|   1.861x|   1.655x|   1.144x|   1.528x|   1.080x| <mark>**1.000x**</mark>| 
 
 #### Execution times  (ms per problem, 200 iterations)
 
   Func|   bisect|   brentq|   brenth|   ridder|  toms748|   chandr| cybrentq| modAB_ct| <mark>**RModAB**</mark>|
 ----- | ------: | ------: | ------: | ------: | ------: | ------: | ------: | ------: | ------: |
-   SUM|  1345.74|   825.15|   825.98|   977.47| 29421.88| 54810.63|   110.24|   163.30| <mark>**81.60**</mark>| 
-   AVG|  13.3242|   8.1698|   8.1780|   9.6779| 294.2188| 542.6795|   1.0915|   1.6168| <mark>**0.8079**</mark>| 
-MEDIAN|  13.5056|   4.1663|   4.2495|   5.1974| 153.5540| 317.2379|   0.5890|   1.2807| <mark>**0.5804**</mark>| 
-   MIN|   1.1896|   1.5345|   1.4950|   1.1394|  19.6402|  67.1637|   0.2018|   0.5486| <mark>**0.1679**</mark>| 
-   MAX|  16.6299|  41.8064|  40.1921|  54.0489| 1218.8207| 1831.9091|   5.4726|   4.4280| <mark>**3.0720**</mark>| 
-FACTOR|  16.493x|  10.113x|  10.123x|  11.979x| 364.184x| 671.729x|   1.351x|   2.001x| <mark>**1.000x**</mark>| 
+   SUM|  1469.92|   897.86|   883.30|  1045.06| 32379.91| 59957.85|   116.32|   174.71| <mark>**88.51**</mark>| 
+   AVG|  14.5536|   8.8897|   8.7456|  10.3471| 323.7991| 593.6421|   1.1517|   1.7298| <mark>**0.8764**</mark>| 
+MEDIAN|  14.7612|   4.6619|   4.3297|   5.7558| 168.4877| 354.4306|   0.6508|   1.3720| <mark>**0.6768**</mark>| 
+   MIN|   1.2558|   1.6626|   1.7533|   1.2991|  21.5773|  69.3422|   0.2316|   0.5747| <mark>**0.1738**</mark>| 
+   MAX|  19.5296|  34.4541|  43.3761|  72.9917| 1333.7536| 1998.3721|   5.7701|   4.4218| <mark>**2.9443**</mark>| 
+FACTOR|  16.607x|  10.144x|   9.979x|  11.807x| 369.480x| 677.391x|   1.314x|   1.974x| <mark>**1.000x**</mark>| 
 #### Notes:  
 
-Last Run on: 25.12.2026  
+Last Run on: 26.12.2026  
 Intel(R) Core(TM) i7-1065G7 CPU @ 1.30GHz (1.50 GHz) with 16.0 GB RAM  
 Windows 11 Home  
 Python Version: 3.14.11  
@@ -256,24 +256,24 @@ All solvers run on the numbers of mpmath and are driven as `mpmath.findroot` dri
 
   Func|   bisect| illinois|  pegasus| anderson|   ridder|    brent| <mark>**RModAB**</mark>| 
 ----- | ------: | ------: | ------: | ------: | ------: | ------: | ------: |
-   SUM|    11303|     5173|     5749|    10661|     3782|     6326| <mark>**3294**</mark>| 
-   AVG|      112|       51|       57|      106|       37|       63| <mark>**33**</mark>| 
+   SUM|    11302|     5166|     5750|    10654|     3624|     6330| <mark>**3285**</mark>| 
+   AVG|      112|       51|       57|      105|       36|       63| <mark>**33**</mark>| 
 MEDIAN|      116|       17|       14|       14|       22|       18| <mark>**12**</mark>| 
    MIN|        3|        3|        3|        3|        4|        4| <mark>**3**</mark>| 
-   MAX|      119|      814|      814|      814|      196|      323| <mark>**126**</mark>| 
-FACTOR|   3.431x|   1.570x|   1.745x|   3.236x|   1.148x|   1.920x| <mark>**1.000x**</mark>| 
+   MAX|      119|      814|      814|      814|      192|      323| <mark>**126**</mark>| 
+FACTOR|   3.440x|   1.573x|   1.750x|   3.243x|   1.103x|   1.927x| <mark>**1.000x**</mark>| 
 FAILED|        0|       17|       16|       23|       17|        0| <mark>**0**</mark>| 
 
 #### Execution times  (ms per problem, 20 iterations)
 
   Func|   bisect| illinois|  pegasus| anderson|   ridder|    brent| <mark>**RModAB**</mark>|with gmpy2| 
 ----- | ------: | ------: | ------: | ------: | ------: | ------: | ------: | ------: |
-   SUM|  5880.59|  3232.05|  3603.89|  7471.78|  2325.79|  6508.28| <mark>**2187.03**</mark>|   496.60| 
-   AVG|  58.2237|  32.0005|  35.6821|  73.9780|  23.0276|  64.4384| <mark>**21.6537**</mark>|   4.9169| 
-MEDIAN|  56.5973|  11.8340|  10.6442|  10.3688|  12.3991|  20.0247| <mark>**12.1335**</mark>|   2.9703| 
-   MIN|   0.9469|   1.0675|   1.0542|   1.0589|   1.1847|   2.6749| <mark>**1.0847**</mark>|   0.4769| 
-   MAX| 119.7312| 350.5675| 329.2945| 637.7016| 157.6847| 309.7812| <mark>**124.9582**</mark>|  28.5490| 
-FACTOR|   2.689x|   1.478x|   1.648x|   3.416x|   1.063x|   2.976x| <mark>**1.000x**</mark>|   0.227x| 
+   SUM|  6259.11|  3364.89|  3777.55|  7950.61|  2320.49|  6929.40| <mark>**2293.67**</mark>|   530.16| 
+   AVG|  61.9714|  33.3157|  37.4015|  78.7189|  22.9752|  68.6079| <mark>**22.7096**</mark>|   5.2491| 
+MEDIAN|  60.2242|  11.7987|  10.9497|  10.7107|  13.0508|  21.3016| <mark>**12.5319**</mark>|   3.1348| 
+   MIN|   1.3200|   1.1718|   1.1579|   1.1617|   0.9788|   2.9522| <mark>**1.1491**</mark>|   0.4926| 
+   MAX| 122.1208| 369.0867| 350.5014| 764.1945| 135.5496| 323.0271| <mark>**134.8178**</mark>|  30.2764| 
+FACTOR|   2.729x|   1.467x|   1.647x|   3.466x|   1.012x|   3.021x| <mark>**1.000x**</mark>|   0.231x| 
 
 NOTE: Ridders, Illinois, Pegasus and Anderson can exit preliminary without converging to the root following the residual check: `|f(x)| < tol` and thus returning incorrect answer (fail). Taking only the successful solutions, we get the following numbers:
 
@@ -281,19 +281,19 @@ NOTE: Ridders, Illinois, Pegasus and Anderson can exit preliminary without conve
 
   Func|   bisect| illinois|  pegasus| anderson|   ridder|    brent| <mark>**RModAB**</mark>| 
 ----- | ------: | ------: | ------: | ------: | ------: | ------: | ------: |
- EVALS|     8682|     2598|     2491|     2669|     2550|     2682| <mark>**1577**</mark>| 
-FACTOR|   5.505x|   1.647x|   1.580x|   1.692x|   1.617x|   1.701x| <mark>**1.000x**</mark>| 
+ EVALS|     8681|     2591|     2492|     2662|     2392|     2686| <mark>**1568**</mark>| 
+FACTOR|   5.536x|   1.652x|   1.589x|   1.698x|   1.526x|   1.713x| <mark>**1.000x**</mark>| 
 
   Func|   bisect| illinois|  pegasus| anderson|   ridder|    brent| <mark>**RModAB**</mark>|with gmpy2| 
 ----- | ------: | ------: | ------: | ------: | ------: | ------: | ------: | ------: |
-  TIME|  4636.27|  1780.69|  1709.61|  1928.90|  1610.65|  2773.84| <mark>**1284.98**</mark>|   284.09| 
-FACTOR|   3.608x|   1.386x|   1.330x|   1.501x|   1.253x|   2.159x| <mark>**1.000x**</mark>|   0.221x| 
+  TIME|  4908.95|  1813.59|  1752.38|  1984.53|  1557.95|  2949.71| <mark>**1325.74**</mark>|   304.11| 
+FACTOR|   3.703x|   1.368x|   1.322x|   1.497x|   1.175x|   2.225x| <mark>**1.000x**</mark>|   0.229x| 
 
-As a solver of `findroot` (the `ModAB` class, driven like the others), instead of through `find_root_mp`, RModAB takes 1420.71 ms on these problems.
+As a solver of `findroot` (the `ModAB` class, driven like the others), instead of through `find_root_mp`, RModAB takes 1504.54 ms on these problems.
 
 #### Notes:  
 
-Last Run on: 25.12.2026  
+Last Run on: 26.12.2026  
 Intel(R) Core(TM) i7-1065G7 CPU @ 1.30GHz  
 Windows 11  
 Python Version: 3.14.11  

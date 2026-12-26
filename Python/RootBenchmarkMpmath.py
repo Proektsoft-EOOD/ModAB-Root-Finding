@@ -24,7 +24,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "PyModAB", "src"))
-sys.path.insert(0, os.path.join(HERE, "mpmath"))
+sys.path.insert(0, os.path.join(HERE, "mpmath", "tests"))  # bench_common adds mpmath/code
 
 import mpmath
 from mpmath import mp, mpf

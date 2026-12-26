@@ -1,7 +1,7 @@
 """
 find_root_mp on gmpy2 (ctx=gmpy2) against mpmath, on the 101 problems.
 
-Usage: python compare_gmpy2.py 15 30 100 300 1000 > Compare-with-gmpy2.md
+Usage: python tests/compare_gmpy2.py 15 30 100 300 1000 > results/Compare-with-gmpy2.md
 
 The problems are those of ModAB_test.py; for gmpy2 the same source is run with
 the functions of gmpy2 in place of mpmath's (bench_common.gmpy2_problems).

@@ -1,7 +1,7 @@
 """
 Old ModAB, as it was in mpmath, vs the rational ModAB on the 101 problems.
 
-Usage: python bench_old_vs_new.py 30 100 300 1000 > Benchmark-old-vs-new.md
+Usage: python tests/bench_old_vs_new.py 30 100 300 1000 > results/Benchmark-old-vs-new.md
 
 See bench_common.solve for how the solvers are driven and graded.
 """
@@ -117,8 +117,10 @@ if __name__ == '__main__':
     print("A problem counts as superlinear when both need fewer evaluations than half")
     print("the bits of precision, otherwise as bisection-bound.\n")
     print("Times include the evaluations of f. The new ModAB is timed through")
-    print("`modab_rational.find_root_mp`, which does the steps on the raw mpf values and")
-    print("gives the same root and evaluations as the `ModAB` class (checked below).\n")
+    print("`modab_rational.find_root_mp`, which gives the same root and evaluations as the")
+    print("`ModAB` class (checked below).\n")
+    print("From 51 digits up, it evaluates f at a lower precision while the bracket is")
+    print("wide (see Compare-precision.md); the old one always uses the working precision.\n")
     if gmpy2:
         print("*new, gmpy2* is `modab_rational.find_root_mp` with `ctx=gmpy2`: the same solver")
         print(f"on the MPFR numbers of gmpy2 {gmpy2.version()} ({gmpy2.mpfr_version()}), with f written with")

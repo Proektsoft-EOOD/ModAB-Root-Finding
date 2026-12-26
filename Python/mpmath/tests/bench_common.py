@@ -1,6 +1,6 @@
 """Shared driver for the mpmath benchmarks on the 101 problems of ModAB_test.py."""
 import os, sys, time, types
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'code'))
 
 from mpmath import mp, mpf
 

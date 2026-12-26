@@ -52,6 +52,8 @@ header p { margin: 2px 0 0; color: var(--muted); font-size: 0.86rem; max-width: 
 .field.fx { flex: 1 1 260px; max-width: 420px; }
 .field.num input { width: 7em; }
 .field.sel select { max-width: 330px; }
+.check { display: flex; align-items: center; gap: 6px; padding: 5px 0; font-size: 0.86rem; color: var(--muted); cursor: pointer; }
+.check input { margin: 0; accent-color: var(--bisect); }
 button {
   font: 500 14px var(--sans); color: var(--ink); background: var(--surface);
   border: 1px solid var(--line); border-radius: 5px; padding: 4px 12px; cursor: pointer;
@@ -110,8 +112,9 @@ details > summary { cursor: pointer; font-size: 0.85rem; color: var(--muted); }
   <header>
     <h1>Rational ModAB in arbitrary precision with MPFR</h1>
     <p>Finds a root of f on the bracket [a, b] to any number of digits. The solver is a line-by-line port of
-      <code>mpfr/src/modab_mpfr.c</code> and runs on GNU MPFR, compiled to WebAssembly, in your browser.
-      Every operation is rounded to nearest at the working precision, as in the C and mpmath versions.</p>
+      <code>MPFR/src/modab_mpfr.c</code> and runs on GNU MPFR, compiled to WebAssembly, in your browser.
+      It evaluates f at the same points, bit for bit, as the C version. While the bracket is still wide, f is evaluated
+      at a lower precision, and the result is confirmed at the working precision.</p>
   </header>
 
   <div class="bar">
@@ -122,6 +125,7 @@ details > summary { cursor: pointer; font-size: 0.85rem; color: var(--muted); }
     <label class="field num">b <input id="b" spellcheck="false" autocomplete="off" value="1"></label>
     <label class="field num">Digits <input id="digits" type="number" min="5" max="100000" step="1" value="1000"></label>
     <label class="field sel">Example <select id="preset"></select></label>
+    <label class="check" title="Evaluate f at the working precision only. This shows the true order of convergence, but takes longer."><input id="fixed" type="checkbox">Fixed precision of f</label>
     <button class="primary" id="run" disabled>Loading MPFR…</button>
     <button id="cancel" hidden>Cancel</button>
   </div>
@@ -143,20 +147,26 @@ details > summary { cursor: pointer; font-size: 0.85rem; color: var(--muted); }
 
   <section class="card" id="cCard" hidden>
     <h2>Convergence</h2>
-    <p class="cap">The error of every evaluated point, log₁₀|xₖ − x*|, against the number of function evaluations.
+    <p class="cap">The error of every evaluated point, log₁₀|xₖ − x*|, in the order of evaluation.
       x* is a reference root, solved again with 64 more bits. The dashed band is the precision floor, 2¹⁰ units
       in the last place of the working precision: errors below it are rounding, not convergence, and are not used for the order.</p>
     <div class="legend" id="cLegend"></div>
-    <canvas id="cplot" aria-label="Convergence plot: log10 of the error against evaluations"></canvas>
+    <canvas id="cplot" aria-label="Convergence plot: log10 of the error of each point"></canvas>
   </section>
 
   <section class="card" id="qCard" hidden>
     <h2>Order of convergence <span id="qHead" style="font-weight:400;color:var(--muted)"></span></h2>
     <p class="cap">qₖ = log(eₖ/eₖ₋₁) / log(eₖ₋₁/eₖ₋₂) from three consecutive errors, for interpolation steps above the precision floor.
-      The measured order is the geometric mean of qₖ over the last run of such steps (the first step of a run of three or more is left out
-      as transient). Reference lines: 1.618 (golden ratio: new points on one side only), √3 ≈ 1.732 (sides LLRR),
-      1.839 (root of q³ = q² + q + 1: sides alternate), and 1.870 and 1.928, which are also possible in theory.</p>
-    <canvas id="qplot" aria-label="Order of convergence per evaluation"></canvas>
+      qₖ depends on the sides of the last points and repeats in cycles with them, so the measured order is the geometric mean of qₖ
+      over the last whole cycle, but at least 3 steps. If the sides do not repeat, it is the mean over the last run of such steps.
+      Reference lines: 1.618 (golden ratio: new points on one side only), 1.870 (sides LLR or LRR, the typical case) and
+      1.928 (sides alternate; LLRR gives almost the same, 1.932). √3 ≈ 1.732 and 1.839 are the orders of the 3-point step
+      for LLRR and for alternating sides.
+      They hold for a simple root and a fixed precision of f. From 51 digits, the precision is incremental, and the residuals are only as accurate as
+      needed. This keeps the typical order, 1.87 at 1000 digits, but for a single function the measured value can differ,
+      mostly by less than 0.05. It can cost another
+      evaluation, but most of them are much cheaper. Select “Fixed precision of f” to see the order of the method itself.</p>
+    <canvas id="qplot" aria-label="Order of convergence at each point"></canvas>
     <div id="qNotes"></div>
   </section>
 
@@ -169,15 +179,20 @@ details > summary { cursor: pointer; font-size: 0.85rem; color: var(--muted); }
 
   <footer class="site-footer">
     <p><b>Method.</b> Rational ModAB (RModAB): bisection until f looks close to linear, then Anderson–Björck steps whose
-      point is the root of a rational model through the bracket and the last dropped endpoints (3 points, then 4), kept
-      within 0.7 of the distance from the secant point to the nearer endpoint, with a fall-back to bisection when the
-      bracket does not shrink. The port follows <code>mpfr/src/modab_mpfr.c</code> in the
-      <a href="https://github.com/Proektsoft-EOOD/ModAB-Root-Finding">ModAB-Root-Finding</a> repository, which itself
-      gives the same points as <code>Python/mpmath/modab_rational.py</code>. The root gets ⌈(digits + 1)·log₂10⌉ bits,
-      the solver 20 more, and it stops when the bracket is narrower than 2^(11 − working bits)·max(1, |x|).</p>
+      point is the root of a rational model through the bracket and the last dropped endpoints (3 points, then 4), with
+      the step kept between 0.3 and 1.7 of the secant step, and a fall-back to bisection when the
+      bracket does not shrink. The port follows <code>MPFR/src/modab_mpfr.c</code> in the
+      <a href="https://github.com/Proektsoft-EOOD/ModAB-Root-Finding">ModAB-Root-Finding</a> repository.
+      The root gets ⌊(digits + 1)·log₂10 + ½⌋ bits,
+      the solver 20 more, and it stops when the bracket is not wider than 2^(11 − working bits)·max(1, |x|).</p>
+    <p><b>Incremental precision of f.</b> From 51 digits, f is first evaluated with 128 bits. The precision is raised as the residuals
+      become smaller, up to the working precision. A residual that is too small for its precision is evaluated again, and at
+      the end the signs of f at both ends of the bracket are confirmed at the working precision. If one was wrong, the search
+      is repeated without lower precisions. The table shows the bits of f at each point. With “Fixed precision of f”, all
+      evaluations have the working precision: this shows the order of the method itself, but takes longer.</p>
     <p><b>Arithmetic.</b> GNU MPFR and GMP compiled to WebAssembly by
       <a href="https://www.npmjs.com/package/gmp-wasm">gmp-wasm</a> 1.3.2 (LGPL-3.0), loaded from jsDelivr and run in a Web Worker.
-      f(x) is compiled to MPFR calls: decimal constants are read at the working precision, x**n with a constant integer n is
+      f(x) is compiled to MPFR calls: decimal constants are read at the precision of the evaluation, x**n with a constant integer n is
       <code>mpfr_pow_si</code>, and every function is correctly rounded by MPFR. Syntax is Python-like: <code>**</code> or
       <code>^</code>, <code>a if cond else b</code>, comparisons, <code>and</code>/<code>or</code>/<code>not</code>, and
       <code>sin cos tan sec csc cot asin acos atan atan2 sinh cosh tanh asinh acosh atanh exp exp2 exp10 expm1 log ln log2 log10
@@ -232,6 +247,13 @@ function fmt(x, n) {
   if (e > 0 && e <= s.length && e <= 30) return sign + s.slice(0, e) + (e < s.length ? '.' + s.slice(e) : '');
   if (e <= 0 && e > -6) return sign + '0.' + '0'.repeat(-e) + s;
   return sign + s[0] + '.' + s.slice(1) + 'e' + (e - 1);
+}
+const hexStr = (x) => { const r = getStr(x, 0, 16); return r.s + ' ' + r.e; }; // exact
+// [d, e]: x = d*2^e, 0.5 <= |d| < 1
+function getD2exp(x) {
+  if (!expPtr) expPtr = B.malloc(8);
+  const d = B.mpfr_get_d_2exp(expPtr, x, RND);
+  return [d, B.memView.getInt32(expPtr, true)];
 }
 let L64 = 0;
 function log10abs(x) {
@@ -343,40 +365,51 @@ const CMPFN = { '<': 'mpfr_less_p', '<=': 'mpfr_lessequal_p', '>': 'mpfr_greater
 const usesX = (n) => n.k === 'x' || ['a', 'b', 'c'].some((k) => n[k] && usesX(n[k])) ||
   (n.args || []).some(usesX);
 
-// Compiles the AST to y = f(x) at precision prec. Subexpressions without x are computed once.
+// Compiles the AST to y = f(x). It calculates with the precision of y, whatever that of x is.
+// Subexpressions without x are computed once, and again when the precision of y changes.
+// prec is the precision to start with. It must be the highest one: it decides which exponents are integers.
 function compile(ast, prec) {
   let X = 0;
+  const vars = [], constants = [];
+  const tmp = () => { const v = mk(prec); vars.push(v); return v; };
   const fold = (ev, isConst) => {
     if (!isConst) return { ev };
-    const v = ev();
+    let v;
+    const set = () => { v = ev(); };
+    set();
+    constants.push(set);
     return { ev: () => v, c: true };
   };
   function num(n) {
     if (isBool(n)) {
-      const b = bool(n), v = mk(prec);
+      const b = bool(n), v = tmp();
       return fold(() => (B.mpfr_set_ui(v, b.test() ? 1 : 0, RND), v), b.c);
     }
     switch (n.k) {
       case 'num': {
-        const v = mk(prec);
-        if (B.mpfr_set_string(v, n.s, 10, RND) !== 0) throw new Error(`Bad number “${n.s}”.`);
-        return { ev: () => v, c: true };
+        const v = tmp();
+        return fold(() => {
+          if (B.mpfr_set_string(v, n.s, 10, RND) !== 0) throw new Error(`Bad number “${n.s}”.`);
+          return v;
+        }, true);
       }
       case 'x': return { ev: () => X };
       case 'const': {
-        const v = mk(prec);
-        if (n.n === 'pi') B.mpfr_const_pi(v, RND);
-        else if (n.n === 'tau') { B.mpfr_const_pi(v, RND); B.mpfr_mul_2ui(v, v, 1, RND); }
-        else if (n.n === 'e') { B.mpfr_set_ui(v, 1, RND); B.mpfr_exp(v, v, RND); }
-        else B.mpfr_set_inf(v, 1);
-        return { ev: () => v, c: true };
+        const v = tmp();
+        return fold(() => {
+          if (n.n === 'pi') B.mpfr_const_pi(v, RND);
+          else if (n.n === 'tau') { B.mpfr_const_pi(v, RND); B.mpfr_mul_2ui(v, v, 1, RND); }
+          else if (n.n === 'e') { B.mpfr_set_ui(v, 1, RND); B.mpfr_exp(v, v, RND); }
+          else B.mpfr_set_inf(v, 1);
+          return v;
+        }, true);
       }
       case 'neg': {
-        const a = num(n.a), v = mk(prec);
+        const a = num(n.a), v = tmp();
         return fold(() => (B.mpfr_neg(v, a.ev(), RND), v), a.c);
       }
       case 'bin': {
-        const a = num(n.a), b = num(n.b), v = mk(prec);
+        const a = num(n.a), b = num(n.b), v = tmp();
         const F = { '+': B.mpfr_add, '-': B.mpfr_sub, '*': B.mpfr_mul, '/': B.mpfr_div }[n.op];
         if (F) return fold(() => (F(v, a.ev(), b.ev(), RND), v), a.c && b.c);
         // power: an integer constant exponent uses mpfr_pow_si
@@ -402,10 +435,10 @@ function compile(ast, prec) {
     const name = ALIAS[n.f] || n.f;
     const args = n.args.map(num);
     const allC = args.every((a) => a.c);
-    const v = mk(prec);
+    const v = tmp();
     const need = (k) => { if (args.length !== k) throw new Error(`${n.f}() takes ${k} argument${k > 1 ? 's' : ''}.`); };
     if (name === 'log' && args.length === 2) {
-      const t = mk(prec), [a, b] = args;
+      const t = tmp(), [a, b] = args;
       return fold(() => { B.mpfr_log(v, a.ev(), RND); B.mpfr_log(t, b.ev(), RND); B.mpfr_div(v, v, t, RND); return v; }, allC);
     }
     if (UNARY.includes(name) || name === 'lngamma') {
@@ -471,7 +504,16 @@ function compile(ast, prec) {
     }
   }
   const body = num(ast);
-  return (y, x) => { X = x; B.mpfr_set(y, body.ev(), RND); };
+  return (y, x) => {
+    const p = B.mpfr_get_prec(y);
+    if (p !== prec) {
+      prec = p;
+      for (const v of vars) B.mpfr_set_prec(v, p);
+      for (const set of constants) set(); // in the order in which they depend on each other
+    }
+    X = x;
+    B.mpfr_set(y, body.ev(), RND);
+  };
 }
 function constant(src, prec, name) {
   let ast;
@@ -484,281 +526,440 @@ function constant(src, prec, name) {
 }
 
 // ---------------------------------------------------------------- solver
-// A port of modab_mpfr_find_root (mpfr/src/modab_mpfr.c). The pointers that C
-// moves are references here; all values and roundings are the same.
-const LEFT = -1, RIGHT = 1;
-function findRoot(f, a, b, prec, record) {
+// A port of MPFR/src/modab_mpfr.c, with the same names, values and roundings.
+// There, the points are structs and their pointers move; here they are objects.
+const VARY_FROM = 192; // the least working precision for incremental precision of f
+const MIN_PREC = 128;
+const AB_FACTOR = 6;   // bits of f for each lost bit in the Anderson-Björck phase
+const MARGIN = 96;     // bits added to the estimate
+const SURE_BITS = 32;  // the least number of bits of a residual that can be trusted
+
+// The search at an incremental precision of f, and again at the working
+// precision if a sign in the bracket was wrong. If fixed, f always has the
+// working precision (the C version has no such option).
+function findRoot(f, a, b, prec, fixed, record, calls) {
+  const isFull = fixed || prec + 20 < VARY_FROM;
+  const res = search(f, a, b, prec, isFull, record, calls);
+  if (res.status !== 'restart') return res;
+  const again = search(f, a, b, prec, true, record, calls);
+  again.nf += res.nf;
+  again.restarted = true;
+  return again;
+}
+
+function search(f, x1, x2, prec, isFull, record, calls) {
   const wprec = prec + 20;
   const V = () => mk(wprec);
-  let x1 = V(), x2 = V(), x3 = V(), xl = V(), xr = V(), w = V(), tol = V(),
-    threshold = V(), one = V(), m0 = V(), m1 = V(), m2 = V();
-  let y1 = V(), y2 = V(), y3 = V(), yl = V(), yr = V();
-  // Anderson-Björck scaled residuals of the bracket: they refer to y1, y2 until
-  // they are scaled, and to v1, v2 after that
-  let f1 = y1, f2 = y2;
-  const v1 = V(), v2 = V();
-  const t = Array.from({ length: 16 }, V);
+  const point = () => ({ x: V(), y: V(), prec: 0, precs: [], entry: null }); // precs: all precisions of f at x
+  const t = Array.from({ length: 12 }, V);
+  const one = V(), sMin = V(), sMax = V(), weightStore = V(), threshold = V(), width = V(),
+    epsStore = V(), hStore = V(), tol = V(), halfTol = V(), xLow = V();
   const trace = [];
-  let nf = 0, k = 0, status = 'ok', maxsteps = 0;
-  B.mpfr_set_ui(one, 1, RND);
+  let status = 'ok', k = 0;
 
-  function abFactor(m, y3, y) {
-    B.mpfr_div(m, y3, y, RND);
-    B.mpfr_ui_sub(m, 1, m, RND);
-    if (B.mpfr_nan_p(m) || B.mpfr_sgn(m) <= 0) B.mpfr_set_d(m, 0.5, RND);
-  }
-  function secantWeight(s, y1, y2) { B.mpfr_sub(s, y1, y2, RND); B.mpfr_div(s, y1, s, RND); }
-  function abSecant(x, x1, y1, x2, y2, w) {
-    const s = t[0];
-    secantWeight(s, y1, y2);
-    if (B.mpfr_nan_p(s)) { B.mpfr_add(x, x1, x2, RND); B.mpfr_div_2ui(x, x, 1, RND); return; }
-    B.mpfr_mul(x, w, s, RND);
-    B.mpfr_add(x, x1, x, RND);
-    if (B.mpfr_less_p(x2, x)) B.mpfr_set(x, x2, RND);
-  }
-  // returns true if the step was clamped
-  function clampStep(x, x1, y1, x2, y2, w) {
-    const s = t[0], xs = t[1], s1 = t[2], d = t[3], lim = t[4];
-    let clamped = false;
-    secantWeight(s, y1, y2);
-    B.mpfr_mul(xs, w, s, RND);
-    B.mpfr_add(xs, x1, xs, RND);
-    B.mpfr_ui_sub(s1, 1, s, RND);
-    B.mpfr_mul_d(d, w, 0.7, RND);
-    B.mpfr_mul(d, d, B.mpfr_less_p(s1, s) ? s1 : s, RND);
-    B.mpfr_sub(lim, xs, d, RND);
-    if (B.mpfr_less_p(x, lim)) { B.mpfr_set(x, lim, RND); clamped = true; }
-    else {
-      B.mpfr_add(lim, xs, d, RND);
-      if (B.mpfr_greater_p(x, lim)) { B.mpfr_set(x, lim, RND); clamped = true; }
+  // ---- evaluation of f
+  let scale = -Infinity; // exponent of the largest residual so far
+  let nf = 0;
+  // n.y = f(n.x) at the precision p
+  function evaluate(n, p) {
+    let x = n.x;
+    if (p < wprec) {
+      // An end of the initial bracket can have more bits: x is always exact
+      B.mpfr_set_prec(xLow, Math.max(B.mpfr_min_prec(n.x), p));
+      B.mpfr_set(xLow, n.x, RND);
+      x = xLow;
     }
-    if (B.mpfr_less_p(x, x1)) B.mpfr_set(x, x1, RND); // xs - d can round below x1
-    if (B.mpfr_less_p(x2, x)) B.mpfr_set(x, x2, RND);
-    return clamped;
+    B.mpfr_set_prec(n.y, p);
+    f(n.y, x);
+    ++nf;
+    n.prec = p;
+    n.precs.push(p);
+    if (calls) calls.push(`${hexStr(x)} ${p} ${hexStr(n.y)}`);
+    if (B.mpfr_regular_p(n.y)) scale = Math.max(scale, B.mpfr_get_exp(n.y));
+    if (n.entry) setResidual(n); // evaluated again, after it was recorded
   }
-  // returns the kind of step: 'rat3' (or 'rat3c', clamped) or 'secant'
-  function rationalStep3(x, x1, y1, x2, y2, w, has3, x3, y3) {
-    if (has3) {
-      const u = t[5], den = t[6], p = t[7], q = t[8];
-      B.mpfr_sub(u, x3, x1, RND);
-      B.mpfr_sub(den, y3, y1, RND);
-      B.mpfr_mul(den, w, den, RND);
-      B.mpfr_mul(den, den, y2, RND);
-      B.mpfr_mul(p, u, y3, RND);
-      B.mpfr_sub(q, y2, y1, RND);
-      B.mpfr_mul(p, p, q, RND);
-      B.mpfr_sub(den, den, p, RND);
-      if (!B.mpfr_zero_p(den)) {
-        B.mpfr_mul(p, w, u, RND);
-        B.mpfr_mul(p, p, y1, RND);
-        B.mpfr_sub(q, y3, y2, RND);
-        B.mpfr_mul(p, p, q, RND);
-        B.mpfr_div(p, p, den, RND);
-        if (B.mpfr_number_p(p)) {
-          B.mpfr_add(x, x1, p, RND);
-          return clampStep(x, x1, y1, x2, y2, w) ? 'rat3c' : 'rat3';
+  // Rounds a precision up to whole limbs, or to the working precision if it is close
+  function roundPrec(bits) {
+    if (bits <= MIN_PREC) return MIN_PREC;
+    return bits > 0.85 * wprec ? wprec : Math.floor((Math.floor(bits) + 63) / 64) * 64;
+  }
+  // The number of bits by which y is smaller than the largest residual
+  const lostBits = (y) => B.mpfr_regular_p(y) ? scale - B.mpfr_get_exp(y) : 0;
+  // Evaluates f at the new point c inside the bracket a, b, and rounds c.x to
+  // the precision of f. Bisection needs only the sign of a residual. In the
+  // Anderson-Björck phase, the right bits of the residual limit the next two steps.
+  function evaluateNew(c, a, b, isAB) {
+    let p = wprec;
+    if (!isFull) {
+      const lost = Math.max(lostBits(a.y), lostBits(b.y));
+      const bits = (isAB ? AB_FACTOR * lost : lost) + MARGIN;
+      p = roundPrec(bits);
+      if (p < wprec && B.mpfr_regular_p(c.x)) {
+        // The rounding must be small compared to the distance of x from the ends
+        B.mpfr_sub(t[0], c.x, a.x, RND);
+        B.mpfr_sub(t[1], c.x, b.x, RND);
+        const d = B.mpfr_cmpabs(t[0], t[1]) < 0 ? t[0] : t[1];
+        const xBits = B.mpfr_get_exp(c.x) - B.mpfr_get_exp(d) + (isAB ? MARGIN : SURE_BITS);
+        if (xBits > bits) p = roundPrec(xBits);
+        if (p < wprec) {
+          B.mpfr_set_prec(xLow, p);
+          B.mpfr_set(xLow, c.x, RND);
+          B.mpfr_set(c.x, xLow, RND);
         }
       }
     }
-    abSecant(x, x1, y1, x2, y2, w);
-    return 'secant';
-  }
-  function rationalStep4(x, x1, y1, x2, y2, w, xl, yl, xr, yr) {
-    const u = t[5], v = t[6], d21 = t[7], d2r = t[8], wu = t[9], wv = t[10], A = t[11], Bq = t[12],
-      C = t[13], p = t[14], q = t[15];
-    B.mpfr_sub(u, x1, xl, RND);
-    B.mpfr_sub(v, xr, x2, RND);
-    B.mpfr_sub(d21, y2, y1, RND);
-    B.mpfr_sub(d2r, y2, yr, RND);
-    B.mpfr_add(wu, w, u, RND);
-    B.mpfr_add(wv, w, v, RND);
-    B.mpfr_mul(p, yl, d21, RND); B.mpfr_mul(p, p, u, RND);
-    B.mpfr_sub(q, yl, y1, RND); B.mpfr_mul(q, q, y2, RND); B.mpfr_mul(q, q, w, RND);
-    B.mpfr_add(A, p, q, RND); B.mpfr_mul(A, yr, A, RND);
-    B.mpfr_mul(p, y1, d2r, RND); B.mpfr_mul(p, p, w, RND);
-    B.mpfr_mul(q, yr, d21, RND); B.mpfr_mul(q, q, v, RND);
-    B.mpfr_add(Bq, p, q, RND); B.mpfr_mul(Bq, yl, Bq, RND);
-    B.mpfr_mul(p, yl, d2r, RND); B.mpfr_mul(p, p, wu, RND);
-    B.mpfr_sub(q, y2, yl, RND); B.mpfr_mul(q, yr, q, RND); B.mpfr_mul(q, q, v, RND);
-    B.mpfr_add(C, p, q, RND); B.mpfr_mul(C, y1, C, RND);
-    B.mpfr_mul(p, Bq, u, RND); B.mpfr_mul(p, p, wu, RND);
-    B.mpfr_mul(q, A, v, RND); B.mpfr_mul(q, q, wv, RND);
-    B.mpfr_add(p, p, q, RND);
-    if (!B.mpfr_zero_p(p)) {
-      B.mpfr_mul(q, w, C, RND); B.mpfr_mul(q, q, u, RND); B.mpfr_mul(q, q, wv, RND);
-      B.mpfr_div(q, q, p, RND);
-      if (B.mpfr_number_p(q)) {
-        B.mpfr_add(x, x1, q, RND);
-        return clampStep(x, x1, y1, x2, y2, w) ? 'rat4c' : 'rat4';
-      }
+    evaluate(c, p);
+    while (c.prec < wprec) {
+      const lost = lostBits(c.y), isRegular = B.mpfr_regular_p(c.y);
+      if (isRegular && c.prec >= lost + SURE_BITS) return;
+      // Too few bits are right. Zero, infinity and NaN are also not to be trusted.
+      if (isAB || !isRegular) isFull = true;
+      evaluate(c, isFull ? wprec : roundPrec(lost + MARGIN));
     }
-    abSecant(x, x1, y1, x2, y2, w);
-    return 'secant';
   }
-  const signOfDifference = (a, b) => (B.mpfr_nan_p(a) || B.mpfr_nan_p(b)) ? 0 : B.mpfr_cmp(a, b);
-  function curvatureChangesSign(xl, yl, x1, y1, x2, y2, xr, yr, w) {
-    const dy = t[0], p = t[1], q = t[2];
-    B.mpfr_sub(dy, y2, y1, RND);
-    B.mpfr_sub(p, x1, xl, RND); B.mpfr_mul(p, dy, p, RND);
-    B.mpfr_sub(q, y1, yl, RND); B.mpfr_mul(q, q, w, RND);
-    const sl = signOfDifference(p, q);
-    if (sl === 0) return false;
-    B.mpfr_sub(p, yr, y2, RND); B.mpfr_mul(p, p, w, RND);
-    B.mpfr_sub(q, xr, x2, RND); B.mpfr_mul(q, dy, q, RND);
-    const sr = signOfDifference(p, q);
-    return (sl < 0 && sr > 0) || (sl > 0 && sr < 0);
+  // Evaluates f at n again if it was not at the working precision
+  function confirm(n) {
+    if (n.prec === wprec) return 'ok';
+    const sign = B.mpfr_sgn(n.y);
+    evaluate(n, wprec);
+    if (B.mpfr_nan_p(n.y)) return 'wrong';
+    if (B.mpfr_zero_p(n.y)) { result = n.x; return 'zero'; }
+    return B.mpfr_sgn(n.y) === sign ? 'ok' : 'wrong';
   }
-  // tolerance tol*max(1, |x|); a power of 2 (the default) is an exponent shift
-  const tl = { pow2: false, tk: 0 };
-  function scaledTol(m, x, shift) {
-    if (B.mpfr_cmpabs(x, one) > 0) {
-      if (tl.pow2) { B.mpfr_mul_2si(m, x, tl.tk + shift, RND); B.mpfr_abs(m, m, RND); return; }
-      B.mpfr_abs(m, x, RND); B.mpfr_mul(m, tol, m, RND);
-    } else B.mpfr_set(m, tol, RND);
-    B.mpfr_mul_2si(m, m, shift, RND);
-  }
-  function belowTol(w, x, m) {
-    if (B.mpfr_cmpabs(x, one) <= 0) return B.mpfr_less_p(w, tol);
-    if (tl.pow2) { B.mpfr_mul_2si(m, x, tl.tk, RND); return B.mpfr_cmpabs(w, m) < 0; }
-    scaledTol(m, x, 0);
-    return B.mpfr_less_p(w, m);
+  // Confirms the signs of f at both ends of the bracket. If f is 0 at one of them, it is the result.
+  function confirmBracket(a, b) {
+    const res = confirm(b);
+    return res === 'ok' ? confirm(a) : res;
   }
 
-  if (B.mpfr_greater_p(a, b)) { B.mpfr_set(x1, b, RND); B.mpfr_set(x2, a, RND); }
-  else { B.mpfr_set(x1, a, RND); B.mpfr_set(x2, b, RND); }
-  B.mpfr_set_ui_2exp(tol, 1, 11 - wprec, RND);
-  tl.pow2 = true; tl.tk = 11 - wprec;
-  maxsteps = 200;
-  B.mpfr_sub(w, x2, x1, RND);
-  if (B.mpfr_regular_p(w)) maxsteps = Math.max(maxsteps, 2 * wprec + B.mpfr_get_exp(w));
+  // ---- the trace for the page: one entry for each point
+  function setResidual(n) {
+    n.entry.yd = toD(n.y);
+    n.entry.yl = log10abs(n.y);
+  }
+  function rec(n, kind, side) {
+    const e = { x: 0, kind, side, precs: n.precs };
+    if (!record) return e;
+    e.x = V();
+    B.mpfr_set(e.x, n.x, RND);
+    n.entry = e;
+    setResidual(n);
+    trace.push(e);
+    return e;
+  }
 
-  const rec = (x, y, kind, extra) => {
-    if (!record) return extra;
-    const xc = V(); B.mpfr_set(xc, x, RND);
-    const o = Object.assign({ x: xc, nf, kind, yd: toD(y), yl: log10abs(y), ysgn: B.mpfr_sgn(y) }, extra);
-    trace.push(o);
-    return o;
-  };
-  f(y1, x1); ++nf; rec(x1, y1, 'end', { side: 'L' });
-  f(y2, x2); ++nf; rec(x2, y2, 'end', { side: 'R' });
-  const done = (root) => ({ status, nf, k, root, wprec, trace, x1, x2 });
-  if (B.mpfr_nan_p(y1) || B.mpfr_nan_p(y2)) { status = 'nan'; return done(null); }
-  if (B.mpfr_sgn(y1) * B.mpfr_sgn(y2) > 0) { status = 'nosign'; return done(null); }
-  if (B.mpfr_zero_p(y1)) return done(x1);
-  if (B.mpfr_zero_p(y2)) return done(x2);
-
-  let ab = false, side = 0, residualSteps = 0, last = 0, hasL = false, hasR = false, halvings = 0;
-  for (;;) {
-    let kind;
-    B.mpfr_sub(w, x2, x1, RND);
-    if (ab) {
-      if (!hasL || !hasR) {
-        kind = last === LEFT ? rationalStep3(x3, x1, f1, x2, f2, w, hasL, xl, yl)
-          : rationalStep3(x3, x1, f1, x2, f2, w, hasR, xr, yr);
-      } else if (curvatureChangesSign(xl, yl, x1, y1, x2, y2, xr, yr, w)) {
-        abSecant(x3, x1, f1, x2, f2, w);
-        kind = 'inflect';
-      } else {
-        kind = rationalStep4(x3, x1, f1, x2, f2, w, xl, yl, xr, yr);
-      }
-      scaledTol(m0, x3, -1);
-      if (last === LEFT) {
-        B.mpfr_sub(m1, x3, x1, RND);
-        if (B.mpfr_less_p(m1, m0)) {
-          B.mpfr_add(m2, x1, m0, RND);
-          if (B.mpfr_less_p(m2, x2)) { [x3, m2] = [m2, x3]; kind = 'closing'; }
-        }
-      } else {
-        B.mpfr_sub(m1, x2, x3, RND);
-        if (B.mpfr_less_p(m1, m0)) {
-          B.mpfr_sub(m2, x2, m0, RND);
-          if (B.mpfr_greater_p(m2, x1)) { [x3, m2] = [m2, x3]; kind = 'closing'; }
-        }
-      }
+  // ---- steps
+  // Checks if x is within the bracket, ends included. False for NaN.
+  function isInside(x, a, b) {
+    if (B.mpfr_nan_p(x)) return false;
+    return B.mpfr_less_p(a.x, b.x) ? B.mpfr_lessequal_p(a.x, x) && B.mpfr_lessequal_p(x, b.x)
+      : B.mpfr_lessequal_p(b.x, x) && B.mpfr_lessequal_p(x, a.x);
+  }
+  // Closing step: x falls within h = eps/2 of an end of the bracket. Step inside
+  // from that end, to get to the other side of the root. Returns true if x was moved.
+  function closingStep(x, atA, a, b, a0, eps, h) {
+    const dx = t[0], u = t[1], d = t[2];
+    B.mpfr_sub(dx, a.x, b.x, RND);
+    if (atA) {
+      // The step of the secant through a and the point dropped beyond it, if that
+      // is longer and ends at least eps/2 before b
+      B.mpfr_sub(u, a0.y, a.y, RND);
+      B.mpfr_div(u, a.y, u, RND);
+      B.mpfr_sub(d, a.x, a0.x, RND);
+      B.mpfr_abs(d, d, RND);
+      B.mpfr_mul(u, d, u, RND);
+      B.mpfr_abs(d, dx, RND);
+      B.mpfr_sub(d, d, h, RND);
+      const isLonger = !B.mpfr_nan_p(u) && B.mpfr_greater_p(u, h) && B.mpfr_less_p(u, d);
+      if (!isLonger && !B.mpfr_equal_p(x, a.x)) return false;
+      if (!isLonger) B.mpfr_set(u, h, RND);
+      B.mpfr_copysign(u, u, dx, RND);
+      B.mpfr_sub(x, a.x, u, RND);
+      if (B.mpfr_less_p(eps, threshold)) B.mpfr_set(threshold, eps, RND); // If a is just flat: bisect
     } else {
-      B.mpfr_add(x3, x1, x2, RND);
-      B.mpfr_div_2ui(x3, x3, 1, RND);
+      B.mpfr_set(u, h, RND);
+      B.mpfr_copysign(u, u, dx, RND);
+      B.mpfr_add(x, b.x, u, RND);
+    }
+    // eps/2 is lost to rounding: take the next number inside
+    if (B.mpfr_equal_p(x, a.x)) B.mpfr_nexttoward(x, b.x);
+    else if (B.mpfr_equal_p(x, b.x)) B.mpfr_nexttoward(x, a.x);
+    return true;
+  }
+  // The switching test in doubles: true or false if certain, null if too close to call
+  const scaled = (d, e) => e < -1000 ? 0 : d * 2 ** e;
+  function isNearLinearFast(y1, y2, y3, halvings) {
+    let [d1, e1] = getD2exp(y1), [d2, e2] = getD2exp(y2), [d3, e3] = getD2exp(y3);
+    const e = Math.max(e1, e2);
+    d1 = scaled(d1, e1 - e);
+    d2 = scaled(d2, e2 - e);
+    let ym = 0.5 * (d1 + d2);
+    const r = 1 - Math.abs(ym / (d2 - d1));
+    const em = Math.max(e, e3);
+    ym = scaled(ym, e - em);
+    d3 = scaled(d3, e3 - em);
+    const lhs = Math.abs(ym - d3);
+    const rhs = scaled(r * r, -halvings) * (Math.abs(ym) + Math.abs(d3));
+    return Math.abs(lhs - rhs) > 2 ** -45 ? lhs < rhs : null;
+  }
+  // Compares the midpoint value y3 with that of the chord: |ym - y3| < k*(|ym| + |y3|),
+  // k = r^2*2^-halvings, r = 1 - |ym/(y2 - y1)|, ym = (y1 + y2)/2
+  function isNearLinear(y1, y2, y3, halvings) {
+    if (!B.mpfr_number_p(y1) || !B.mpfr_number_p(y2) || !B.mpfr_number_p(y3)) return false;
+    if (B.mpfr_get_prec(y3) >= 64) {
+      const res = isNearLinearFast(y1, y2, y3, halvings);
+      if (res !== null) return res;
+    }
+    const ym = t[0], k = t[1], s = t[2];
+    B.mpfr_sub(k, y2, y1, RND);
+    B.mpfr_add(ym, y1, y2, RND);
+    B.mpfr_div_2ui(ym, ym, 1, RND);
+    B.mpfr_div(k, ym, k, RND);
+    B.mpfr_abs(k, k, RND);
+    B.mpfr_ui_sub(k, 1, k, RND);
+    B.mpfr_sqr(k, k, RND);
+    if ((B.mpfr_sgn(ym) > 0) === (B.mpfr_sgn(y3) > 0)) B.mpfr_add(s, ym, y3, RND);
+    else B.mpfr_sub(s, ym, y3, RND);
+    B.mpfr_mul(s, k, s, RND);
+    B.mpfr_mul_2si(s, s, -halvings, RND);
+    B.mpfr_sub(ym, ym, y3, RND);
+    return B.mpfr_cmpabs(ym, s) < 0;
+  }
+  // Root of f(x) = (x - r)/(p*x^2 + q*x + s) through a, b (with the weight of a)
+  // and the dropped points a0, b0. A point at infinity turns it into the 3-point
+  // model with p = 0. Returns the kind of step.
+  function rationalStep(x, a, b, a0, b0, weight) {
+    const w = t[0], k = t[1], yb = t[2], u = t[3], v = t[4], s = t[5],
+      A = t[6], Bq = t[7], p = t[8], q = t[9], ya = t[10], fw = t[11];
+    let fa = a.y, fb = b.y;
+    if (weight) { B.mpfr_mul(fw, a.y, weight, RND); fa = fw; }
+    if (B.mpfr_cmpabs(fa, fb) < 0) { // Measure from the end with the smaller ordinate
+      [a, b] = [b, a]; [a0, b0] = [b0, a0]; [fa, fb] = [fb, fa];
+    }
+    B.mpfr_sub(k, fa, fb, RND);
+    if (!B.mpfr_number_p(k)) { B.mpfr_set_nan(x); return 'secant'; }
+    B.mpfr_div(k, one, k, RND);
+    B.mpfr_mul(yb, fb, k, RND); // Within [-1/2, 0)
+    B.mpfr_sub(w, a.x, b.x, RND);
+    B.mpfr_sub(u, b.x, b0.x, RND);
+    B.mpfr_div(u, w, u, RND);
+    B.mpfr_sub(v, a0.x, a.x, RND);
+    B.mpfr_div(v, w, v, RND); // 0 for a point at infinity
+    const is3 = B.mpfr_zero_p(u) || B.mpfr_zero_p(v);
+    let isRational = is3, kind = 'inflect';
+    if (!isRational) {
+      // The curvature does not change sign: da and db have the same sign
+      const dy = p, da = A, db = Bq;
+      B.mpfr_sub(dy, a.y, b.y, RND);
+      B.mpfr_sub(db, b.y, b0.y, RND);
+      B.mpfr_mul(db, db, u, RND);
+      B.mpfr_sub(da, a0.y, a.y, RND);
+      B.mpfr_mul(da, da, v, RND);
+      // db = dy - db, da = da - dy: only their signs are needed
+      if (!B.mpfr_nan_p(da) && !B.mpfr_nan_p(db)) {
+        const sb = B.mpfr_cmp(dy, db), sa = B.mpfr_cmp(da, dy);
+        isRational = (sa < 0 && sb < 0) || (sa > 0 && sb > 0);
+      }
+    }
+    B.mpfr_mul(w, w, yb, RND); // The secant step
+    if (isRational) {
+      const ya0 = t[1], yb0 = x, u1 = p, v1 = q, dya = s;
+      B.mpfr_mul(ya, fa, k, RND);
+      B.mpfr_mul(yb0, b0.y, k, RND);
+      B.mpfr_mul(ya0, a0.y, k, RND); // takes the place of k
+      B.mpfr_add(u1, u, one, RND);
+      B.mpfr_add(v1, v, one, RND);
+      B.mpfr_mul(A, ya0, u, RND);
+      B.mpfr_mul(A, A, v1, RND);
+      B.mpfr_mul(Bq, yb0, v, RND);
+      B.mpfr_mul(Bq, Bq, u1, RND);
+      B.mpfr_sub(dya, ya, ya0, RND);
+      // den = B*(yb*dya*v + ya0) + A*(ya*(yb0 - yb)*u + yb0)
+      const den = p;
+      B.mpfr_mul(den, yb, dya, RND);
+      B.mpfr_mul(den, den, v, RND);
+      B.mpfr_add(den, den, ya0, RND);
+      B.mpfr_mul(den, Bq, den, RND);
+      B.mpfr_sub(yb, yb0, yb, RND);
+      B.mpfr_mul(yb, ya, yb, RND);
+      B.mpfr_mul(yb, yb, u, RND);
+      B.mpfr_add(yb, yb, yb0, RND);
+      B.mpfr_mul(yb, A, yb, RND);
+      B.mpfr_add(den, den, yb, RND);
+      // The step in units of the secant step: s = -(B*dya*(1 + v) + A*(ya - yb0))/den
+      B.mpfr_mul(s, Bq, dya, RND);
+      B.mpfr_mul(s, s, v1, RND);
+      B.mpfr_sub(ya, ya, yb0, RND);
+      B.mpfr_mul(ya, A, ya, RND);
+      B.mpfr_add(s, s, ya, RND);
+      B.mpfr_div(s, s, den, RND);
+      B.mpfr_neg(s, s, RND);
+      kind = 'secant';
+      if (!B.mpfr_nan_p(s)) {
+        kind = is3 ? 'rat3' : 'rat4';
+        if (B.mpfr_cmp(s, sMin) < 0) { B.mpfr_mul(w, w, sMin, RND); kind += 'c'; }
+        else if (B.mpfr_cmp(s, sMax) > 0) { B.mpfr_mul(w, w, sMax, RND); kind += 'c'; }
+        else B.mpfr_mul(w, w, s, RND);
+      }
+    }
+    B.mpfr_sub(x, b.x, w, RND);
+    return kind;
+  }
+  // [eps, h]: eps = tol*max(1, |x|) and h = eps/2. tol is a power of 2, so the
+  // product is an exponent shift.
+  const tk = 11 - wprec;
+  function getEps(x) {
+    if (B.mpfr_cmpabs(x, one) <= 0) return [tol, halfTol];
+    B.mpfr_mul_2si(epsStore, x, tk, RND);
+    B.mpfr_abs(epsStore, epsStore, RND);
+    B.mpfr_div_2ui(hStore, epsStore, 1, RND);
+    return [epsStore, hStore];
+  }
+  const isWithin = (x, y, h) => { B.mpfr_sub(t[0], x, y, RND); return B.mpfr_cmpabs(t[0], h) <= 0; };
+
+  // ---- the search
+  // The bracket: b is the point evaluated last and a is the opposite end.
+  // a0, b0: the points dropped last beyond a and b. A side that has none yet
+  // takes it at infinity. c: the new point.
+  let a = point(), b = point(), a0 = point(), b0 = point(), c = point();
+  const ordered = B.mpfr_lessequal_p(x1, x2);
+  B.mpfr_set(a.x, ordered ? x1 : x2, RND);
+  B.mpfr_set(b.x, ordered ? x2 : x1, RND);
+  B.mpfr_set_ui(one, 1, RND);
+  B.mpfr_set_d(sMin, 0.3, RND);
+  B.mpfr_set_d(sMax, 1.7, RND);
+  B.mpfr_set_ui_2exp(tol, 1, tk, RND);
+  B.mpfr_div_2ui(halfTol, tol, 1, RND);
+  let maxsteps = 200;
+  B.mpfr_sub(width, b.x, a.x, RND);
+  if (B.mpfr_regular_p(width)) maxsteps = Math.max(maxsteps, 2 * wprec + B.mpfr_get_exp(width));
+
+  let result = a.x;
+  const done = () => {
+    let root = null;
+    if (status === 'ok' || status === 'maxsteps') { root = mk(prec); B.mpfr_set(root, result, RND); }
+    return { status, nf, k, root, wprec, trace };
+  };
+  const first = isFull ? wprec : MIN_PREC;
+  evaluate(a, first);
+  evaluate(b, first);
+  if (!isFull && !(B.mpfr_sgn(a.y) * B.mpfr_sgn(b.y) < 0)) {
+    // No sign change, zero or NaN: this must be certain
+    isFull = true;
+    evaluate(a, wprec);
+    evaluate(b, wprec);
+  }
+  rec(a, 'end', 'L');
+  rec(b, 'end', 'R');
+  if (B.mpfr_nan_p(a.y) || B.mpfr_nan_p(b.y)) { status = 'nan'; return done(); }
+  if (B.mpfr_zero_p(a.y)) return done();
+  if (B.mpfr_zero_p(b.y)) { result = b.x; return done(); }
+  if (B.mpfr_sgn(a.y) === B.mpfr_sgn(b.y)) { status = 'nosign'; return done(); }
+
+  B.mpfr_set_inf(a0.x, -1);
+  B.mpfr_set(a0.y, a.y, RND);
+  B.mpfr_set_inf(b0.x, 1);
+  B.mpfr_set(b0.y, b.y, RND);
+  let isAB = false;
+  let weight = 0;    // Anderson-Björck weight of a, 0 (no number) for 1. The latest point b is never scaled.
+  let halvings = 0;  // margin of the switching test = 2^-halvings
+  let slowSteps = 0; // steps in a row that lag behind, with the residual dropping 4 times
+  let fastSteps = 0; // the same, dropping 42 times
+  for (k = 1; ; ++k) {
+    result = c.x;
+    let kind = 'bisect';
+    if (isAB) kind = rationalStep(c.x, a, b, a0, b0, weight);
+    if (!isAB || !isInside(c.x, a, b)) {
+      B.mpfr_add(c.x, a.x, b.x, RND);
+      B.mpfr_div_2ui(c.x, c.x, 1, RND);
       kind = 'bisect';
     }
-
-    ++k;
-    if (belowTol(w, x3, m0)) break;
+    let [eps, h] = getEps(c.x);
+    B.mpfr_sub(width, a.x, b.x, RND);
+    if (B.mpfr_cmpabs(width, eps) <= 0) {
+      if (confirmBracket(a, b) === 'wrong') status = 'restart';
+      break;
+    }
     if (k >= maxsteps) { status = 'maxsteps'; break; }
 
-    let reused = false;
-    if (B.mpfr_equal_p(x3, x1)) { B.mpfr_set(y3, y1, RND); reused = true; }
-    else if (B.mpfr_equal_p(x3, x2)) { B.mpfr_set(y3, y2, RND); reused = true; }
-    else { f(y3, x3); ++nf; }
-    if (B.mpfr_zero_p(y3)) { rec(x3, y3, kind, { side: '0', reused, k }); break; }
-    if (B.mpfr_nan_p(y3)) { status = 'nan'; return done(null); }
-    const pos3 = B.mpfr_sgn(y3) > 0, pos1 = B.mpfr_sgn(y1) > 0;
-    const entry = rec(x3, y3, kind, { side: pos3 === pos1 ? 'L' : 'R', reused, k, ab });
+    const atA = isWithin(c.x, a.x, h);
+    const closing = atA || isWithin(c.x, b.x, h);
+    if (closing) {
+      if (closingStep(c.x, atA, a, b, a0, eps, h)) kind = 'closing';
+      if (B.mpfr_equal_p(c.x, a.x) || B.mpfr_equal_p(c.x, b.x)) {
+        // There are no numbers left inside the bracket: the tolerance is out of
+        // reach, unless the end that is larger in size meets it
+        result = B.mpfr_cmpabs(a.x, b.x) > 0 ? a.x : b.x;
+        [eps, h] = getEps(result);
+        if (B.mpfr_cmpabs(width, eps) > 0) status = 'maxsteps';
+        const res = confirmBracket(a, b);
+        if (res !== 'ok') status = res === 'zero' ? 'ok' : 'restart';
+        break;
+      }
+    }
+    const wasFull = isFull;
+    c.precs = [];
+    c.entry = null;
+    evaluateNew(c, a, b, isAB);
+    const same = B.mpfr_sgn(b.y) === B.mpfr_sgn(c.y); // for the trace; the signs of a, b can still change below
+    const near = same ? b : a, far = same ? a : b;
+    const entry = rec(c, kind, B.mpfr_zero_p(c.y) ? '0' : B.mpfr_less_p(near.x, far.x) ? 'L' : 'R');
+    if (isFull && !wasFull) {
+      // The residuals so far may be wrong: confirm the bracket at once
+      const res = confirmBracket(a, b);
+      if (res !== 'ok') {
+        if (res === 'wrong') status = 'restart';
+        break;
+      }
+    }
+    if (B.mpfr_zero_p(c.y)) break;
+    if (B.mpfr_nan_p(c.y)) { status = 'nan'; break; }
 
-    let switching = false;
-    if (!ab) {
-      B.mpfr_add(m0, y1, y2, RND);
-      B.mpfr_div_2ui(m0, m0, 1, RND);
-      if (!B.mpfr_nan_p(m0)) {
-        B.mpfr_sub(m1, y2, y1, RND);
-        B.mpfr_div(m1, m0, m1, RND);
-        B.mpfr_abs(m1, m1, RND);
-        B.mpfr_ui_sub(m1, 1, m1, RND);
-        B.mpfr_sqr(m1, m1, RND);
-        if ((B.mpfr_sgn(m0) > 0) === pos3) B.mpfr_add(m2, m0, y3, RND);
-        else B.mpfr_sub(m2, m0, y3, RND);
-        B.mpfr_abs(m2, m2, RND);
-        B.mpfr_mul(m2, m1, m2, RND);
-        B.mpfr_mul_2si(m2, m2, -halvings, RND);
-        B.mpfr_sub(m1, m0, y3, RND);
-        if (!B.mpfr_nan_p(m1) && !B.mpfr_nan_p(m2) && B.mpfr_cmpabs(m1, m2) < 0) {
-          ab = switching = true;
-          B.mpfr_mul_2ui(threshold, w, 1, RND);
-          f1 = y1; f2 = y2;
+    const switching = !isAB && isNearLinear(a.y, b.y, c.y, halvings);
+    let p; // The storage of the point dropped before is free for the next one
+    if (same) {
+      if (isAB) { // a is retained once more: Anderson-Björck, m = 1 - y/b.y
+        B.mpfr_div(t[0], c.y, b.y, RND);
+        B.mpfr_sub(t[0], one, t[0], RND);
+        if (B.mpfr_nan_p(t[0]) || B.mpfr_sgn(t[0]) <= 0) B.mpfr_set_d(t[0], 0.5, RND);
+        if (weight) B.mpfr_mul(weight, weight, t[0], RND);
+        else { weight = weightStore; B.mpfr_set(weight, t[0], RND); }
+      }
+      p = b0; b0 = b;
+    } else {
+      p = a0; a0 = b0; b0 = a; a = b;
+      weight = 0;
+    }
+    b = c; c = p;
+    if (switching) {
+      isAB = true;
+      entry.switched = true;
+      B.mpfr_abs(threshold, width, RND); // what bisection would have reached, times 4
+    } else if (isAB) {
+      // Return to bisection if the bracket lags behind, unless the residual drops
+      // 42 times for up to 7 steps, or 4 times for up to 3 steps. A closing step
+      // that lags behind always returns. Each return makes the next switch stricter.
+      B.mpfr_sub(width, b.x, a.x, RND);
+      if (B.mpfr_cmpabs(width, threshold) <= 0) {
+        slowSteps = fastSteps = 0;
+      } else {
+        // The smaller residual of the bracket before this step. Its ends are now a and b0.
+        const yMin = B.mpfr_cmpabs(a.y, b0.y) < 0 ? a.y : b0.y;
+        const isFast = () => { B.mpfr_mul_ui(t[0], b.y, 42, RND); return B.mpfr_cmpabs(t[0], yMin) < 0 && ++fastSteps <= 7; };
+        const isSlow = () => { B.mpfr_mul_2ui(t[0], b.y, 2, RND); return B.mpfr_cmpabs(t[0], yMin) < 0 && ++slowSteps <= 3; };
+        if (closing || !(isFast() || isSlow())) {
+          isAB = false;
+          weight = 0;
+          ++halvings;
+          slowSteps = fastSteps = 0;
+          entry.fallback = true;
         }
       }
-    }
-    entry.switched = switching;
-
-    if (ab) {
-      const ymin = B.mpfr_cmpabs(y2, y1) < 0 ? y2 : y1; // stays in place until the next call to f
-      if (pos3 === pos1) {
-        if (side === LEFT) { abFactor(m0, y3, f1); B.mpfr_mul(v2, f2, m0, RND); f2 = v2; }
-        else if (!switching) side = LEFT;
-        else { B.mpfr_mul_d(m0, y1, 0.99, RND); if (B.mpfr_cmpabs(y3, m0) <= 0) side = LEFT; }
-        if (!B.mpfr_equal_p(x3, x1)) { [xl, x1] = [x1, xl]; [yl, y1] = [y1, yl]; hasL = true; }
-        [x1, x3] = [x3, x1]; [y1, y3] = [y3, y1];
-        f1 = y1;
-        last = LEFT;
-      } else {
-        if (side === RIGHT) { abFactor(m0, y3, f2); B.mpfr_mul(v1, f1, m0, RND); f1 = v1; }
-        else if (!switching) side = RIGHT;
-        else { B.mpfr_mul_d(m0, y2, 0.99, RND); if (B.mpfr_cmpabs(y3, m0) <= 0) side = RIGHT; }
-        if (!B.mpfr_equal_p(x3, x2)) { [xr, x2] = [x2, xr]; [yr, y2] = [y2, yr]; hasR = true; }
-        [x2, x3] = [x3, x2]; [y2, y3] = [y3, y2];
-        f2 = y2;
-        last = RIGHT;
-      }
-      B.mpfr_sub(m0, x2, x1, RND);
-      if (B.mpfr_greater_p(m0, threshold)) {
-        const ynew = last === LEFT ? y1 : y2;
-        B.mpfr_mul_ui(m2, ynew, 42, RND);
-        if (B.mpfr_cmpabs(m2, ymin) < 0) { /* fast residual progress */ }
-        else if (residualSteps < 3 && (B.mpfr_mul_ui(m2, ynew, 4, RND), B.mpfr_cmpabs(m2, ymin) < 0)) ++residualSteps;
-        else { ab = false; side = 0; ++halvings; residualSteps = 0; entry.fallback = true; }
-      } else residualSteps = 0;
       B.mpfr_div_2ui(threshold, threshold, 1, RND);
-    } else if (pos3 === pos1) {
-      [xl, x1, x3] = [x1, x3, xl]; [yl, y1, y3] = [y1, y3, yl];
-      hasL = true; last = LEFT;
-    } else {
-      [xr, x2, x3] = [x2, x3, xr]; [yr, y2, y3] = [y2, y3, yr];
-      hasR = true; last = RIGHT;
     }
-    if (record) { B.mpfr_sub(m0, x2, x1, RND); entry.wl = log10abs(m0); }
+    if (record) { B.mpfr_sub(t[0], b.x, a.x, RND); entry.wl = log10abs(t[0]); }
   }
-  const root = mk(prec);
-  B.mpfr_set(root, x3, RND);
-  return done(root);
+  return done();
 }
 
 // ---------------------------------------------------------------- job
@@ -773,7 +974,8 @@ function solve(req) {
   const t0 = performance.now();
   const f = compile(ast, wprec);
   const a = constant(req.a, wprec, 'a'), b = constant(req.b, wprec, 'b');
-  const main = findRoot(f, a, b, prec, true);
+  const calls = req.hex ? [] : null; // all evaluations, to compare them with the C version
+  const main = findRoot(f, a, b, prec, req.fixed, true, calls);
   const time = performance.now() - t0;
   if (main.status === 'nosign') throw new Error('f(a) and f(b) have the same sign: the interval does not bracket a root.');
   if (main.status === 'nan') throw new Error('f(x) is NaN (undefined) at a point the solver evaluated.');
@@ -783,7 +985,7 @@ function solve(req) {
   const t1 = performance.now();
   const fr = compile(ast, rw);
   const ra = constant(req.a, rw, 'a'), rb = constant(req.b, rw, 'b');
-  const ref = findRoot(fr, ra, rb, rprec, false);
+  const ref = findRoot(fr, ra, rb, rprec, req.fixed, false);
   const refTime = performance.now() - t1;
   const refOk = ref.status === 'ok' && ref.root;
 
@@ -819,8 +1021,6 @@ function solve(req) {
     f53(ys, xs);
     sx.push(xv); sy.push(toD(ys));
   }
-  let hex = null;
-  if (req.hex) hex = main.trace.map((e) => { const r = getStr(e.x, 0, 16); return r.s + ' ' + r.e; });
 
   return {
     status: main.status, nf: main.nf, k: main.k, prec, wprec, digits,
@@ -828,7 +1028,7 @@ function solve(req) {
     fRoot: log10abs(yr), errRoot, xstar, refOk, refStatus: ref.status,
     tolL: (11 - wprec) * LOG10_2 + scale,
     floorL: (10 - wprec) * LOG10_2 + scale,
-    a: ad, b: bd, time, refTime, trace, samples: { x: sx, y: sy }, hex,
+    a: ad, b: bd, time, refTime, trace, restarted: !!main.restarted, samples: { x: sx, y: sy }, hex: calls,
     version: B.mpfr_get_version ? readCStr(B.mpfr_get_version()) : '',
   };
 }
@@ -851,7 +1051,7 @@ onmessage = async (ev) => {
 <script>
 'use strict';
 // ---------------------------------------------------------------- examples
-const SUITE = [{"group": "Galdino, regula falsi family", "items": [["f01", "x**3 - 1", "0", "1.5"], ["f02", "x**2 * (x**2 / 3 + sqrt(2) * sin(x)) - sqrt(3) / 18", "0.1", "1"], ["f03", "11 * x**11 - 1", "0.1", "1"], ["f04", "x**3 + 1", "-1.8", "0"], ["f05", "x**3 - 2 * x - 5", "2", "3"], ["f06", "2 * x * exp(-5) + 1 - 2 * exp(-5 * x)", "0", "1"], ["f07", "2 * x * exp(-10) + 1 - 2 * exp(-10 * x)", "0", "1"], ["f08", "2 * x * exp(-20) + 1 - 2 * exp(-20 * x)", "0", "1"], ["f09", "(1 + (1 - 5)**2) * x**2 - (1 - 5 * x)**2", "0", "1"], ["f10", "(1 + (1 - 10)**2) * x**2 - (1 - 10 * x)**2", "0", "1"], ["f11", "(1 + (1 - 20)**2) * x**2 - (1 - 20 * x)**2", "0", "1"], ["f12", "x**2 - (1 - x)**5", "0", "1"], ["f13", "x**2 - (1 - x)**10", "0", "1"], ["f14", "x**2 - (1 - x)**20", "0", "1"], ["f15", "(1 + (1 - 5)**4) * x - (1 - 5 * x)**4", "0", "1"], ["f16", "(1 + (1 - 10)**4) * x - (1 - 10 * x)**4", "0", "1"], ["f17", "(1 + (1 - 20)**4) * x - (1 - 20 * x)**4", "0", "1"], ["f18", "exp(-5 * x) * (x - 1) + x**5", "0", "1"], ["f19", "exp(-10 * x) * (x - 1) + x**10", "0", "1"], ["f20", "exp(-20 * x) * (x - 1) + x**20", "0", "1"], ["f21", "x**2 + sin(x / 5) - 1 / 4", "0", "1"], ["f22", "x**2 + sin(x / 10) - 1 / 4", "0", "1"], ["f23", "x**2 + sin(x / 20) - 1 / 4", "0", "1"], ["f24", "(x + 2) * (x + 1) * (x - 3)**3", "2.6", "4.6"], ["f25", "(x - 4)**5 * log(x)", "3.6", "5.6"], ["f26", "(sin(x) - x / 4)**3", "2", "4"], ["f27", "(81 - (x + 1.11111) * (108 - (x + 1.11111) * (54 - (x + 1.11111) * (12 - (x + 1.11111))))) * (1 if (x + 1.11111) < 3 else (-1 if (x + 1.11111) > 3 else 0))", "1", "3"], ["f28", "sin((x - 7.143)**3)", "7", "8"], ["f29", "exp((x - 3)**5) - 1", "2.6", "4.6"], ["f30", "exp((x - 3)**5) - exp(x - 1)", "4", "5"], ["f31", "pi - 1 / x", "0.05", "5"], ["f32", "4 - tan(x)", "0", "1.5"], ["f33", "cos(x) - x**3", "0", "4"]]}, {"group": "Stage, comments on Brent's method", "items": [["f34", "cos(x) - x", "-11", "9"], ["f35", "sqrt(abs(x - 2 / 3)) * (1 if x <= 2 / 3 else -1) - 0.1", "-11", "9"], ["f36", "abs(x - 2 / 3)**0.2 * (1 if x <= 2 / 3 else -1)", "-11", "9"], ["f37", "(x - 7 / 9)**3 + (x - 7 / 9) * 1e-3", "-11", "9"], ["f38", "-0.5 if x <= 1 / 3 else 0.5", "-11", "9"], ["f39", "-1e-3 if x <= 1 / 3 else 1 - 1e-3", "-11", "9"], ["f40", "0 if x == 0 else 1 / (x - 2 / 3)", "-11", "9"]]}, {"group": "Swift and Lindfield, continuation vs Brent", "items": [["f41", "2 * x * exp(-5) - 2 * exp(-5 * x) + 1", "0", "10"], ["f42", "(x**2 - x - 6) * (x**2 - 3 * x + 2)", "0", "pi"], ["f43", "x**3", "-1", "1.5"], ["f44", "x**5", "-1", "1.5"], ["f45", "x**7", "-1", "1.5"], ["f46", "(exp(-5 * x) - x - 0.5) / x**5", "0.09", "0.7"], ["f47", "1 / sqrt(x) - 2 * log(5e3 * sqrt(x)) + 0.8", "0.0005", "0.5"], ["f48", "1 / sqrt(x) - 2 * log(5e7 * sqrt(x)) + 0.8", "0.0005", "0.5"], ["f49", "(-x**3 - x - 1) if x <= 0 else (x**(1 / 3) - x - 1)", "-1", "1"], ["f50", "x**3 - 2 * x - x + 3", "-3", "2"], ["f51", "log(x)", "0.5", "5"], ["f52", "(10 - x) * exp(-10 * x) - x**10 + 1", "0.5", "8"], ["f53", "exp(sin(x)) - x - 1", "1.0", "4"], ["f54", "2 * sin(x) - 1", "0.1", "pi / 3"], ["f55", "(x - 1) * exp(-x)", "0.0", "1.5"], ["f56", "(x - 1)**3 - 1", "1.5", "3"], ["f57", "exp(x**2 + 7 * x - 30) - 1", "2.6", "3.5"], ["f58", "atan(x) - 1", "1.0", "8"], ["f59", "exp(x) - 2 * x - 1", "0.2", "3"], ["f60", "exp(-x) - x - sin(x)", "0.0", "2"], ["f61", "x**2 - sin(x)**2 - 1", "-1", "2"], ["f62", "sin(x) - x / 2", "pi / 2", "pi"]]}, {"group": "Oliveira and Takahashi, ITP benchmark", "items": [["f63", "x * exp(x) - 1", "-1", "1"], ["f64", "tan(x - 1 / 10)", "-1", "1"], ["f65", "sin(x) + 0.5", "-1", "1"], ["f66", "4 * x**5 + x * x + 1", "-1", "1"], ["f67", "x + x**10 - 1", "-1", "1"], ["f68", "pi**x - e", "-1", "1"], ["f69", "log(abs(x - 10 / 9))", "-1", "1"], ["f70", "1 / 3 + (1 if x > 0 else (-1 if x < 0 else 0)) * abs(x)**(1 / 3) + x**3", "-1", "1"], ["f71", "(x + 2 / 3) / (x + 101 / 100)", "-1", "1"], ["f72", "(x * 1e6 - 1)**3", "-1", "1"], ["f73", "exp(x) * (x * 1e6 - 1)**3", "-1", "1"], ["f74", "(x - 1 / 3)**2 * atan(x - 1 / 3)", "-1", "1"], ["f75", "(1 if 3 * x - 1 > 0 else (-1 if 3 * x - 1 < 0 else 0)) * (1 - sqrt(1 - (3 * x - 1)**2 / 81))", "-1", "1"], ["f76", "(1 + 1e6) / 1e6 if x > (1 - 1e6) / 1e6 else -1", "-1", "1"], ["f77", "1 / (21 * x - 1) if x != 1 / 21 else 0", "-1", "1"], ["f78", "x * x / 4 + ceil(x / 2) - 0.5", "-1", "1"], ["f79", "ceil(10 * x - 1) + 0.5", "-1", "1"], ["f80", "x + sin(x * 1e6) / 10 + 1e-3", "-1", "1"], ["f81", "1 + sin(1 / (x + 1)) if x > -1 else -1", "-1", "1"], ["f82", "202 * x - 2 * floor((2 * x + 1e-2) / 2e-2) - 0.1", "-1", "1"], ["f83", "(202 * x - 2 * floor((2 * x + 1e-2) / 2e-2) - 0.1)**3", "-1", "1"]]}, {"group": "SciML benchmark suite", "items": [["f84", "(x - 1) * (x - 2) * (x - 3) * (x - 4) * (x - 5) - 0.05", "0.5", "5.5"], ["f85", "sin(x) - 0.5 * x - 0.3", "-10.0", "10.0"], ["f86", "exp(x) - 1 - x - x * x / 2 - 0.005", "-2.0", "2.0"], ["f87", "1 / (x - 0.5) - 2 - 0.05", "0.6", "2.0"], ["f88", "log(x) - x + 2 - 0.05", "0.1", "3.0"], ["f89", "sin(20 * x) + 0.1 * x - 0.1", "-4.0", "5.0"], ["f90", "x**3 - 2 * x**2 + x - 0.025", "-1.0", "2.0"], ["f91", "x * sin(1 / x) - 0.1 - 0.01", "0.01", "1.0"], ["f92", "x**3 - 0.001", "-10", "10"]]}, {"group": "Near-symmetric monomials, a vertical tangent and a counterexample (f93–f101)", "items": [["f93", "x**5 - 0.001", "-10", "10"], ["f94", "x**7 - 0.001", "-10", "10"], ["f95", "x**9 - 0.001", "-10", "10"], ["f96", "x**11 - 0.001", "-10", "10"], ["f97", "x**13 - 0.001", "-10", "10"], ["f98", "x**15 - 0.001", "-10", "10"], ["f99", "x**17 - 0.001", "-10", "10"], ["f100", "cbrt((4*x - 3)/x)", "0", "e"], ["f101", "-x * x if x < 0 else 7 * x * x", "-pi", "1"]]}];
+const SUITE = [{"group": "Galdino, regula falsi family", "items": [["f01", "x**3 - 1", "0", "1.5"], ["f02", "x**2 * (x**2 / 3 + sqrt(2) * sin(x)) - sqrt(3) / 18", "0.1", "1"], ["f03", "11 * x**11 - 1", "0.1", "1"], ["f04", "x**3 + 1", "-1.8", "0"], ["f05", "x**3 - 2 * x - 5", "2", "3"], ["f06", "2 * x * exp(-5) + 1 - 2 * exp(-5 * x)", "0", "1"], ["f07", "2 * x * exp(-10) + 1 - 2 * exp(-10 * x)", "0", "1"], ["f08", "2 * x * exp(-20) + 1 - 2 * exp(-20 * x)", "0", "1"], ["f09", "(1 + (1 - 5)**2) * x**2 - (1 - 5 * x)**2", "0", "1"], ["f10", "(1 + (1 - 10)**2) * x**2 - (1 - 10 * x)**2", "0", "1"], ["f11", "(1 + (1 - 20)**2) * x**2 - (1 - 20 * x)**2", "0", "1"], ["f12", "x**2 - (1 - x)**5", "0", "1"], ["f13", "x**2 - (1 - x)**10", "0", "1"], ["f14", "x**2 - (1 - x)**20", "0", "1"], ["f15", "(1 + (1 - 5)**4) * x - (1 - 5 * x)**4", "0", "1"], ["f16", "(1 + (1 - 10)**4) * x - (1 - 10 * x)**4", "0", "1"], ["f17", "(1 + (1 - 20)**4) * x - (1 - 20 * x)**4", "0", "1"], ["f18", "exp(-5 * x) * (x - 1) + x**5", "0", "1"], ["f19", "exp(-10 * x) * (x - 1) + x**10", "0", "1"], ["f20", "exp(-20 * x) * (x - 1) + x**20", "0", "1"], ["f21", "x**2 + sin(x / 5) - 1 / 4", "0", "1"], ["f22", "x**2 + sin(x / 10) - 1 / 4", "0", "1"], ["f23", "x**2 + sin(x / 20) - 1 / 4", "0", "1"], ["f24", "(x + 2) * (x + 1) * (x - 3)**3", "2.6", "4.6"], ["f25", "(x - 4)**5 * log(x)", "3.6", "5.6"], ["f26", "(sin(x) - x / 4)**3", "2", "4"], ["f27", "(81 - (x + 1.11111) * (108 - (x + 1.11111) * (54 - (x + 1.11111) * (12 - (x + 1.11111))))) * (1 if (x + 1.11111) < 3 else (-1 if (x + 1.11111) > 3 else 0))", "1", "3"], ["f28", "sin((x - 7.143)**3)", "7", "8"], ["f29", "exp((x - 3)**5) - 1", "2.6", "4.6"], ["f30", "exp((x - 3)**5) - exp(x - 1)", "4", "5"], ["f31", "pi - 1 / x", "0.05", "5"], ["f32", "4 - tan(x)", "0", "1.5"], ["f33", "cos(x) - x**3", "0", "4"]]}, {"group": "Stage, comments on Brent's method", "items": [["f34", "cos(x) - x", "-11", "9"], ["f35", "sqrt(abs(x - 2 / 3)) * (1 if x <= 2 / 3 else -1) - 0.1", "-11", "9"], ["f36", "abs(x - 2 / 3)**0.2 * (1 if x <= 2 / 3 else -1)", "-11", "9"], ["f37", "(x - 7 / 9)**3 + (x - 7 / 9) * 1e-3", "-11", "9"], ["f38", "-0.5 if x <= 1 / 3 else 0.5", "-11", "9"], ["f39", "-1e-3 if x <= 1 / 3 else 1 - 1e-3", "-11", "9"], ["f40", "0 if x == 0 else 1 / (x - 2 / 3)", "-11", "9"]]}, {"group": "Swift and Lindfield, continuation vs Brent", "items": [["f41", "2 * x * exp(-5) - 2 * exp(-5 * x) + 1", "0", "10"], ["f42", "(x**2 - x - 6) * (x**2 - 3 * x + 2)", "0", "pi"], ["f43", "x**3", "-1", "1.5"], ["f44", "x**5", "-1", "1.5"], ["f45", "x**7", "-1", "1.5"], ["f46", "(exp(-5 * x) - x - 0.5) / x**5", "0.09", "0.7"], ["f47", "1 / sqrt(x) - 2 * log(5e3 * sqrt(x)) + 0.8", "0.0005", "0.5"], ["f48", "1 / sqrt(x) - 2 * log(5e7 * sqrt(x)) + 0.8", "0.0005", "0.5"], ["f49", "(-x**3 - x - 1) if x <= 0 else (x**(1 / 3) - x - 1)", "-1", "1"], ["f50", "x**3 - 2 * x - x + 3", "-3", "2"], ["f51", "log(x)", "0.5", "5"], ["f52", "(10 - x) * exp(-10 * x) - x**10 + 1", "0.5", "8"], ["f53", "exp(sin(x)) - x - 1", "1.0", "4"], ["f54", "2 * sin(x) - 1", "0.1", "pi / 3"], ["f55", "(x - 1) * exp(-x)", "0.0", "1.5"], ["f56", "(x - 1)**3 - 1", "1.5", "3"], ["f57", "exp(x**2 + 7 * x - 30) - 1", "2.6", "3.5"], ["f58", "atan(x) - 1", "1.0", "8"], ["f59", "exp(x) - 2 * x - 1", "0.2", "3"], ["f60", "exp(-x) - x - sin(x)", "0.0", "2"], ["f61", "x**2 - sin(x)**2 - 1", "-1", "2"], ["f62", "sin(x) - x / 2", "pi / 2", "pi"]]}, {"group": "Oliveira and Takahashi, ITP benchmark", "items": [["f63", "x * exp(x) - 1", "-1", "1"], ["f64", "tan(x - 1 / 10)", "-1", "1"], ["f65", "sin(x) + 0.5", "-1", "1"], ["f66", "4 * x**5 + x * x + 1", "-1", "1"], ["f67", "x + x**10 - 1", "-1", "1"], ["f68", "pi**x - e", "-1", "1"], ["f69", "log(abs(x - 10 / 9))", "-1", "1"], ["f70", "1 / 3 + (1 if x > 0 else (-1 if x < 0 else 0)) * abs(x)**(1 / 3) + x**3", "-1", "1"], ["f71", "(x + 2 / 3) / (x + 101 / 100)", "-1", "1"], ["f72", "(x * 1e6 - 1)**3", "-1", "1"], ["f73", "exp(x) * (x * 1e6 - 1)**3", "-1", "1"], ["f74", "(x - 1 / 3)**2 * atan(x - 1 / 3)", "-1", "1"], ["f75", "(1 if 3 * x - 1 > 0 else (-1 if 3 * x - 1 < 0 else 0)) * (1 - sqrt(1 - (3 * x - 1)**2 / 81))", "-1", "1"], ["f76", "(1 + 1e6) / 1e6 if x > (1 - 1e6) / 1e6 else -1", "-1", "1"], ["f77", "1 / (21 * x - 1) if x != 1 / 21 else 0", "-1", "1"], ["f78", "x * x / 4 + ceil(x / 2) - 0.5", "-1", "1"], ["f79", "ceil(10 * x - 1) + 0.5", "-1", "1"], ["f80", "x + sin(x * 1e6) / 10 + 1e-3", "-1", "0.9"], ["f81", "1 + sin(1 / (x + 1)) if x > -1 else -1", "-1", "1"], ["f82", "202 * x - 2 * floor((2 * x + 1e-2) / 2e-2) - 0.1", "-1", "1"], ["f83", "(202 * x - 2 * floor((2 * x + 1e-2) / 2e-2) - 0.1)**3", "-1", "1"]]}, {"group": "SciML benchmark suite", "items": [["f84", "(x - 1) * (x - 2) * (x - 3) * (x - 4) * (x - 5) - 0.05", "0.5", "5.5"], ["f85", "sin(x) - 0.5 * x - 0.3", "-10.0", "10.0"], ["f86", "exp(x) - 1 - x - x * x / 2 - 0.005", "-2.0", "2.0"], ["f87", "1 / (x - 0.5) - 2 - 0.05", "0.6", "2.0"], ["f88", "log(x) - x + 2 - 0.05", "0.1", "3.0"], ["f89", "sin(20 * x) + 0.1 * x - 0.1", "-4.0", "5.0"], ["f90", "x**3 - 2 * x**2 + x - 0.025", "-1.0", "2.0"], ["f91", "x * sin(1 / x) - 0.1 - 0.01", "0.01", "1.0"], ["f92", "x**3 - 0.001", "-10", "10"]]}, {"group": "Near-symmetric monomials, a vertical tangent and a counterexample (f93–f101)", "items": [["f93", "x**5 - 0.001", "-10", "10"], ["f94", "x**7 - 0.001", "-10", "10"], ["f95", "x**9 - 0.001", "-10", "10"], ["f96", "x**11 - 0.001", "-10", "10"], ["f97", "x**13 - 0.001", "-10", "10"], ["f98", "x**15 - 0.001", "-10", "10"], ["f99", "x**17 - 0.001", "-10", "10"], ["f100", "cbrt((4*x - 3)/x)", "0", "e"], ["f101", "-x * x if x < 0 else 7 * x * x", "-pi", "1"]]}];
 const EXAMPLES = [
   ['Dottie number', 'cos(x) - x', '0', '1'],
   ['Wallis: x³ − 2x − 5', 'x**3 - 2*x - 5', '2', '3'],
@@ -934,7 +1134,7 @@ function run(opts = {}) {
   if (busy) { worker.terminate(); startWorkerQuiet(); }
   setBusy(true);
   setStatus(`Solving with ${digits.toLocaleString('en')} digits…`);
-  worker.postMessage({ id: ++jobId, expr: $('fx').value, a: $('a').value, b: $('b').value, digits, hex: !!opts.hex });
+  worker.postMessage({ id: ++jobId, expr: $('fx').value, a: $('a').value, b: $('b').value, digits, fixed: $('fixed').checked, hex: !!opts.hex });
 }
 function startWorkerQuiet() {
   const src = $('worker-src').textContent;
@@ -946,6 +1146,7 @@ $('cancel').addEventListener('click', () => {
   worker.terminate(); startWorkerQuiet(); jobId++;
   setBusy(false); setStatus('Cancelled.');
 });
+$('fixed').addEventListener('change', () => run());
 for (const id of ['fx', 'a', 'b', 'digits'])
   $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') run(); });
 $('copy').addEventListener('click', () => {
@@ -977,19 +1178,34 @@ function analyse(r) {
   let m = n;
   while (m - 1 >= 0 && T[m - 1].q !== null) m--;
   if (n - m + 1 >= 3) m++;
+  const sides = T.slice(Math.max(0, m - 2), n + 1).map((e) => e.side).join('');
+  // q goes in cycles with the sides of the new points, so only the mean over whole cycles is the order.
+  // The last cycle is the closest to the limit. Without a cycle, the mean is over the whole run.
+  const cycle = sideCycle(sides);
+  const steps = cycle && (cycle < 3 ? (cycle === 1 ? 3 : 4) : cycle); // 3 steps or more
+  const isCycle = steps > 0 && steps <= n - m + 1;
+  if (isCycle) m = n - steps + 1;
   let s = 0;
   for (let i = m; i <= n; i++) s += Math.log(T[i].q);
   const q = Math.exp(s / (n - m + 1));
-  const sides = T.slice(Math.max(0, m - 2), n + 1).map((e) => e.side).join('');
   let pattern = null;
-  const runs = (sides.match(/L+|R+/g) || []).map((x) => x.length);
-  const inner = runs.slice(1, -1);
-  if (sides.length >= 4 && !/[^LR]/.test(sides)) {
-    if (runs.every((n) => n === 1)) pattern = ['the sides alternate', 1.839];
-    else if (runs.length === 1) pattern = ['all new points on one side', 1.618];
-    else if (inner.length && inner.every((n) => n === 2) && runs[0] <= 2 && runs[runs.length - 1] <= 2) pattern = ['the sides go in pairs, LLRR', Math.sqrt(3)];
+  if (isCycle) {
+    // The orders of the 4-point rational step at a fixed precision of f
+    if (cycle === 1) pattern = ['all new points are on one side', 1.618];
+    else if (cycle === 2) pattern = ['the sides alternate', 1.928];
+    else if (cycle === 3) pattern = ['the sides go in cycles of three, two on one side and one on the other', 1.870];
+    else if (/^(LLRR|LRRL|RRLL|RLLR)$/.test(sides.slice(-4))) pattern = ['the sides go in pairs, LLRR', 1.932];
   }
-  return { q, m, n, count: n - m + 1, sides, pattern };
+  return { q, m, n, count: n - m + 1, sides, isCycle, pattern };
+}
+// The least period of the sides, 1 to 4, over the last two periods and at least 6 points. 0 if there is none.
+function sideCycle(sides) {
+  for (let p = 1; p <= 4; p++) {
+    const last = sides.slice(-Math.max(6, 2 * p));
+    if (last.length < Math.max(6, 2 * p) || /[^LR]/.test(last)) continue;
+    if (last.slice(p) === last.slice(0, -p)) return p;
+  }
+  return 0;
 }
 
 // ---------------------------------------------------------------- drawing helpers
@@ -1044,7 +1260,7 @@ function frame(ctx, P, xt, yt, xf, yf, C, xlabel, ylabel) {
     ctx.textBaseline = 'middle'; ctx.fillText(ylabel, 0, 0); ctx.restore();
   }
 }
-// Ticks for the evaluation number k: the smallest step of 1, 2, 5, 10, 20, 50, ...
+// Ticks for the point number k: the smallest step of 1, 2, 5, 10, 20, 50, ...
 // at which the widest label, plus a gap, fits between neighbouring ticks.
 function kTicks(ctx, P, N) {
   ctx.font = '11px ' + css('--mono');
@@ -1183,7 +1399,7 @@ function drawC(r, C) {
   const [y0, y1] = convRange(r);
   const P = axes(w, h, 0.5, N + 0.5, y0, y1, { r: 52 });
   const xt = kTicks(ctx, P, N);
-  frame(ctx, P, xt, niceTicks(y0, y1, 6), (v) => String(v), (v) => String(Math.round(v)), C, 'evaluation k', 'log₁₀');
+  frame(ctx, P, xt, niceTicks(y0, y1, 6), (v) => String(v), (v) => String(Math.round(v)), C, 'point k', 'log₁₀');
   ctx.save();
   ctx.beginPath(); ctx.rect(P.l, P.t, P.r - P.l, P.b - P.t); ctx.clip();
   // precision floor band and tolerance
@@ -1236,7 +1452,6 @@ function drawC(r, C) {
     }
     ctx.beginPath(); ctx.arc(X, P.Y(e.el), N > 120 ? 2.4 : 3.8, 0, 2 * Math.PI);
     ctx.fillStyle = C[e.kind]; ctx.fill();
-    if (e.reused) { ctx.strokeStyle = C.ink; ctx.lineWidth = 1; ctx.stroke(); }
   }
   ctx.restore();
   ctx.font = '11px ' + css('--sans'); ctx.fillStyle = C.muted; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
@@ -1257,7 +1472,7 @@ function drawQ(r, C, A) {
   if (qs.length) { y0 = Math.min(y0, Math.max(0, Math.min(...qs) - 0.1)); y1 = Math.max(y1, Math.min(4, Math.max(...qs) + 0.1)); }
   const P = axes(w, h, 0.5, N + 0.5, y0, y1, { r: 52 });
   const xt = kTicks(ctx, P, N);
-  frame(ctx, P, xt, niceTicks(y0, y1, 5), (v) => String(v), (v) => v.toFixed(1), C, 'evaluation k', 'qₖ');
+  frame(ctx, P, xt, niceTicks(y0, y1, 5), (v) => String(v), (v) => v.toFixed(1), C, 'point k', 'qₖ');
   ctx.save();
   ctx.beginPath(); ctx.rect(P.l, P.t, P.r - P.l, P.b - P.t); ctx.clip();
   ctx.font = '11px ' + css('--mono'); ctx.textBaseline = 'bottom'; ctx.textAlign = 'left';
@@ -1321,10 +1536,13 @@ function render() {
   for (const id of ['resultCard', 'fCard', 'cCard', 'qCard', 'tCard']) $(id).hidden = false;
 
   const correct = r.errRoot === -Infinity ? r.digits : Math.max(0, Math.floor(-(r.errRoot - Math.max(0, r.xstar))));
+  const shown = r.trace.reduce((s, e) => s + e.precs.length, 0);
+  const repeated = shown - r.trace.length; // the same point at a higher precision
+  const extra = r.restarted ? ` (${r.nf - shown} in the first search)` : repeated ? ` (${repeated} repeated)` : '';
   const stat = (label, value, big) => `<div class="stat"><span>${label}</span><b${big ? ' class="big"' : ''}>${value}</b></div>`;
   $('summary').innerHTML = [
     stat('Measured order', A ? A.q.toFixed(3) : '—', true),
-    stat('Function evaluations', r.nf),
+    stat('Function evaluations', r.nf + extra),
     stat('Iterations', r.k),
     stat('Digits correct', r.refOk ? (correct >= r.digits ? `${r.digits} (all)` : correct) : '—'),
     stat('log₁₀|f(root)|', lg(r.fRoot)),
@@ -1335,6 +1553,7 @@ function render() {
   $('root').textContent = r.root;
   const notes = [];
   if (r.status === 'maxsteps') notes.push(['warn', 'The solver stopped at the step limit; the root is its last point.']);
+  if (r.restarted) notes.push(['warn', 'A sign of f was wrong at a lower precision, so the search was repeated at the working precision. Only the second search is shown.']);
   if (!r.refOk) notes.push(['warn', `The reference solve ended with “${r.refStatus}”, so the errors are measured against the root itself.`]);
   if (r.refOk && correct < r.digits - 1) notes.push(['warn', `Only ${correct} of the ${r.digits} digits agree with the reference root. This happens when f cannot be evaluated accurately near the root (cancellation, a flat or multiple root, or a discontinuity).`]);
   $('notes').innerHTML = notes.map(([c, t]) => `<div class="note ${c}">${t}</div>`).join('');
@@ -1354,10 +1573,11 @@ function render() {
   let qn = '';
   if (A) {
     $('qHead').textContent = `≈ ${A.q.toFixed(3)}`;
-    qn = `<div class="note ok">Measured order <b>${A.q.toFixed(3)}</b>: the geometric mean of qₖ over evaluations ${A.m + 1}–${A.n + 1}
-      (${A.count} step${A.count > 1 ? 's' : ''}). Sides of the new points there: <code>${A.sides}</code>` +
-      (A.pattern ? ` — ${A.pattern[0]}, for which the asymptotic order of the 4-point rational step is ${A.pattern[1].toFixed(3)}.` : '.') +
-      ` One evaluation per step, so this is also the efficiency index.</div>`;
+    qn = `<div class="note ok">Measured order <b>${A.q.toFixed(3)}</b>: the geometric mean of qₖ over points ${A.m + 1}–${A.n + 1}
+      (${A.count} step${A.count > 1 ? 's' : ''}${A.isCycle ? ', whole cycles of the sides' : ', the whole run, since the sides do not repeat in a cycle'}).
+      Sides of the new points in the run: <code>${A.sides}</code>` +
+      (A.pattern ? ` — ${A.pattern[0]}, for which the asymptotic order of the 4-point rational step at a simple root, with a fixed precision, is ${A.pattern[1].toFixed(3)}.` : '.') +
+      ` ${repeated ? 'Apart from the repeated ones, there is one evaluation' : 'One evaluation'} per step, so this is also the efficiency index.</div>`;
     if (A.count < 3) qn += `<div class="note warn">Only ${A.count} usable step${A.count > 1 ? 's' : ''}: the method reaches the precision floor before the asymptotic regime settles. Use more digits for a better estimate.</div>`;
   } else {
     $('qHead').textContent = '';
@@ -1369,10 +1589,10 @@ function render() {
   const rows = T.map((e, i) => {
     const inRun = A && i >= A.m && i <= A.n;
     const dot = `<span class="dot" style="background:${C[e.kind]}"></span>`;
-    return `<tr${inRun ? ' class="used"' : ''}><td>${i + 1}</td><td>${e.nf}${e.reused ? '*' : ''}</td><td class="l">${dot}${KIND[e.kind][0]}${e.switched ? ' → A&amp;B' : ''}${e.fallback ? ' → bisection' : ''}</td>` +
+    return `<tr${inRun ? ' class="used"' : ''}><td>${i + 1}</td><td>${e.precs.join(' → ')}</td><td class="l">${dot}${KIND[e.kind][0]}${e.switched ? ' → A&amp;B' : ''}${e.fallback ? ' → bisection' : ''}</td>` +
       `<td>${e.side}</td><td class="l">${esc(e.xs)}</td><td>${lg(e.el, 2)}</td><td>${lg(e.yl, 2)}</td><td>${e.wl === undefined ? '' : lg(e.wl, 2)}</td><td>${e.q === null ? '' : e.q.toFixed(3)}</td></tr>`;
   }).join('');
-  $('table').innerHTML = `<thead><tr><th>k</th><th>f evals</th><th class="l">step</th><th>side</th><th class="l">xₖ (24 digits)</th>` +
+  $('table').innerHTML = `<thead><tr><th>k</th><th>bits of f</th><th class="l">step</th><th>side</th><th class="l">xₖ (24 digits)</th>` +
     `<th>log₁₀|xₖ − x*|</th><th>log₁₀|f(xₖ)|</th><th>log₁₀ width</th><th>qₖ</th></tr></thead><tbody>${rows}</tbody>`;
 }
 let rt;

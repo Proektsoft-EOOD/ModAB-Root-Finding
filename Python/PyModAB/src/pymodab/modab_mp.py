@@ -386,9 +386,9 @@ def _numbers(ctx, prec):
 # and b. A side that has none yet takes it at infinity.
 
 # The precision of f, in bits
-_VARY_FROM = 192  # the least working precision for which it varies
+_VARY_FROM = 192  # the least working precision for incremental precision
 _MIN_PREC = 128
-_AB_FACTOR = 5    # bits of f for each lost bit in the Anderson-Björck phase
+_AB_FACTOR = 6    # bits of f for each lost bit in the Anderson-Björck phase
 _MARGIN = 96      # bits added to the estimate
 _SURE_BITS = 32   # the least number of bits of a residual that can be trusted
 
@@ -534,7 +534,8 @@ class _Function:
     needs only its sign. In the Anderson-Björck phase, the right bits of the
     residual limit the next two steps. With factor*lost bits for f, the lost bits
     L grow as L[n+1] = L[n] - L[n-1] + factor*L[n-2], which has the order q,
-    q^3 = q^2 - q + factor. The factor 5 allows the full order of the method, 1.87.
+    q^3 = q^2 - q + factor. That is 2 for the factor 6, above the order of the method,
+    1.87. The factor 5 gives 1.87 here, but a little less in the tests, 1.81.
 
     The estimate can be wrong, for example if f hides a cancellation, so a residual
     that is too small for its precision is evaluated again, and at the end the
@@ -595,8 +596,8 @@ class _Function:
                 break
             # Too few bits are right. Zero, infinity and NaN are also not to be
             # trusted. In the Anderson-Björck phase, the method converges faster
-            # than expected, or the root moves with the precision: do not vary it
-            # any more.
+            # than expected, or the root moves with the precision: no incremental
+            # precision any more.
             if is_ab or not is_regular:
                 self.is_full = True
             c = self.eval(x, wprec if self.is_full else

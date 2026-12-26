@@ -1,5 +1,5 @@
 /*
- * The 101 test problems of Python/mpmath/ModAB_test.py in MPFR.
+ * The 101 test problems of Python/mpmath/tests/ModAB_test.py in MPFR.
  *
  * Every function does the operations of its Python lambda in the same order
  * (Python evaluates left to right), each rounded to nearest at the precision
@@ -854,7 +854,7 @@ const problem problems[] = {
     {"f69", f69, -1, 1}, {"f70", f70, -1, 1}, {"f71", f71, -1, 1},
     {"f72", f72, -1, 1}, {"f73", f73, -1, 1}, {"f74", f74, -1, 1},
     {"f75", f75, -1, 1}, {"f76", f76, -1, 1}, {"f77", f77, -1, 1},
-    {"f78", f78, -1, 1}, {"f79", f79, -1, 1}, {"f80", f80, -1, 1},
+    {"f78", f78, -1, 1}, {"f79", f79, -1, 1}, {"f80", f80, -1, 0.9},
     {"f81", f81, -1, 1}, {"f82", f82, -1, 1}, {"f83", f83, -1, 1},
     {"f84", f84, 0.5, 5.5}, {"f85", f85, -10, 10}, {"f86", f86, -2, 2},
     {"f87", f87, 0.6, 2}, {"f88", f88, 0.1, 3}, {"f89", f89, -4, 5},
