@@ -1,6 +1,6 @@
 Metadata-Version: 2.4
 Name: pymodab
-Version: 1.2.7
+Version: 1.2.8
 Summary: Fast and robust root-finding library using the Modified Anderson-Bjork method
 Author: Ganchovski, N.; Smith, O.; Rackauckas, C.; Tomov, L.; Traykov, A.
 License-Expression: MIT
@@ -32,10 +32,7 @@ Provides-Extra: gmpy2
 Requires-Dist: gmpy2>=2.2; extra == "gmpy2"
 Dynamic: license-file
 
-A fast and robust root-finding library written in C for Python, using the Modified Anderson-Bjork method:
-Ganchovski, N.; Smith, O.; Rackauckas, C.; Tomov, L.; Traykov, A.
-Improvements to the Modified Anderson–Björck(modAB) Root-Finding Algorithm.
-Algorithms 2026, 19, 332. https://doi.org/10.3390/a19050332
+A fast and robust root-finding library for Python, written in C, using the Rational Modified Anderson-Björck method (RModAB).
 It finds the root of a single nonlinear equation `f(x) = 0` within the specified interval `[x1, x2]`.
 
 ### Installation
@@ -102,9 +99,9 @@ root = find_root(f.address, 0, 1)
 
 Returns the number of function evaluations from the last root-finding call.
 
-#### `find_root_mp(f, x1, x2, tol=None, maxsteps=None, dps=None, ctx=None)`
+#### `find_root_mp(f, x1, x2, tol=None, maxsteps=None, dps=None, ctx=None, vary_prec=True)`
 
-The same rational ModAB in arbitrary precision, written in Python on top of [mpmath](https://mpmath.org/), which has no ModAB solver of its own. mpmath is needed only for this function (or [gmpy2](https://pypi.org/project/gmpy2/) instead, see below):
+The same method in arbitrary precision, written in Python on top of [mpmath](https://mpmath.org/). mpmath is needed only for this function (or [gmpy2](https://pypi.org/project/gmpy2/) instead, see below):
 
 ```bash
 pip install pymodab[mpmath]
@@ -126,10 +123,30 @@ print(get_evaluation_count_mp())  # 9
 - `maxsteps`: Maximum number of steps (default: `max(200, 2*prec + log2(x2 - x1))`, enough for bisection alone).
 - `dps`: Decimal digits to work with (default: `mpmath.mp.dps`, or the precision of the current gmpy2 context). The root keeps all of them; print it with `mpmath.nstr(x, dps)`, since mpmath shows numbers at `mp.dps`.
 - `ctx`: The mpmath context: `mpmath.mp` (default), or `mpmath.fp` for Python floats. Or the module `gmpy2`, to work without mpmath.
+- `vary_prec`: Evaluate `f` at a lower precision while the bracket is wide, from 51 digits up (see below). `False`: always at the working precision.
 
-**Returns:** The root as an `mpf` (a `gmpy2.mpfr` with `ctx=gmpy2`). Unlike `find_root`, it raises `ValueError` if `f(x1)` and `f(x2)` have the same sign or `f` returns `NaN`, as mpmath does. Exceptions raised by `f` are propagated.
+**Returns:** The root as an `mpf` (a `gmpy2.mpfr` with `ctx=gmpy2`). Unlike `find_root`, it raises `ValueError` if `f(x1)` and `f(x2)` have the same sign, `f` returns `NaN`, or the bracket is not finite. Exceptions raised by `f` are propagated.
 
-With `mpmath.mp` (the default), `find_root_mp` runs the steps of `ModAB` directly on mpmath's raw numbers, with the same operations and rounding, so it gives the same points, root and evaluation count with 1.6-1.9x less time spent in the solver (1.35-1.7x less in total on the 101 test problems up to 300 digits). Residuals that `f` returns as `int` or `float` are converted to `mpf` exactly. Installing [gmpy2](https://pypi.org/project/gmpy2/) makes mpmath itself faster, both in `f` and in the solver: on the same problems, 1.4-1.7x faster in total up to 300 digits, and 3.5x at 1000 digits.
+Residuals that `f` returns as `int` or `float` are converted to `mpf` exactly. Installing [gmpy2](https://pypi.org/project/gmpy2/) makes mpmath itself faster, both in `f` and in the solver.
+
+##### Varying precision of `f`
+
+From 51 digits up, `f` is evaluated at a lower precision while the bracket is still wide, since only a part of the bits of x and f(x) matter then. The solver sets the precision of the context (`mpmath.mp.prec`, or that of the current gmpy2 context) before each call to `f` and restores it after the call. The functions of both libraries follow the context, so `f` needs no change. At the end, the signs of `f` at both ends of the bracket are confirmed at the working precision. If one was wrong, the search is repeated with all evaluations at the working precision.
+
+Change of the time to find a root, with the same number of evaluations:
+
+| f | Library | 60 digits | 100 digits | 300 digits | 1000 digits |
+|---|---|---:|---:|---:|---:|
+| `cos(x) - x` | mpmath | +7 % | +7 % | +1 % | -36 % |
+| `gamma(x) - 3` | mpmath | +7 % | +6 % | -27 % | -56 % |
+| `hyp2f1(1/3, 2, 3, x) - 1.2` | mpmath | -12 % | -25 % | -56 % | -72 % |
+| `zeta(x) - 2` | mpmath | -24 % | -38 % | -64 % | -74 % |
+| `cos(x) - x` | gmpy2 | +19 % | +13 % | -10 % | -42 % |
+| `gamma(x) - 3` | gmpy2 | -1 % | -15 % | -44 % | -63 % |
+| `erf(x) - 0.5` | gmpy2 | +4 % | -12 % | -46 % | -67 % |
+| `zeta(x) - 2` | gmpy2 | -34 % | -49 % | -69 % | -76 % |
+
+It saves most for functions that take long, and costs up to about 0.05 ms per root for simple ones. Use `vary_prec=False` to turn it off for simple functions below about 500 digits, or if `f` has a fixed precision of its own or keeps values between the calls. All results: [Compare-precision.md](https://github.com/Proektsoft-EOOD/ModAB-Root-Finding/blob/main/Python/mpmath/results/Compare-precision.md).
 
 ##### With gmpy2 instead of mpmath
 
@@ -147,21 +164,21 @@ x = find_root_mp(lambda x: gmpy2.cos(x) - x, 0, 1, dps=30, ctx=gmpy2)
 print(f"{x:.30g}")                # 0.739085133215160641655312087674
 ```
 
-It takes the same steps, with the same roundings. On the 101 test problems it gives the same evaluations as mpmath and the same roots to the last bit, except one root at 1000 digits, where `f` calls `float(x)` and the two libraries round it differently. Total times, including `f` (mpmath 1.4.1 with its gmpy2 backend, gmpy2 2.3.2, Python 3.14):
+It takes the same steps, with the same roundings, so it gives the same evaluations and roots as mpmath, to the last bit. Total times on the 101 test problems, including `f` (mpmath 1.5.0a2 with its gmpy2 backend, gmpy2 2.3.2, Python 3.14):
 
 | Digits | Evaluations | mpmath, s | gmpy2, s | Ratio |
 |---:|---:|---:|---:|---:|
-| 15 | 2218 | 0.091 | 0.015 | 6.1 |
-| 30 | 3294 | 0.132 | 0.022 | 6.0 |
-| 100 | 8031 | 0.304 | 0.058 | 5.3 |
-| 300 | 21204 | 0.813 | 0.219 | 3.7 |
-| 1000 | 70111 | 4.837 | 2.446 | 2.0 |
+| 15 | 2212 | 0.075 | 0.018 | 4.2 |
+| 30 | 3294 | 0.107 | 0.024 | 4.4 |
+| 100 | 8051 | 0.295 | 0.079 | 3.7 |
+| 300 | 21214 | 0.790 | 0.251 | 3.1 |
+| 1000 | 69228 | 4.122 | 2.200 | 1.9 |
 
 What is different:
 - `f` must use the functions of gmpy2. A result of an mpmath function raises `TypeError`, but `math.cos(x)` returns a `float`, with only 53 bits, as it does with mpmath.
 - gmpy2 has fewer special functions than mpmath (no Lambert W, hypergeometric or elliptic functions).
 - In `f`, `1/x` at `x = 0` gives infinity instead of raising `ZeroDivisionError`, unless your gmpy2 context traps it.
-- The bracket must be finite. The current gmpy2 context is not changed.
+- The current gmpy2 context is not changed. The traps set in it affect only `f`, not the solver.
 
 #### `get_evaluation_count_mp()`
 
@@ -169,41 +186,39 @@ Returns the number of function evaluations from the last `find_root_mp` call.
 
 #### `ModAB`
 
-The solver class itself, for mpmath's own `findroot`: `mpmath.findroot(f, (x1, x2), solver=pymodab.ModAB)`. `findroot` then also checks the residual at the end (`verify=True`) and returns the root at its raised working precision.
-
-### Version history
-
-Version 1.2.7 fixes a rounding case in `find_root_mp` and the `ModAB` class. When the lower end of the bracket is a power of 2 with a very small residual, a shortened rational step could round to a point just below it, so `f` was evaluated outside the bracket. The step now stays within the bracket, and such searches need fewer evaluations. On the 101 test problems the roots and evaluations are the same as before. The C library and `find_root` are unchanged.
-
-Earlier versions:
-- **1.2.6** – A second backend for `find_root_mp`: with `ctx=gmpy2` it works on the MPFR numbers of [gmpy2](https://gmpy2.readthedocs.io/), without mpmath (install with `pip install pymodab[gmpy2]`). It takes the same steps, with the same evaluations on the 101 test problems, in 2-6x less time. mpmath stays the default, and the C library and `find_root` are unchanged.
-- **1.2.5** – `find_root_mp`: the same rational ModAB in arbitrary precision on top of [mpmath](https://mpmath.org/) (install with `pip install pymodab[mpmath]`), with `get_evaluation_count_mp` and the `ModAB` class for `mpmath.findroot`. With mpmath's `mp` context it does the steps on mpmath's raw numbers, with the same roots and evaluations as the class and 1.6-1.9x less time in the solver. On the 101 test problems at 30 digits it needs the fewest evaluations and the least time of the bracketing solvers of mpmath, and fails on none (see *Benchmark results: mpmath*). mpmath is imported only when `find_root_mp` is called, so pymodab still has no dependencies; the C library and `find_root` are unchanged.
-- **1.2.4** – The rational step extended to four points: once an endpoint has been dropped on each side of the bracket, the step follows the model `f(x) = (x - r)/(p·x² + q·x + s)` through the Anderson-Björck-corrected bracket and both dropped endpoints, which contains the 3-point model of 1.2.0 as the case `p = 0`; while one side has none yet, the 3-point step is used as before. It needs three divisions, and the distances are measured in units of the bracket width, so the step does not depend on the scale of x or f. The benchmark needs 1842 evaluations instead of 1870, and 200,000 random functions 0.76 % fewer, with no failures.
-- **1.2.3** – A slow Anderson-Björck step is also kept if it cuts the residual more than 4 times, for at most 3 steps in a row (and, as before, if it cuts it more than 42 times); 1870 evaluations on the benchmark, and 18 instead of 27 on a skewed function at `atol = 1e-12`.
-- **1.2.2** – Two safeguards in the rational step, proposed by L. Tomov: a non-finite `1/y2` or step `t` falls back to the Anderson-Björck secant point instead of reusing an endpoint of the bracket; 1871 evaluations on the benchmark.
-- **1.2.1** – The rational step goes through the Anderson-Björck-corrected bracket, and a step too far from the secant point is clamped to 0.7 of its distance to the nearer endpoint; 1871 evaluations on the benchmark.
-- **1.2.0** – The rational modab (RModAB): a rational correction bends the secant step to follow the curvature of the function, and a closing step keeps each new point at least half the tolerance away from the endpoint just evaluated; 1881 evaluations on the benchmark.
-- **1.1.4** – Each fallback to bisection halves the margin of the switching test, and a switching bisection on a plateau does not count as a side move; 1951 evaluations on the benchmark.
-- **1.1.3** – A slow secant step is kept only if it cuts the residual more than 42 times (2^(1074/200) ≈ 41.4), replacing the step cap of 1.1.1; f101 needs 65 evaluations instead of 76.
-- **1.1.2** – Streamlined solver loop with the same roots and evaluation counts.
-- **1.1.1** – Separate bisection and Anderson-Björck steps, and a cap on slow secant steps, which fixes L. Tomov's counterexample, now problem f101.
-- **1.1.0** – Simpler overflow-safe switching test; the bracket is updated from the true residuals.
-- **1.0.10** – Overflow and NaN safeguards: the midpoint and secant point stay finite and inside the bracket, and a `NaN` from `f` stops the search.
-- **1.0.8 / 1.0.9** – A slow secant step is kept if it halves the residual; `get_evaluation_count()` counts every call to `f`.
-- **1.0.6 / 1.0.7** – Native CPython extension, about 2x faster than the ctypes wrapper, with wheels for all major platforms.
+The solver class itself, for mpmath's own `findroot`: `mpmath.findroot(f, (x1, x2), solver=pymodab.ModAB)`. `findroot` then also checks the residual at the end (`verify=True`) and returns the root at its raised working precision. It takes the same steps as `find_root_mp`. For a fixed precision of `f`, use a subclass with `vary_prec = False`.
 
 ### Algorithm
 
-Modified Anderson-Björck's method is a new robust and efficient bracketing root-finding algorithm. It combines bisection with Anderson-Björk's method to achieve both fast performance and worst-case optimality.
+pymodab uses the Rational Modified Anderson-Björck method (RModAB). It is a bracketing method, which evaluates `f` once per iteration and needs no derivatives:
+
+1. It starts with bisection.
+2. When the function is close enough to linear within the bracket, it switches to interpolation. The new point is the root of the rational model `(x - r)/(p·x² + q·x + s)` through the two ends of the bracket and the points dropped last on each side. The end that is retained gets an Anderson-Björck weight, so that it does not get stuck. The step is limited to 0.3-1.7 of the secant step, so it stays inside the bracket.
+3. If a new point falls within half the tolerance of an end of the bracket, it is moved inside, to get to the other side of the root and close the bracket.
+4. If the bracket lags behind the one that bisection would have reached, and `|f|` does not drop fast enough, it returns to bisection.
+
+Main properties:
+
+* **Simple roots**: the order of convergence is typically 1.870 per function evaluation. It is 1.618 for the secant method and at most 1.839 for the inverse quadratic interpolation in Brent's and Chandrupatla's methods.
+* **Flat (multiple) roots**: it recognizes that interpolation does not help and works as bisection.
+* **Worst case**: the bracket is halved at least once per 14 evaluations on average, for any continuous function with a sign change.
+
+The full description, with the convergence analysis, is in the [main README](https://github.com/Proektsoft-EOOD/ModAB-Root-Finding#-how-it-works).
 
 #### References:
+
+Tomov, L.; Ganchovski, N. Global Convergence and Reliable Stopping in a Safeguarded Modified Anderson–Björck Method. Algorithms 2026, 19, 1067.  
+https://doi.org/10.3390/a19121067
+
+Ganchovski, N.; Smith, O.; Rackauckas, C.; Tomov, L.; Traykov, A. Improvements to the Modified Anderson–Björck (modAB) Root-Finding Algorithm. Algorithms 2026, 19, 332.  
+https://doi.org/10.3390/a19050332
 
 Ganchovski N.; Traykov A. Modified Anderson-Björck's method for solving non-linear equations in structural mechanics. IOP Conference Series: Materials Science and Engineering 2023, 1276 (1) 012010, IOP Publishing.  
 https://iopscience.iop.org/article/10.1088/1757-899X/1276/1/012010/pdf
 
-Ganchovski, N.; Smith, O.; Rackauckas, C.; Tomov, L.; Traykov, A. Improvements to the Modified Anderson–Björck (modAB) Root-Finding Algorithm. Algorithms 2026, 19, 332. 
-https://doi.org/10.3390/a19050332
+### Version history
 
+See [CHANGELOG.md](https://github.com/Proektsoft-EOOD/ModAB-Root-Finding/blob/main/Python/PyModAB/CHANGELOG.md).
 
 ### License
 
@@ -211,7 +226,7 @@ MIT License
 
 ### Benchmark results
 
-The modAB algorithm is benchmarked against the available algorithms in Python/SciPy in respect to number of evaluations and execution times:
+RModAB is benchmarked against the available algorithms in Python/SciPy in respect to number of evaluations and execution times:
 * `bisect`- Bisection method
 * `brentq` - Brent’s method (van Wijngaarden–Dekker–Brent, 1973)
 * `brenth` - Brent–Dekker variant (hyperbolic extrapolation variant, 1975)
@@ -219,41 +234,41 @@ The modAB algorithm is benchmarked against the available algorithms in Python/Sc
 * `toms748` - Alefeld–Potra–Shi method (1995 - TOMS Algorithm 748)
 * `chandr` - Chandrupatla's method (1997) - `scipy.optimize.elementwise.find_root`
 * `cybrentq` - Cython implementation of brentq by Gledis Caushaj
-* `RModAB` - Rational Modified Anderson Bjork's method (Ganchovski & Traykov, 2023; improved 2026 by L.Tomov and N.Ganchovski; rational correction and closing step added in November 2026)
+* `RModAB` - Rational Modified Anderson-Björck method, pymodab `find_root`
 * `modAB_ct` - the old version of pymodab 1.0.5 implemented with ctypes
 
 #### Function evaluations
 
   Func|   bisect|   brentq|   brenth|   ridder|  toms748|   chandr| cybrentq| modAB_ct| <mark>**RModAB**</mark>|
 ----- | ------: | ------: | ------: | ------: | ------: | ------: | ------: | ------: | ------: |
-   SUM|     4883|     2810|     2769|     3425|     3011|     2112|     2810|     1993| <mark>**1842**</mark>| 
+   SUM|     4883|     2810|     2769|     3425|     3011|     2112|     2810|     1993| <mark>**1846**</mark>| 
    AVG|       48|       28|       27|       34|       30|       21|       28|       20| <mark>**18**</mark>| 
 MEDIAN|       49|       13|       12|       16|       14|       12|       13|       13| <mark>**11**</mark>| 
    MIN|        3|        4|        4|        3|        5|        3|        4|        3| <mark>**3**</mark>| 
    MAX|       53|      102|      102|      202|      141|       70|      102|       78| <mark>**56**</mark>| 
-FACTOR|   2.651x|   1.526x|   1.503x|   1.859x|   1.651x|   1.147x|   1.526x|   1.082x| <mark>**1.000x**</mark>| 
+FACTOR|   2.645x|   1.522x|   1.500x|   1.855x|   1.647x|   1.144x|   1.522x|   1.080x| <mark>**1.000x**</mark>| 
 
 #### Execution times  (ms per problem, 200 iterations)
 
   Func|   bisect|   brentq|   brenth|   ridder|  toms748|   chandr| cybrentq| modAB_ct| <mark>**RModAB**</mark>|
 ----- | ------: | ------: | ------: | ------: | ------: | ------: | ------: | ------: | ------: |
-   SUM|  1399.93|   862.00|   840.77|   986.81| 33112.25| 58654.08|   115.15|   172.28| <mark>**85.39**</mark>| 
-   AVG|  13.8607|   8.5346|   8.3245|   9.7704| 331.1225| 580.7334|   1.1401|   1.7058| <mark>**0.8454**</mark>| 
-MEDIAN|  14.0051|   4.3078|   4.2654|   5.2955| 176.2688| 339.8156|   0.6417|   1.3121| <mark>**0.6249**</mark>| 
-   MIN|   1.2119|   1.7921|   1.8417|   1.3900|  22.7836|  69.0940|   0.2199|   0.5370| <mark>**0.1630**</mark>| 
-   MAX|  17.1047|  40.4887|  39.0524|  53.7373| 1413.6930| 1990.1064|   5.9775|   4.6637| <mark>**3.1444**</mark>| 
-FACTOR|  16.395x|  10.095x|   9.847x|  11.557x| 391.671x| 686.925x|   1.349x|   2.018x| <mark>**1.000x**</mark>| 
+   SUM|  1345.74|   825.15|   825.98|   977.47| 29421.88| 54810.63|   110.24|   163.30| <mark>**81.60**</mark>| 
+   AVG|  13.3242|   8.1698|   8.1780|   9.6779| 294.2188| 542.6795|   1.0915|   1.6168| <mark>**0.8079**</mark>| 
+MEDIAN|  13.5056|   4.1663|   4.2495|   5.1974| 153.5540| 317.2379|   0.5890|   1.2807| <mark>**0.5804**</mark>| 
+   MIN|   1.1896|   1.5345|   1.4950|   1.1394|  19.6402|  67.1637|   0.2018|   0.5486| <mark>**0.1679**</mark>| 
+   MAX|  16.6299|  41.8064|  40.1921|  54.0489| 1218.8207| 1831.9091|   5.4726|   4.4280| <mark>**3.0720**</mark>| 
+FACTOR|  16.493x|  10.113x|  10.123x|  11.979x| 364.184x| 671.729x|   1.351x|   2.001x| <mark>**1.000x**</mark>| 
 #### Notes:  
 
-Last Run on: 22.12.2026  
+Last Run on: 25.12.2026  
 Intel(R) Core(TM) i7-1065G7 CPU @ 1.30GHz (1.50 GHz) with 16.0 GB RAM  
 Windows 11 Home  
 Python Version: 3.14.11  
-numpy Version: 2.4.6  
-scipy Version: 1.18.0  
-cybrentq Version: 0.1.5 - by Gledis Caushaj (https://github.com/gledi-ai/cybrentq)  
+numpy Version: 2.5.5  
+scipy Version: 1.18.1  
+cybrentq Version: 0.2.1 - by Gledis Caushaj (https://github.com/gledi-ai/cybrentq)  
 modAB_ct: pymodab version 1.0.5 from PyPI - the previous implementation with ctypes  
-RModAB: pymodab version 1.2.6 - the latest implementation, rational modab (RModAB), as native C extension  
+RModAB: pymodab version 1.2.8, with the simplified rational modab (RModAB), as native C extension  
 toms748: fails on f100 (ERR), since it raises an error when f is not finite at an endpoint, and f(0) = −∞. Its sum and factor cover the other 100 problems  
 toms748 and chandr are implemented in Python and the other methods in C or Cython, so their execution times are mostly interpreter overhead  
 
@@ -287,12 +302,12 @@ FAILED|        0|       17|       16|       23|       17|        0| <mark>**0**<
 
   Func|   bisect| illinois|  pegasus| anderson|   ridder|    brent| <mark>**RModAB**</mark>|with gmpy2| 
 ----- | ------: | ------: | ------: | ------: | ------: | ------: | ------: | ------: |
-   SUM|  6038.17|  3362.52|  3723.56|  7900.63|  2418.22|  6669.59| <mark>**2183.18**</mark>|   423.76| 
-   AVG|  59.7839|  33.2923|  36.8669|  78.2240|  23.9427|  66.0356| <mark>**21.6157**</mark>|   4.1957| 
-MEDIAN|  58.0649|  11.9782|  10.5177|  10.4105|  12.3676|  20.3379| <mark>**12.0194**</mark>|   2.5461| 
-   MIN|   0.8836|   1.1538|   1.1422|   1.1313|   0.9810|   2.7593| <mark>**0.8220**</mark>|   0.2879| 
-   MAX| 119.7839| 409.0483| 396.2414| 782.6627| 163.2674| 320.3951| <mark>**127.7376**</mark>|  25.9504| 
-FACTOR|   2.766x|   1.540x|   1.706x|   3.619x|   1.108x|   3.055x| <mark>**1.000x**</mark>|   0.194x| 
+   SUM|  5880.59|  3232.05|  3603.89|  7471.78|  2325.79|  6508.28| <mark>**2187.03**</mark>|   496.60| 
+   AVG|  58.2237|  32.0005|  35.6821|  73.9780|  23.0276|  64.4384| <mark>**21.6537**</mark>|   4.9169| 
+MEDIAN|  56.5973|  11.8340|  10.6442|  10.3688|  12.3991|  20.0247| <mark>**12.1335**</mark>|   2.9703| 
+   MIN|   0.9469|   1.0675|   1.0542|   1.0589|   1.1847|   2.6749| <mark>**1.0847**</mark>|   0.4769| 
+   MAX| 119.7312| 350.5675| 329.2945| 637.7016| 157.6847| 309.7812| <mark>**124.9582**</mark>|  28.5490| 
+FACTOR|   2.689x|   1.478x|   1.648x|   3.416x|   1.063x|   2.976x| <mark>**1.000x**</mark>|   0.227x| 
 
 NOTE: Ridders, Illinois, Pegasus and Anderson can exit preliminary without converging to the root following the residual check: `|f(x)| < tol` and thus returning incorrect answer (fail). Taking only the successful solutions, we get the following numbers:
 
@@ -300,23 +315,23 @@ NOTE: Ridders, Illinois, Pegasus and Anderson can exit preliminary without conve
 
   Func|   bisect| illinois|  pegasus| anderson|   ridder|    brent| <mark>**RModAB**</mark>| 
 ----- | ------: | ------: | ------: | ------: | ------: | ------: | ------: |
- EVALS|     8682|     2598|     2491|     2669|     2550|     2682| <mark>**1573**</mark>| 
-FACTOR|   5.519x|   1.652x|   1.584x|   1.697x|   1.621x|   1.705x| <mark>**1.000x**</mark>| 
+ EVALS|     8682|     2598|     2491|     2669|     2550|     2682| <mark>**1577**</mark>| 
+FACTOR|   5.505x|   1.647x|   1.580x|   1.692x|   1.617x|   1.701x| <mark>**1.000x**</mark>| 
 
   Func|   bisect| illinois|  pegasus| anderson|   ridder|    brent| <mark>**RModAB**</mark>|with gmpy2| 
 ----- | ------: | ------: | ------: | ------: | ------: | ------: | ------: | ------: |
-  TIME|  4719.14|  1772.56|  1699.20|  1931.92|  1646.29|  2826.00| <mark>**1264.73**</mark>|   243.03| 
-FACTOR|   3.731x|   1.402x|   1.344x|   1.528x|   1.302x|   2.234x| <mark>**1.000x**</mark>|   0.192x| 
+  TIME|  4636.27|  1780.69|  1709.61|  1928.90|  1610.65|  2773.84| <mark>**1284.98**</mark>|   284.09| 
+FACTOR|   3.608x|   1.386x|   1.330x|   1.501x|   1.253x|   2.159x| <mark>**1.000x**</mark>|   0.221x| 
 
-As a solver of `findroot` (the `ModAB` class, driven like the others), instead of through `find_root_mp`, RModAB takes 1981.26 ms on these problems.
+As a solver of `findroot` (the `ModAB` class, driven like the others), instead of through `find_root_mp`, RModAB takes 1420.71 ms on these problems.
 
 #### Notes:  
 
-Last Run on: 23.12.2026  
+Last Run on: 25.12.2026  
 Intel(R) Core(TM) i7-1065G7 CPU @ 1.30GHz  
 Windows 11  
 Python Version: 3.14.11  
 mpmath Version: 1.5.0a2.dev39+g7783b37e7, backend: gmpy  
 Precision: 30 digits, solvers work at 123 bits; tol = eps·2^10, step cap 4·prec + 400 = 812  
-RModAB: pymodab 1.2.7 `find_root_mp`, the rational modab (RModAB) with the 4-point rational step, on mpmath  
+RModAB: `find_root_mp` of pymodab version 1.2.8, with the simplified rational modab (RModAB), on mpmath  
 with gmpy2: the time of RModAB with `ctx=gmpy2`, on the numbers of gmpy2 2.3.2 (MPFR 4.2.2), with f written with the functions of gmpy2; the roots and evaluations are the same
