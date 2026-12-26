@@ -215,7 +215,7 @@ problems2 = [
     Problem("f77", lambda x: 1 / (21 * x - 1) if x != 1 / 21 else 0, -1, 1),
     Problem("f78", lambda x: x * x / 4 + math.ceil(x / 2) - 0.5, -1, 1),
     Problem("f79", lambda x: math.ceil(10 * x - 1) + 0.5, -1, 1),
-    Problem("f80", lambda x: x + math.sin(x * 1e6) / 10 + 1e-3, -1, 1),
+    Problem("f80", lambda x: x + math.sin(x * 1e6) / 10 + 1e-3, -1, 0.9),
     Problem("f81", lambda x: 1 + math.sin(1 / (x + 1)) if x > -1 else -1, -1, 1),
     Problem("f82", lambda x: 202 * x - 2 * math.floor((2 * x + 1e-2) / 2e-2) - 0.1, -1, 1),
     Problem("f83", lambda x: (202 * x - 2 * math.floor((2 * x + 1e-2) / 2e-2) - 0.1)**3, -1, 1),

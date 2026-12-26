@@ -252,15 +252,15 @@ FACTOR|   2.654x|   1.528x|   1.505x|   1.861x|   1.655x|   1.144x|   1.528x|   
 
   Func|   bisect|   brentq|   brenth|   ridder|  toms748|   chandr| cybrentq| modAB_ct| <mark>**RModAB**</mark>|
 ----- | ------: | ------: | ------: | ------: | ------: | ------: | ------: | ------: | ------: |
-   SUM|  1469.92|   897.86|   883.30|  1045.06| 32379.91| 59957.85|   116.32|   174.71| <mark>**88.51**</mark>| 
-   AVG|  14.5536|   8.8897|   8.7456|  10.3471| 323.7991| 593.6421|   1.1517|   1.7298| <mark>**0.8764**</mark>| 
-MEDIAN|  14.7612|   4.6619|   4.3297|   5.7558| 168.4877| 354.4306|   0.6508|   1.3720| <mark>**0.6768**</mark>| 
-   MIN|   1.2558|   1.6626|   1.7533|   1.2991|  21.5773|  69.3422|   0.2316|   0.5747| <mark>**0.1738**</mark>| 
-   MAX|  19.5296|  34.4541|  43.3761|  72.9917| 1333.7536| 1998.3721|   5.7701|   4.4218| <mark>**2.9443**</mark>| 
-FACTOR|  16.607x|  10.144x|   9.979x|  11.807x| 369.480x| 677.391x|   1.314x|   1.974x| <mark>**1.000x**</mark>| 
+   SUM|  1392.20|   842.25|   849.58|   991.28| 29839.80| 55779.40|   113.01|   168.37| <mark>**83.15**</mark>| 
+   AVG|  13.7841|   8.3391|   8.4117|   9.8146| 298.3980| 552.2713|   1.1189|   1.6671| <mark>**0.8232**</mark>| 
+MEDIAN|  13.8936|   4.3129|   4.1344|   5.3961| 153.9694| 315.4765|   0.6217|   1.2754| <mark>**0.6053**</mark>| 
+   MIN|   1.2068|   1.5369|   1.5228|   1.1958|  20.5550|  67.1131|   0.2060|   0.5663| <mark>**0.2090**</mark>| 
+   MAX|  21.0633|  30.8362|  40.9354|  55.0810| 1215.4489| 2858.9175|   5.6018|   6.4487| <mark>**2.8912**</mark>| 
+FACTOR|  16.744x|  10.130x|  10.218x|  11.922x| 362.471x| 670.856x|   1.359x|   2.025x| <mark>**1.000x**</mark>| 
 #### Notes:  
 
-Last Run on: 26.12.2026  
+Last Run on: 27.12.2026  
 Intel(R) Core(TM) i7-1065G7 CPU @ 1.30GHz (1.50 GHz) with 16.0 GB RAM  
 Windows 11 Home  
 Python Version: 3.14.11  
@@ -302,12 +302,12 @@ FAILED|        0|       17|       16|       23|       17|        0| <mark>**0**<
 
   Func|   bisect| illinois|  pegasus| anderson|   ridder|    brent| <mark>**RModAB**</mark>|with gmpy2| 
 ----- | ------: | ------: | ------: | ------: | ------: | ------: | ------: | ------: |
-   SUM|  6259.11|  3364.89|  3777.55|  7950.61|  2320.49|  6929.40| <mark>**2293.67**</mark>|   530.16| 
-   AVG|  61.9714|  33.3157|  37.4015|  78.7189|  22.9752|  68.6079| <mark>**22.7096**</mark>|   5.2491| 
-MEDIAN|  60.2242|  11.7987|  10.9497|  10.7107|  13.0508|  21.3016| <mark>**12.5319**</mark>|   3.1348| 
-   MIN|   1.3200|   1.1718|   1.1579|   1.1617|   0.9788|   2.9522| <mark>**1.1491**</mark>|   0.4926| 
-   MAX| 122.1208| 369.0867| 350.5014| 764.1945| 135.5496| 323.0271| <mark>**134.8178**</mark>|  30.2764| 
-FACTOR|   2.729x|   1.467x|   1.647x|   3.466x|   1.012x|   3.021x| <mark>**1.000x**</mark>|   0.231x| 
+   SUM|  5943.58|  3197.03|  3569.00|  7515.04|  2204.11|  6546.35| <mark>**2171.92**</mark>|   498.48| 
+   AVG|  58.8473|  31.6538|  35.3367|  74.4063|  21.8229|  64.8153| <mark>**21.5042**</mark>|   4.9355| 
+MEDIAN|  56.9567|  11.7191|  10.3461|  11.1287|  12.1642|  20.4786| <mark>**12.1605**</mark>|   2.9921| 
+   MIN|   0.8476|   1.0955|   1.0731|   1.0916|   0.9642|   2.8807| <mark>**1.2418**</mark>|   0.5318| 
+   MAX| 122.6246| 361.1980| 343.3900| 664.0459| 127.2877| 308.3715| <mark>**126.5099**</mark>|  28.5080| 
+FACTOR|   2.737x|   1.472x|   1.643x|   3.460x|   1.015x|   3.014x| <mark>**1.000x**</mark>|   0.230x| 
 
 NOTE: Ridders, Illinois, Pegasus and Anderson can exit preliminary without converging to the root following the residual check: `|f(x)| < tol` and thus returning incorrect answer (fail). Taking only the successful solutions, we get the following numbers:
 
@@ -320,14 +320,14 @@ FACTOR|   5.536x|   1.652x|   1.589x|   1.698x|   1.526x|   1.713x| <mark>**1.00
 
   Func|   bisect| illinois|  pegasus| anderson|   ridder|    brent| <mark>**RModAB**</mark>|with gmpy2| 
 ----- | ------: | ------: | ------: | ------: | ------: | ------: | ------: | ------: |
-  TIME|  4908.95|  1813.59|  1752.38|  1984.53|  1557.95|  2949.71| <mark>**1325.74**</mark>|   304.11| 
-FACTOR|   3.703x|   1.368x|   1.322x|   1.497x|   1.175x|   2.225x| <mark>**1.000x**</mark>|   0.229x| 
+  TIME|  4684.39|  1714.32|  1661.63|  1893.87|  1478.20|  2782.58| <mark>**1271.59**</mark>|   286.49| 
+FACTOR|   3.684x|   1.348x|   1.307x|   1.489x|   1.162x|   2.188x| <mark>**1.000x**</mark>|   0.225x| 
 
-As a solver of `findroot` (the `ModAB` class, driven like the others), instead of through `find_root_mp`, RModAB takes 1504.54 ms on these problems.
+As a solver of `findroot` (the `ModAB` class, driven like the others), instead of through `find_root_mp`, RModAB takes 1437.35 ms on these problems.
 
 #### Notes:  
 
-Last Run on: 26.12.2026  
+Last Run on: 27.12.2026  
 Intel(R) Core(TM) i7-1065G7 CPU @ 1.30GHz  
 Windows 11  
 Python Version: 3.14.11  
