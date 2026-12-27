@@ -469,17 +469,12 @@ def _rational_step(num, a, b, a0, b0, weight):
         den = add(mul(B, add(mul(mul(yb, dya), v), ya0)),
                   mul(A, add(mul(mul(ya, sub(yb0, yb)), u), yb0)))
         # The step in units of the secant step is s, within 0.3 to 1.7
-        if den != zero:
-            s = sub(zero, div(s, den))
-        elif s != zero:
-            s = num.minus_inf if lt(zero, s) else num.inf
-        else:
-            s = num.nan
-        if lt(s, num.s_min):
-            step = mul(step, num.s_min)
-        elif lt(num.s_max, s):
-            step = mul(step, num.s_max)
-        elif not num.is_nan(s):
+        s = sub(zero, div(s, den)) if den != zero else num.nan
+        if num.is_finite(s):
+            if lt(s, num.s_min):
+                s = num.s_min
+            elif lt(num.s_max, s):
+                s = num.s_max
             step = mul(step, s)
     return sub(b[0], step)
 

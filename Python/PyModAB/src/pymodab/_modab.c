@@ -163,7 +163,7 @@ FORCE_INLINE double rational_step(Node a, Node b, Node a0, Node b0, double weigh
         double s = -(B * dya * (1.0 + v) + A * (ya - yb0)) /
                     (B * (yb * dya * v + ya0) +
                      A * (ya * (yb0 - yb) * u + yb0));
-        if (!isnan(s))
+        if (isfinite(s))
             step *= s < 0.3 ? 0.3 : s > 1.7 ? 1.7 : s;
     }
     return b.x - step;

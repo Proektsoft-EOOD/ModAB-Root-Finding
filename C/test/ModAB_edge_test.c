@@ -145,6 +145,9 @@ static void test_helpers(void) {
                                               node(-INFINITY, -0.25), b0, 1.0), 0.25, 1e-15);
     ck_near("rational_step", 8, rational_step(node(0, -0.25), node(1, 0.375), a0, b0, 1.0), 0.25, 1e-15);
     ck_near("rational_step", 9, rational_step(node(1, 0.375), node(0, -0.25), b0, a0, 1.0), 0.25, 1e-15);
+    /* The model has no root: its denominator is 0 and the ratio is infinite. The plain secant */
+    ck("rational_step", 10, rational_step(node(0, -2), node(1, 2), node(-1, -0.25), node(1.5, 16), 1.0), 0.5);
+    ck("rational_step", 11, rational_step(node(0, -2), node(1, 2), node(-0.5, -16), node(2, 0.25), 1.0), 0.5);
 }
 
 static void test_solver(void) {
