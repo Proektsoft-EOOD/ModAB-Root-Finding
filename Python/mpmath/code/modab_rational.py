@@ -24,6 +24,7 @@ the search is repeated with all evaluations at the working precision.
 pymodab has the same code in modab_mp.py.
 """
 import functools
+import math
 import operator
 
 
@@ -664,6 +665,11 @@ def _search(num, f, xa, xb, tol, vary):
     halvings = 0    # margin of the switching test = 2^-halvings
     slow_steps = 0  # steps in a row that lag behind, with the residual dropping 4 times
     fast_steps = 0  # the same, dropping 42 times
+    # The most fast steps: 7 for doubles. A higher precision takes more steps, since the
+    # right digits grow at least 1.618 times per step, even when all points are on one side.
+    max_fast_steps = 7
+    if wprec > 53:
+        max_fast_steps += math.ceil(math.log(wprec/53)/math.log(1.618))
     width = fabs(sub(a[0], b[0]))
     while True:
         if is_ab:
@@ -736,8 +742,8 @@ def _search(num, f, xa, xb, tol, vary):
             threshold = old_width  # What bisection would have reached, times 4
         elif is_ab:
             # Return to bisection if the bracket lags behind, unless the residual
-            # drops 42 times for up to 7 steps, or 4 times for up to 3 steps. A
-            # closing step that lags behind always returns. Each return makes the
+            # drops 42 times for up to max_fast_steps, or 4 times for up to 3 steps.
+            # A closing step that lags behind always returns. Each return makes the
             # next switch stricter.
             if le(width, threshold):
                 slow_steps = fast_steps = 0
@@ -750,7 +756,7 @@ def _search(num, f, xa, xb, tol, vary):
                 if not closing:
                     if lt(mul(ay, num.c42), y_min):
                         fast_steps += 1
-                        keep = fast_steps <= 7
+                        keep = fast_steps <= max_fast_steps
                     if not keep and lt(ldexp(ay, 2), y_min):
                         slow_steps += 1
                         keep = slow_steps <= 3

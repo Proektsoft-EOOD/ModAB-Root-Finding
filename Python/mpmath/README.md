@@ -92,7 +92,7 @@ Every solver is driven as `findroot` drives it, with the same step cap for all (
 | 30 (76) | 8681 | 2591 | 2492 | 2662 | 2392 | 2686 | <mark>**1568**</mark> |
 | 100 (78) | 26856 | 5754 | 5698 | 5794 | 6020 | 6188 | <mark>**3401**</mark> |
 | 300 (78) | 77984 | 14466 | 14409 | 14516 | 12938 | 17651 | <mark>**8217**</mark> |
-| 1000 (77) | 253668 | 44600 | 44817 | 45321 | 38904 | 59620 | <mark>**27034**</mark> |
+| 1000 (77) | 253668 | 44600 | 44817 | 45321 | 38904 | 59620 | <mark>**27017**</mark> |
 
 #### Evaluations relative to RModAB, on the problems all solvers solve
 
@@ -101,7 +101,7 @@ Every solver is driven as `findroot` drives it, with the same step cap for all (
 | 30 | 5.54x | 1.65x | 1.59x | 1.70x | 1.53x | 1.71x | <mark>**1.00x**</mark> |
 | 100 | 7.90x | 1.69x | 1.68x | 1.70x | 1.77x | 1.82x | <mark>**1.00x**</mark> |
 | 300 | 9.49x | 1.76x | 1.75x | 1.77x | 1.57x | 2.15x | <mark>**1.00x**</mark> |
-| 1000 | 9.38x | 1.65x | 1.66x | 1.68x | 1.44x | 2.21x | <mark>**1.00x**</mark> |
+| 1000 | 9.39x | 1.65x | 1.66x | 1.68x | 1.44x | 2.21x | <mark>**1.00x**</mark> |
 
 #### Failed problems, of 101 (f does not change sign within 4·tol of the returned root)
 
@@ -155,11 +155,11 @@ RModAB evaluates `f` at an incremental precision from 51 digits up, and the othe
 | 30 | 3285 | 3285 | 101 of 101 | 0.1203 | 0.0272 | 4.4 |
 | 100 | 8045 | 8045 | 101 of 101 | 0.3177 | 0.0828 | 3.8 |
 | 300 | 21199 | 21199 | 101 of 101 | 0.8491 | 0.2559 | 3.3 |
-| 1000 | 69208 | 69208 | 101 of 101 | 4.7192 | 2.5294 | 1.9 |
+| 1000 | 69191 | 69191 | 101 of 101 | 4.7192 | 2.5294 | 1.9 |
 
 #### Basic ModAB
 
-RModAB takes 3–6 % fewer evaluations than the basic ModAB on all problems, and 7–13 % fewer on those with superlinear convergence. Details: [Benchmark-old-vs-new.md](results/Benchmark-old-vs-new.md).
+RModAB takes 3–6 % fewer evaluations than the basic ModAB on all problems, and 8–13 % fewer on those with superlinear convergence. Details: [Benchmark-old-vs-new.md](results/Benchmark-old-vs-new.md).
 
 #### Notes:
 
@@ -189,7 +189,7 @@ The solver is written once, as a generator over a small set of operations (add, 
 
 `find_root_mp` and the `ModAB` class run the same generator.
 
-**Checks.** The roots and evaluation counts of the 101 problems are the same as in C at 15, 30, 50, 100, 300 and 1000 digits, to the last bit. The only exception is f78 at 1000 digits, on both libraries: it calls `float(x)` near 2^-1074, where the C test functions round twice, as mpmath 1.4 does, but gmpy2 and the development version of mpmath once. Besides, the evaluations of 6,952 runs (these problems, 17 difficult functions and up to 200 random ones, on both libraries, with fixed and with incremental precision) were replayed through the C solver: every point, precision and root is the same. In doubles (mpmath's `fp` context) it takes the same steps as the C# version ([Compare-with-CSharp.md](results/Compare-with-CSharp.md)).
+**Checks.** The roots and evaluation counts of the 101 problems are the same as in C at 15, 30, 50, 100, 300 and 1000 digits, to the last bit. The only exception is f78 at 1000 digits, on both libraries: it calls `float(x)` near 2^-1074, where the C test functions round twice, as mpmath 1.4 does, but gmpy2 and the development version of mpmath once. Besides, the evaluations of 3,703 runs (these problems and 60 random functions, on both libraries, with fixed and with incremental precision) were replayed through the C solver: every point, precision and root is the same. In doubles (mpmath's `fp` context) it takes the same steps as the C# version ([Compare-with-CSharp.md](results/Compare-with-CSharp.md)).
 
 In Python, x/0 raises `ZeroDivisionError` for mpmath numbers, instead of giving infinity as in C, so the divisors that can be zero are checked first.
 

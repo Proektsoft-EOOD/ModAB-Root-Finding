@@ -10,6 +10,8 @@ For roots below 172 bits, f always has the working precision. With a working pre
 
 The mpmath version, [Python/mpmath/code/modab_rational.py](../Python/mpmath/code/modab_rational.py), is a port of this one, for the numbers of mpmath and of gmpy2, also with an incremental precision of f. It evaluates f at the same points and precisions and finds the same roots, to the last bit. The only exception on the 101 test problems is f78 at 1000 digits and more. It calls `float(x)` near 2^-1074, where mpmath 1.4 rounds twice, and so do the test functions here, but the development version of mpmath and gmpy2 round once.
 
+**More fast steps at a higher precision.** When the bracket lags behind, the method goes on for a limited number of steps that reduce |f| more than 42 times (see the fallback check in the [main README](../README.md#-how-it-works)). For doubles, the limit is 7. Here it is 7 + ⌈log(p/53)/log(1.618)⌉ for a working precision of p bits, which is 16 at 1000 digits and 18 at 3000. More digits take more steps, and if all new points fall on one side of the root, the order is 1.618 and the bracket does not shrink until the end. With a limit of 7, such a search would be interrupted by a bisection step just before it converges.
+
 **The step stays in the bracket.** It is measured from the end with the smaller residual towards the other end, and is at most 0.85 of the width. So the exact point is within the bracket, and rounding it to nearest cannot pass an end of the bracket. The solver still checks that the step is inside, and bisects if it is not (for example, when a residual is infinite).
 
 ### 🛠️ Usage
@@ -82,8 +84,8 @@ To use the solver elsewhere, compile `src/modab_mpfr.c` with your code, with `in
 | 30 | 3285 | 101 / 0 / 0 | 3285 | 0.008 | 0.120 |
 | 100 | 8045 | 101 / 0 / 0 | 8045 | 0.025 | 0.318 |
 | 300 | 21199 | 101 / 0 / 0 | 21199 | 0.101 | 0.849 |
-| 1000 | 69244 | 101 / 0 / 0 | 69208 | 1.11 | 4.72 |
-| 3000 | 206374 | 101 / 0 / 0 | 206347 | 20.9 | 40.5 |
+| 1000 | 69227 | 101 / 0 / 0 | 69191 | 1.11 | 4.72 |
+| 3000 | 206347 | 101 / 0 / 0 | 206320 | 20.9 | 40.5 |
 
 mpmath is `find_root_mp` of [modab_rational.py](../Python/mpmath/code/modab_rational.py). The times are wall time, best of three or more runs, and include evaluating f. They vary between sessions, by up to 10 % at 1000 digits and more below that. The mpmath times are from another session, with one run at 3000 digits. As the precision grows, the elementary functions in f take most of the time. MPFR rounds them correctly, which costs more than mpmath's versions. These evaluation counts are totals over all 101 problems; the tables in [Python/mpmath/README.md](../Python/mpmath/README.md) count only the problems that every solver solves.
 
@@ -104,7 +106,7 @@ Evaluations on the 101 problems with no step limit (`-m 1000000`), and the ratio
 | 30 | 3285 | 6264 (1.91×) | 6330 (1.93×) ¹ |
 | 100 | 8045 | 17151 (2.13×) | 16846 (2.09×) |
 | 300 | 21199 | 47894 (2.26×) | 48872 (2.31×) |
-| 1000 | 69244 | 155284 (2.24×) | 159299 (2.30×) |
+| 1000 | 69227 | 155284 (2.24×) | 159299 (2.30×) |
 
 ¹ mpmath's Brent fails f27 at 15 and 30 digits, in Python as well. That function expands (P − 3)⁴ in powers, so it rounds to exactly 0 near the root. At 15 digits a step divides by zero; at 30 digits it stops at a point where f is 0 by cancellation, and after rounding to 30 digits f does not change sign there.
 
@@ -131,7 +133,7 @@ In the Anderson-Björck phase, f gets 6 bits for each bit by which the residuals
 | Factor | 3 | 4 | 5 | 6 | 7 | One precision |
 |:---|---:|---:|---:|---:|---:|---:|
 | 1000 digits, 74 problems | 1.70 | 1.77 | 1.81 | 1.87 | 1.87 | 1.87 |
-| 3000 digits, 57 problems | 1.66 | 1.75 | 1.80 | 1.87 | 1.87 | 1.87 |
+| 3000 digits, 56 problems | 1.67 | 1.75 | 1.81 | 1.87 | 1.87 | 1.87 |
 
 They are the problems with at least 5 steps to measure at 1000 digits. For 3000 digits, only those with the typical pattern of sides, LLR or LRR.
 

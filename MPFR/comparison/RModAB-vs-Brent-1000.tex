@@ -74,13 +74,13 @@ thinned evenly for drawing; the numbers use every point.
 
 \medskip\textbf{Summary.}\par\smallskip
 \begin{tabular}{lrrr}\toprule & RModAB & Brent & Brent / RModAB\\\midrule
-Evaluations, all 101 & 69244 & 155284 & 2.24\\
-Evaluations, the 90 problems without a triple root & 35820 & 48810 & 1.36\\
+Evaluations, all 101 & 69227 & 155284 & 2.24\\
+Evaluations, the 90 problems without a triple root & 35803 & 48810 & 1.36\\
 Evaluations, the 11 problems with a triple root & 33424 & 106474 & 3.19\\
-Geometric mean of the per-problem ratio & & & 1.42\\
-Median order ($\ge 3$ values of $q_k$) & 1.845 (74) & 1.688 (70) & \\
+Geometric mean of the per-problem ratio & & & 1.43\\
+Median order ($\ge 3$ values of $q_k$) & 1.845 (74) & 1.688 (71) & \\
 \bottomrule\end{tabular}
-\par\medskip Brent takes fewer evaluations than RModAB on 12 problems, the same number on 5 and more on 84. It needs more steps than the default limit on 11 problems (f24, f25, f26, f28, f43, f44, f45, f72, f73, f74, f83): all have a triple root, where Brent's interpolation converges only linearly, while RModAB detects the flat residuals and bisects.
+\par\medskip Brent takes fewer evaluations than RModAB on 11 problems, the same number on 6 and more on 84. It needs more steps than the default limit on 11 problems (f24, f25, f26, f28, f43, f44, f45, f72, f73, f74, f83): all have a triple root, where Brent's interpolation converges only linearly, while RModAB detects the flat residuals and bisects.
 \section*{Per problem}
 {\small\setlength{\tabcolsep}{4pt}
 \begin{longtable}{@{}l p{7.0cm} rrr rr@{}}
@@ -98,9 +98,9 @@ f07 & \texttt{2 * x * exp(-10) + 1 - 2 * exp(-10 * x)} on [0, 1] & 16 & 20 & 1.2
 f08 & \texttt{2 * x * exp(-20) + 1 - 2 * exp(-20 * x)} on [0, 1] & 18 & 21 & 1.17 & 1.892 (7) & 1.762 (10)\\
 f09 & \texttt{(1 + (1 - 5)**2) * x**2 - (1 - 5 * x)**2} on [0, 1] & 16 & 17 & 1.06 & 1.877 (8) & 1.660 (11)\\
 f10 & \texttt{(1 + (1 - 10)**2) * x**2 - (1 - 10 * x)**2} on [0, 1] & 18 & 18 & 1.00 & 1.612 (10) & 1.651 (11)\\
-f11 & \texttt{(1 + (1 - 20)**2) * x**2 - (1 - 20 * x)**2} on [0, 1] & 20 & 17 & 0.85 & 1.598 (11) & 1.732 (10)\\
+f11 & \texttt{(1 + (1 - 20)**2) * x**2 - (1 - 20 * x)**2} on [0, 1] & 19 & 17 & 0.89 & 1.598 (11) & 1.732 (10)\\
 f12 & \texttt{x**2 - (1 - x)**5} on [0, 1] & 16 & 18 & 1.12 & 1.895 (8) & 1.622 (11)\\
-f13 & \texttt{x**2 - (1 - x)**10} on [0, 1] & 21 & 19 & 0.90 & 1.612 (10) & 1.600 (12)\\
+f13 & \texttt{x**2 - (1 - x)**10} on [0, 1] & 20 & 19 & 0.95 & 1.612 (10) & 1.600 (12)\\
 f14 & \texttt{x**2 - (1 - x)**20} on [0, 1] & 18 & 21 & 1.17 & 1.857 (8) & 1.623 (11)\\
 f15 & \texttt{(1 + (1 - 5)**4) * x - (1 - 5 * x)**4} on [0, 1] & 14 & 16 & 1.14 & 1.943 (7) & 1.655 (9)\\
 f16 & \texttt{(1 + (1 - 10)**4) * x - (1 - 10 * x)**4} on [0, 1] & 17 & 15 & 0.88 & 1.586 (9) & 1.637 (8)\\
@@ -179,7 +179,7 @@ f82 & \texttt{202 * x - 2 * floor((2 * x + 1e-2) / 2e-2) - 0.1} on [-1, 1] & 10 
 f83 & \texttt{(202 * x - 2 * floor((2 * x + 1e-2) / 2e-2) - 0.1)**3} on [-1, 1] & 3337 & 10112\textsuperscript{\dag} & 3.03 & — & 13.833 (1)\\
 \addlinespace
 \multicolumn{7}{@{}l}{\textit{SciML benchmark suite}}\\[1pt]
-f84 & \texttt{(x - 1) * (x - 2) * (x - 3) * (x - 4) * (x - 5) - 0.05} on [0.5, 5.5] & 32 & 17 & 0.53 & 1.840 (7) & 2.000 (1)\\
+f84 & \texttt{(x - 1) * (x - 2) * (x - 3) * (x - 4) * (x - 5) - 0.05} on [0.5, 5.5] & 17 & 17 & 1.00 & 1.563 (10) & 1.948 (11)\\
 f85 & \texttt{sin(x) - 0.5 * x - 0.3} on [-10.0, 10.0] & 20 & 20 & 1.00 & 1.934 (9) & 1.816 (11)\\
 f86 & \texttt{exp(x) - 1 - x - x * x / 2 - 0.005} on [-2.0, 2.0] & 19 & 24 & 1.26 & 1.871 (8) & 1.781 (10)\\
 f87 & \texttt{1 / (x - 0.5) - 2 - 0.05} on [0.6, 2.0] & 12 & 20 & 1.67 & 1.000 (1) & 1.686 (11)\\
@@ -482,24 +482,24 @@ f101 & \texttt{-x * x if x < 0 else 7 * x * x} on [-pi, 1] & 3358 & 4811 & 1.43 
 \par\bigskip
 \noindent\begin{minipage}{\textwidth}
 \problemhead{f11}{\texttt{(1 + (1 - 20)**2) * x**2 - (1 - 20 * x)**2}}{[0, 1]}
-\par\smallskip\noindent{\small RModAB: 20 evaluations, order 1.598 (11). \quad Brent: 17 evaluations, order 1.732 (10). \quad Ratio 0.85.}\par\smallskip
+\par\smallskip\noindent{\small RModAB: 19 evaluations, order 1.598 (11). \quad Brent: 17 evaluations, order 1.732 (10). \quad Ratio 0.89.}\par\smallskip
 \begin{tikzpicture}
-\begin{axis}[convplot, xmin=0, xmax=21, ymin=-1074.21, ymax=40.16]
-\fill[floorband] (axis cs:0,-1074.21) rectangle (axis cs:21,-1003.935);
-\draw[tolline] (axis cs:0,-1003.634) -- (axis cs:21,-1003.634);
-\addplot[rmodabline] coordinates {(1,-1.591)[E] (2,-0.011)[E] (3,-0.324)[B] (4,-0.649)[B] (5,-2.185)[I] (6,-4.375)[I] (7,-7.282)[I] (8,-12.413)[I] (9,-20.450)[I] (10,-33.619)[I] (11,-54.824)[I] (12,-89.198)[I] (13,-144.778)[I] (14,-234.732)[I] (15,-380.266)[I] (16,-615.753)[I] (17,-996.774)[I] (18,-0.950)[B] (19,-1009.720)[I] (20,-1003.935)[C]};
+\begin{axis}[convplot, xmin=0, xmax=20, ymin=-1074.21, ymax=40.16]
+\fill[floorband] (axis cs:0,-1074.21) rectangle (axis cs:20,-1003.935);
+\draw[tolline] (axis cs:0,-1003.634) -- (axis cs:20,-1003.634);
+\addplot[rmodabline] coordinates {(1,-1.591)[E] (2,-0.011)[E] (3,-0.324)[B] (4,-0.649)[B] (5,-2.185)[I] (6,-4.375)[I] (7,-7.282)[I] (8,-12.413)[I] (9,-20.450)[I] (10,-33.619)[I] (11,-54.824)[I] (12,-89.198)[I] (13,-144.778)[I] (14,-234.732)[I] (15,-380.266)[I] (16,-615.753)[I] (17,-996.774)[I] (18,-1009.720)[I] (19,-1003.935)[C]};
 \addlegendentry{RModAB}
 \addplot[brentline] coordinates {(1,-1.591)[E] (2,-0.011)[E] (3,-0.324)[B] (4,-1.658)[I] (5,-3.251)[I] (6,-6.202)[I] (7,-9.454)[I] (8,-15.656)[I] (9,-31.012)[I] (10,-46.669)[I] (11,-77.683)[I] (12,-155.065)[I] (13,-232.748)[I] (14,-387.813)[I] (15,-775.326)[I] (16,-1009.720)[I] (17,-1003.935)[C]};
 \addlegendentry{Brent}
-\addplot[rmodabmarks, forget plot] coordinates {(1,-1.591)[E] (2,-0.011)[E] (3,-0.324)[B] (4,-0.649)[B] (5,-2.185)[I] (6,-4.375)[I] (7,-7.282)[I] (8,-12.413)[I] (9,-20.450)[I] (10,-33.619)[I] (11,-54.824)[I] (12,-89.198)[I] (13,-144.778)[I] (14,-234.732)[I] (15,-380.266)[I] (16,-615.753)[I] (17,-996.774)[I] (18,-0.950)[B] (19,-1009.720)[I] (20,-1003.935)[C]};
+\addplot[rmodabmarks, forget plot] coordinates {(1,-1.591)[E] (2,-0.011)[E] (3,-0.324)[B] (4,-0.649)[B] (5,-2.185)[I] (6,-4.375)[I] (7,-7.282)[I] (8,-12.413)[I] (9,-20.450)[I] (10,-33.619)[I] (11,-54.824)[I] (12,-89.198)[I] (13,-144.778)[I] (14,-234.732)[I] (15,-380.266)[I] (16,-615.753)[I] (17,-996.774)[I] (18,-1009.720)[I] (19,-1003.935)[C]};
 \addplot[brentmarks, forget plot] coordinates {(1,-1.591)[E] (2,-0.011)[E] (3,-0.324)[B] (4,-1.658)[I] (5,-3.251)[I] (6,-6.202)[I] (7,-9.454)[I] (8,-15.656)[I] (9,-31.012)[I] (10,-46.669)[I] (11,-77.683)[I] (12,-155.065)[I] (13,-232.748)[I] (14,-387.813)[I] (15,-775.326)[I] (16,-1009.720)[I] (17,-1003.935)[C]};
 \end{axis}
 \end{tikzpicture}\hfill
 \begin{tikzpicture}
-\begin{axis}[orderplot, xmin=0, xmax=21]
-\draw[refline] (axis cs:0,1.618034) -- (axis cs:21,1.618034);
-\draw[refline] (axis cs:0,1.732051) -- (axis cs:21,1.732051);
-\draw[refline] (axis cs:0,1.839287) -- (axis cs:21,1.839287);
+\begin{axis}[orderplot, xmin=0, xmax=20]
+\draw[refline] (axis cs:0,1.618034) -- (axis cs:20,1.618034);
+\draw[refline] (axis cs:0,1.732051) -- (axis cs:20,1.732051);
+\draw[refline] (axis cs:0,1.839287) -- (axis cs:20,1.839287);
 \addplot[rmodabq] coordinates {(6,1.4267) (7,1.3267) (8,1.7651) (9,1.5666) (10,1.6384) (11,1.6104) (12,1.6210) (13,1.6169) (14,1.6185) (15,1.6179) (16,1.6181) (17,1.6180)};
 \draw[rmodabest] (axis cs:6.5,1.5983) -- (axis cs:17.5,1.5983);
 \addplot[brentq] coordinates {(5,1.1947) (6,1.8518) (7,1.1019) (8,1.9076) (9,2.4500) (10,1.0196) (11,1.9808) (12,2.4500) (13,1.0039) (14,1.9961) (15,2.4500)};
@@ -538,24 +538,24 @@ f101 & \texttt{-x * x if x < 0 else 7 * x * x} on [-pi, 1] & 3358 & 4811 & 1.43 
 \par\bigskip
 \noindent\begin{minipage}{\textwidth}
 \problemhead{f13}{\texttt{x**2 - (1 - x)**10}}{[0, 1]}
-\par\smallskip\noindent{\small RModAB: 21 evaluations, order 1.612 (10). \quad Brent: 19 evaluations, order 1.600 (12). \quad Ratio 0.90.}\par\smallskip
+\par\smallskip\noindent{\small RModAB: 20 evaluations, order 1.612 (10). \quad Brent: 19 evaluations, order 1.600 (12). \quad Ratio 0.95.}\par\smallskip
 \begin{tikzpicture}
-\begin{axis}[convplot, xmin=0, xmax=22, ymin=-1074.21, ymax=40.16]
-\fill[floorband] (axis cs:0,-1074.21) rectangle (axis cs:22,-1003.935);
-\draw[tolline] (axis cs:0,-1003.634) -- (axis cs:22,-1003.634);
-\addplot[rmodabline] coordinates {(1,-0.611)[E] (2,-0.122)[E] (3,-0.594)[B] (4,-2.312)[B] (5,-0.920)[B] (6,-1.239)[B] (7,-3.904)[I] (8,-7.009)[I] (9,-11.767)[I] (10,-19.631)[I] (11,-32.254)[I] (12,-52.740)[I] (13,-85.850)[I] (14,-139.446)[I] (15,-226.152)[I] (16,-366.453)[I] (17,-593.461)[I] (18,-960.769)[I] (19,-1008.080)[I] (20,-1.540)[B] (21,-1003.935)[C]};
+\begin{axis}[convplot, xmin=0, xmax=21, ymin=-1074.21, ymax=40.16]
+\fill[floorband] (axis cs:0,-1074.21) rectangle (axis cs:21,-1003.935);
+\draw[tolline] (axis cs:0,-1003.634) -- (axis cs:21,-1003.634);
+\addplot[rmodabline] coordinates {(1,-0.611)[E] (2,-0.122)[E] (3,-0.594)[B] (4,-2.312)[B] (5,-0.920)[B] (6,-1.239)[B] (7,-3.904)[I] (8,-7.009)[I] (9,-11.767)[I] (10,-19.631)[I] (11,-32.254)[I] (12,-52.740)[I] (13,-85.850)[I] (14,-139.446)[I] (15,-226.152)[I] (16,-366.453)[I] (17,-593.461)[I] (18,-960.769)[I] (19,-1008.080)[I] (20,-1003.935)[C]};
 \addlegendentry{RModAB}
 \addplot[brentline] coordinates {(1,-0.611)[E] (2,-0.122)[E] (3,-0.594)[B] (4,-0.913)[I] (5,-2.119)[I] (6,-2.944)[I] (7,-4.603)[I] (8,-7.083)[I] (9,-14.031)[I] (10,-20.650)[I] (11,-34.218)[I] (12,-68.305)[I] (13,-102.059)[I] (14,-169.900)[I] (15,-339.671)[I] (16,-509.107)[I] (17,-848.313)[I] (18,-1007.698)[I] (19,-1003.935)[C]};
 \addlegendentry{Brent}
-\addplot[rmodabmarks, forget plot] coordinates {(1,-0.611)[E] (2,-0.122)[E] (3,-0.594)[B] (4,-2.312)[B] (5,-0.920)[B] (6,-1.239)[B] (7,-3.904)[I] (8,-7.009)[I] (9,-11.767)[I] (10,-19.631)[I] (11,-32.254)[I] (12,-52.740)[I] (13,-85.850)[I] (14,-139.446)[I] (15,-226.152)[I] (16,-366.453)[I] (17,-593.461)[I] (18,-960.769)[I] (19,-1008.080)[I] (20,-1.540)[B] (21,-1003.935)[C]};
+\addplot[rmodabmarks, forget plot] coordinates {(1,-0.611)[E] (2,-0.122)[E] (3,-0.594)[B] (4,-2.312)[B] (5,-0.920)[B] (6,-1.239)[B] (7,-3.904)[I] (8,-7.009)[I] (9,-11.767)[I] (10,-19.631)[I] (11,-32.254)[I] (12,-52.740)[I] (13,-85.850)[I] (14,-139.446)[I] (15,-226.152)[I] (16,-366.453)[I] (17,-593.461)[I] (18,-960.769)[I] (19,-1008.080)[I] (20,-1003.935)[C]};
 \addplot[brentmarks, forget plot] coordinates {(1,-0.611)[E] (2,-0.122)[E] (3,-0.594)[B] (4,-0.913)[I] (5,-2.119)[I] (6,-2.944)[I] (7,-4.603)[I] (8,-7.083)[I] (9,-14.031)[I] (10,-20.650)[I] (11,-34.218)[I] (12,-68.305)[I] (13,-102.059)[I] (14,-169.900)[I] (15,-339.671)[I] (16,-509.107)[I] (17,-848.313)[I] (18,-1007.698)[I] (19,-1003.935)[C]};
 \end{axis}
 \end{tikzpicture}\hfill
 \begin{tikzpicture}
-\begin{axis}[orderplot, xmin=0, xmax=22]
-\draw[refline] (axis cs:0,1.618034) -- (axis cs:22,1.618034);
-\draw[refline] (axis cs:0,1.732051) -- (axis cs:22,1.732051);
-\draw[refline] (axis cs:0,1.839287) -- (axis cs:22,1.839287);
+\begin{axis}[orderplot, xmin=0, xmax=21]
+\draw[refline] (axis cs:0,1.618034) -- (axis cs:21,1.618034);
+\draw[refline] (axis cs:0,1.732051) -- (axis cs:21,1.732051);
+\draw[refline] (axis cs:0,1.839287) -- (axis cs:21,1.839287);
 \addplot[rmodabq] coordinates {(8,1.1649) (9,1.5328) (10,1.6527) (11,1.6051) (12,1.6230) (13,1.6161) (14,1.6188) (15,1.6178) (16,1.6181) (17,1.6180) (18,1.6180)};
 \draw[rmodabest] (axis cs:8.5,1.6118) -- (axis cs:18.5,1.6118);
 \addplot[brentq] coordinates {(5,2.4500) (6,0.6851) (7,2.0090) (8,1.4946) (9,2.4500) (10,0.9526) (11,2.0498) (12,2.4500) (13,0.9902) (14,2.0099) (15,2.4500) (16,0.9980) (17,2.0020)};
@@ -2480,28 +2480,28 @@ f101 & \texttt{-x * x if x < 0 else 7 * x * x} on [-pi, 1] & 3358 & 4811 & 1.43 
 \clearpage\section*{SciML benchmark suite}
 \noindent\begin{minipage}{\textwidth}
 \problemhead{f84}{\texttt{(x - 1) * (x - 2) * (x - 3) * (x - 4) * (x - 5) - 0.05}}{[0.5, 5.5]}
-\par\smallskip\noindent{\small RModAB: 32 evaluations, order 1.840 (7). \quad Brent: 17 evaluations, order 2.000 (1). \quad Ratio 0.53.}\par\smallskip
+\par\smallskip\noindent{\small RModAB: 17 evaluations, order 1.563 (10). \quad Brent: 17 evaluations, order 1.948 (11). \quad Ratio 1.00.}\par\smallskip
 \begin{tikzpicture}
-\begin{axis}[convplot, xmin=0, xmax=33, ymin=-1073.51, ymax=40.81]
-\fill[floorband] (axis cs:0,-1073.51) rectangle (axis cs:33,-1003.236);
-\draw[tolline] (axis cs:0,-1002.935) -- (axis cs:33,-1002.935);
-\addplot[rmodabline] coordinates {(1,0.653)[E] (2,-0.303)[E] (3,0.301)[B] (4,0.301)[I] (5,0.299)[I] (6,0.299)[I] (7,0.299)[I] (8,0.299)[I] (9,0.299)[I] (10,0.299)[I] (11,0.299)[I] (12,0.299)[I] (13,0.299)[I] (14,0.299)[I] (15,0.299)[I] (16,0.299)[I] (17,-0.127)[B] (18,-0.907)[B] (19,-0.728)[B] (20,-1.501)[B] (21,-1.335)[B] (22,-3.960)[I] (23,-7.112)[I] (24,-13.510)[I] (25,-25.372)[I] (26,-46.784)[I] (27,-80.059)[I] (28,-165.203)[I] (29,-305.034)[I] (30,-530.009)[I] (31,-1007.408)[I] (32,-1003.236)[C]};
+\begin{axis}[convplot, xmin=0, xmax=18, ymin=-1073.73, ymax=40.55]
+\fill[floorband] (axis cs:0,-1073.73) rectangle (axis cs:18,-1003.456);
+\draw[tolline] (axis cs:0,-1003.155) -- (axis cs:18,-1003.155);
+\addplot[rmodabline] coordinates {(1,0.400)[E] (2,0.396)[E] (3,-1.903)[B] (4,-2.083)[I] (5,-5.638)[I] (6,-9.143)[I] (7,-16.098)[I] (8,-26.557)[I] (9,-43.971)[I] (10,-71.845)[I] (11,-117.133)[I] (12,-190.295)[I] (13,-308.745)[I] (14,-500.357)[I] (15,-810.419)[I] (16,-1006.974)[I] (17,-1003.456)[C]};
 \addlegendentry{RModAB}
-\addplot[brentline] coordinates {(1,0.653)[E] (2,-0.303)[E] (3,0.301)[I] (4,0.300)[I] (5,0.299)[I] (6,0.299)[I] (7,0.299)[I] (8,0.299)[I] (9,0.299)[I] (10,0.299)[I] (11,0.299)[I] (12,0.299)[I] (13,0.299)[I] (14,0.299)[I] (15,0.299)[I] (16,0.299)[I] (17,0.299)[C]};
+\addplot[brentline] coordinates {(1,0.400)[E] (2,0.396)[E] (3,-2.083)[I] (4,-2.262)[I] (5,-5.267)[I] (6,-8.416)[I] (7,-14.547)[I] (8,-23.827)[I] (9,-39.238)[I] (10,-63.928)[I] (11,-104.030)[I] (12,-168.823)[I] (13,-273.717)[I] (14,-443.404)[I] (15,-717.985)[I] (16,-1006.974)[I] (17,-1003.456)[C]};
 \addlegendentry{Brent}
-\addplot[rmodabmarks, forget plot] coordinates {(1,0.653)[E] (2,-0.303)[E] (3,0.301)[B] (4,0.301)[I] (5,0.299)[I] (6,0.299)[I] (7,0.299)[I] (8,0.299)[I] (9,0.299)[I] (10,0.299)[I] (11,0.299)[I] (12,0.299)[I] (13,0.299)[I] (14,0.299)[I] (15,0.299)[I] (16,0.299)[I] (17,-0.127)[B] (18,-0.907)[B] (19,-0.728)[B] (20,-1.501)[B] (21,-1.335)[B] (22,-3.960)[I] (23,-7.112)[I] (24,-13.510)[I] (25,-25.372)[I] (26,-46.784)[I] (27,-80.059)[I] (28,-165.203)[I] (29,-305.034)[I] (30,-530.009)[I] (31,-1007.408)[I] (32,-1003.236)[C]};
-\addplot[brentmarks, forget plot] coordinates {(1,0.653)[E] (2,-0.303)[E] (3,0.301)[I] (4,0.300)[I] (5,0.299)[I] (6,0.299)[I] (7,0.299)[I] (8,0.299)[I] (9,0.299)[I] (10,0.299)[I] (11,0.299)[I] (12,0.299)[I] (13,0.299)[I] (14,0.299)[I] (15,0.299)[I] (16,0.299)[I] (17,0.299)[C]};
+\addplot[rmodabmarks, forget plot] coordinates {(1,0.400)[E] (2,0.396)[E] (3,-1.903)[B] (4,-2.083)[I] (5,-5.638)[I] (6,-9.143)[I] (7,-16.098)[I] (8,-26.557)[I] (9,-43.971)[I] (10,-71.845)[I] (11,-117.133)[I] (12,-190.295)[I] (13,-308.745)[I] (14,-500.357)[I] (15,-810.419)[I] (16,-1006.974)[I] (17,-1003.456)[C]};
+\addplot[brentmarks, forget plot] coordinates {(1,0.400)[E] (2,0.396)[E] (3,-2.083)[I] (4,-2.262)[I] (5,-5.267)[I] (6,-8.416)[I] (7,-14.547)[I] (8,-23.827)[I] (9,-39.238)[I] (10,-63.928)[I] (11,-104.030)[I] (12,-168.823)[I] (13,-273.717)[I] (14,-443.404)[I] (15,-717.985)[I] (16,-1006.974)[I] (17,-1003.456)[C]};
 \end{axis}
 \end{tikzpicture}\hfill
 \begin{tikzpicture}
-\begin{axis}[orderplot, xmin=0, xmax=33]
-\draw[refline] (axis cs:0,1.618034) -- (axis cs:33,1.618034);
-\draw[refline] (axis cs:0,1.732051) -- (axis cs:33,1.732051);
-\draw[refline] (axis cs:0,1.839287) -- (axis cs:33,1.839287);
-\addplot[rmodabq] coordinates {(5,2.0000) (23,1.2010) (24,2.0300) (25,1.8539) (26,1.8051) (27,1.5540) (28,2.4500) (29,1.6423) (30,1.6089)};
-\draw[rmodabest] (axis cs:23.5,1.8399) -- (axis cs:30.5,1.8399);
-\addplot[brentq] coordinates {(5,2.0000)};
-\draw[brentest] (axis cs:4.5,2.0000) -- (axis cs:5.5,2.0000);
+\begin{axis}[orderplot, xmin=0, xmax=18]
+\draw[refline] (axis cs:0,1.618034) -- (axis cs:18,1.618034);
+\draw[refline] (axis cs:0,1.732051) -- (axis cs:18,1.732051);
+\draw[refline] (axis cs:0,1.839287) -- (axis cs:18,1.839287);
+\addplot[rmodabq] coordinates {(5,2.4500) (6,0.9855) (7,1.9848) (8,1.5038) (9,1.6650) (10,1.6006) (11,1.6248) (12,1.6155) (13,1.6190) (14,1.6177) (15,1.6182)};
+\draw[rmodabest] (axis cs:5.5,1.5633) -- (axis cs:15.5,1.5633);
+\addplot[brentq] coordinates {(4,0.5500) (5,2.4500) (6,1.0475) (7,1.9474) (8,1.5135) (9,1.6607) (10,1.6021) (11,1.6242) (12,1.6157) (13,1.6189) (14,1.6177) (15,1.6182)};
+\draw[brentest] (axis cs:4.5,1.9478) -- (axis cs:15.5,1.9478);
 \end{axis}
 \end{tikzpicture}
 \end{minipage}

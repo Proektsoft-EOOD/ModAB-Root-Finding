@@ -10,13 +10,13 @@ Charts of every problem: [RModAB-vs-Brent-1000.pdf](RModAB-vs-Brent-1000.pdf).
 
 | | RModAB | Brent | Brent / RModAB |
 |---|---:|---:|---:|
-| Evaluations, all 101 | 69244 | 155284 | 2.24 |
-| Evaluations, the 90 problems without a triple root | 35820 | 48810 | 1.36 |
+| Evaluations, all 101 | 69227 | 155284 | 2.24 |
+| Evaluations, the 90 problems without a triple root | 35803 | 48810 | 1.36 |
 | Evaluations, the 11 problems with a triple root | 33424 | 106474 | 3.19 |
-| Geometric mean of the per-problem ratio | | | 1.42 |
-| Median order (problems with 3 or more q values) | 1.845 (74) | 1.688 (70) | |
+| Geometric mean of the per-problem ratio | | | 1.43 |
+| Median order (problems with 3 or more q values) | 1.845 (74) | 1.688 (71) | |
 
-Brent takes fewer evaluations than RModAB on 12 problems, the same number on 5 and more on 84. It needs more steps than the default limit on 11 problems (f24, f25, f26, f28, f43, f44, f45, f72, f73, f74, f83): all have a triple root, where Brent's interpolation converges only linearly, while RModAB detects the flat residuals and bisects.
+Brent takes fewer evaluations than RModAB on 11 problems, the same number on 6 and more on 84. It needs more steps than the default limit on 11 problems (f24, f25, f26, f28, f43, f44, f45, f72, f73, f74, f83): all have a triple root, where Brent's interpolation converges only linearly, while RModAB detects the flat residuals and bisects.
 
 ## Per problem
 
@@ -34,9 +34,9 @@ Brent takes fewer evaluations than RModAB on 12 problems, the same number on 5 a
 | f08 | `2 * x * exp(-20) + 1 - 2 * exp(-20 * x)` | [0, 1] | 18 | 21 | 1.17 | 1.892 (7) | 1.762 (10) |
 | f09 | `(1 + (1 - 5)**2) * x**2 - (1 - 5 * x)**2` | [0, 1] | 16 | 17 | 1.06 | 1.877 (8) | 1.660 (11) |
 | f10 | `(1 + (1 - 10)**2) * x**2 - (1 - 10 * x)**2` | [0, 1] | 18 | 18 | 1.00 | 1.612 (10) | 1.651 (11) |
-| f11 | `(1 + (1 - 20)**2) * x**2 - (1 - 20 * x)**2` | [0, 1] | 20 | 17 | 0.85 | 1.598 (11) | 1.732 (10) |
+| f11 | `(1 + (1 - 20)**2) * x**2 - (1 - 20 * x)**2` | [0, 1] | 19 | 17 | 0.89 | 1.598 (11) | 1.732 (10) |
 | f12 | `x**2 - (1 - x)**5` | [0, 1] | 16 | 18 | 1.12 | 1.895 (8) | 1.622 (11) |
-| f13 | `x**2 - (1 - x)**10` | [0, 1] | 21 | 19 | 0.90 | 1.612 (10) | 1.600 (12) |
+| f13 | `x**2 - (1 - x)**10` | [0, 1] | 20 | 19 | 0.95 | 1.612 (10) | 1.600 (12) |
 | f14 | `x**2 - (1 - x)**20` | [0, 1] | 18 | 21 | 1.17 | 1.857 (8) | 1.623 (11) |
 | f15 | `(1 + (1 - 5)**4) * x - (1 - 5 * x)**4` | [0, 1] | 14 | 16 | 1.14 | 1.943 (7) | 1.655 (9) |
 | f16 | `(1 + (1 - 10)**4) * x - (1 - 10 * x)**4` | [0, 1] | 17 | 15 | 0.88 | 1.586 (9) | 1.637 (8) |
@@ -127,7 +127,7 @@ Brent takes fewer evaluations than RModAB on 12 problems, the same number on 5 a
 
 | | f(x) | [a, b] | RModAB evals | Brent evals | Brent / RModAB | RModAB order | Brent order |
 |---|---|---|---:|---:|---:|---:|---:|
-| f84 | `(x - 1) * (x - 2) * (x - 3) * (x - 4) * (x - 5) - 0.05` | [0.5, 5.5] | 32 | 17 | 0.53 | 1.840 (7) | 2.000 (1) |
+| f84 | `(x - 1) * (x - 2) * (x - 3) * (x - 4) * (x - 5) - 0.05` | [0.5, 5.5] | 17 | 17 | 1.00 | 1.563 (10) | 1.948 (11) |
 | f85 | `sin(x) - 0.5 * x - 0.3` | [-10.0, 10.0] | 20 | 20 | 1.00 | 1.934 (9) | 1.816 (11) |
 | f86 | `exp(x) - 1 - x - x * x / 2 - 0.005` | [-2.0, 2.0] | 19 | 24 | 1.26 | 1.871 (8) | 1.781 (10) |
 | f87 | `1 / (x - 0.5) - 2 - 0.05` | [0.6, 2.0] | 12 | 20 | 1.67 | 1.000 (1) | 1.686 (11) |

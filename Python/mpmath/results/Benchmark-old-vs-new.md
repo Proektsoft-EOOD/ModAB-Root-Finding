@@ -403,11 +403,11 @@ On gmpy2 the root and the evaluations are the same on all 101 problems.
 
 | | problems | old | new | change |
 |---|---|---|---|---|
-| all | 101 | 72049 | 69208 | -3.9 % |
-| superlinear | 80 | 2396 | 2220 | -7.3 % |
+| all | 101 | 72049 | 69191 | -4.0 % |
+| superlinear | 80 | 2396 | 2203 | -8.1 % |
 | bisection-bound | 21 | 69653 | 66988 | -3.8 % |
 
-New better on 72, worse on 15, same on 14. Solved: old 101, new 101. More steps than the default maxsteps: old 22, new 0.
+New better on 73, worse on 12, same on 16. Solved: old 101, new 101. More steps than the default maxsteps: old 22, new 0.
 
 | time, s | old | new | new, gmpy2 |
 |---|---:|---:|---:|
@@ -431,9 +431,9 @@ On gmpy2 the root and the evaluations are the same on all 101 problems.
 | f08 | 21 | 18 | -3 |  |
 | f09 | 17 | 16 | -1 |  |
 | f10 | 18 | 18 | +0 |  |
-| f11 | 19 | 20 | +1 |  |
+| f11 | 19 | 19 | +0 |  |
 | f12 | 19 | 16 | -3 |  |
-| f13 | 20 | 21 | +1 |  |
+| f13 | 20 | 20 | +0 |  |
 | f14 | 21 | 18 | -3 |  |
 | f15 | 18 | 14 | -4 |  |
 | f16 | 16 | 17 | +1 |  |
@@ -504,7 +504,7 @@ On gmpy2 the root and the evaluations are the same on all 101 problems.
 | f81 | 92 | 73 | -19 |  |
 | f82 | 5 | 10 | +5 |  |
 | f83 | 3338 | 3337 | -1 | old > maxsteps |
-| f84 | 27 | 32 | +5 |  |
+| f84 | 27 | 17 | -10 | different roots 5.0020744 / 3.0125024 |
 | f85 | 19 | 20 | +1 |  |
 | f86 | 22 | 19 | -3 |  |
 | f87 | 8 | 12 | +4 |  |

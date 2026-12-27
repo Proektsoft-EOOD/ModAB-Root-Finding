@@ -527,6 +527,10 @@ static int search(mpfr_ptr root, modab_mpfr_func f, void *data,
     long halvings = 0;  /* margin of the switching test = 2^-halvings */
     int slow_steps = 0; /* steps in a row that lag behind, with the residual dropping 4 times */
     int fast_steps = 0; /* the same, dropping 42 times */
+    /* The most fast steps: 7 for doubles. A higher precision takes more steps, since the right
+     * digits grow at least 1.618 times per step, even when all points are on one side. */
+    const int max_fast_steps =
+        wprec > 53 ? 7 + (int)ceil(log((double)wprec / 53) / log(1.618)) : 7;
     for (long i = 1;; ++i) {
         result = c.x;
         if (is_ab)
@@ -607,9 +611,9 @@ static int search(mpfr_ptr root, modab_mpfr_func f, void *data,
             mpfr_abs(threshold, width, RND); /* what bisection would have reached, times 4 */
         } else if (is_ab) {
             /* Return to bisection if the bracket lags behind, unless the residual
-             * drops 42 times for up to 7 steps, or 4 times for up to 3 steps. A
-             * closing step that lags behind always returns. Each return makes the
-             * next switch stricter. */
+             * drops 42 times for up to max_fast_steps, or 4 times for up to 3
+             * steps. A closing step that lags behind always returns. Each return makes
+             * the next switch stricter. */
             mpfr_sub(width, b.x, a.x, RND);
             if (mpfr_cmpabs(width, threshold) <= 0) {
                 slow_steps = fast_steps = 0;
@@ -618,7 +622,7 @@ static int search(mpfr_ptr root, modab_mpfr_func f, void *data,
                 mpfr_srcptr y_min = mpfr_cmpabs(a.y, b0.y) < 0 ? a.y : b0.y;
                 if (closing ||
                     !((mpfr_mul_ui(t[0], b.y, 42, RND), mpfr_cmpabs(t[0], y_min) < 0 &&
-                       ++fast_steps <= 7) ||
+                       ++fast_steps <= max_fast_steps) ||
                       (mpfr_mul_2ui(t[0], b.y, 2, RND), mpfr_cmpabs(t[0], y_min) < 0 &&
                        ++slow_steps <= 3))) {
                     is_ab = false;

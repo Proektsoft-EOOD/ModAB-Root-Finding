@@ -865,6 +865,9 @@ function search(f, x1, x2, prec, isFull, record, calls) {
   let halvings = 0;  // margin of the switching test = 2^-halvings
   let slowSteps = 0; // steps in a row that lag behind, with the residual dropping 4 times
   let fastSteps = 0; // the same, dropping 42 times
+  // The most fast steps: 7 for doubles. A higher precision takes more steps, since the right
+  // digits grow at least 1.618 times per step, even when all points are on one side.
+  const maxFastSteps = wprec > 53 ? 7 + Math.ceil(Math.log(wprec / 53) / Math.log(1.618)) : 7;
   for (k = 1; ; ++k) {
     result = c.x;
     let kind = 'bisect';
@@ -937,7 +940,7 @@ function search(f, x1, x2, prec, isFull, record, calls) {
       B.mpfr_abs(threshold, width, RND); // what bisection would have reached, times 4
     } else if (isAB) {
       // Return to bisection if the bracket lags behind, unless the residual drops
-      // 42 times for up to 7 steps, or 4 times for up to 3 steps. A closing step
+      // 42 times for up to maxFastSteps, or 4 times for up to 3 steps. A closing step
       // that lags behind always returns. Each return makes the next switch stricter.
       B.mpfr_sub(width, b.x, a.x, RND);
       if (B.mpfr_cmpabs(width, threshold) <= 0) {
@@ -945,7 +948,7 @@ function search(f, x1, x2, prec, isFull, record, calls) {
       } else {
         // The smaller residual of the bracket before this step. Its ends are now a and b0.
         const yMin = B.mpfr_cmpabs(a.y, b0.y) < 0 ? a.y : b0.y;
-        const isFast = () => { B.mpfr_mul_ui(t[0], b.y, 42, RND); return B.mpfr_cmpabs(t[0], yMin) < 0 && ++fastSteps <= 7; };
+        const isFast = () => { B.mpfr_mul_ui(t[0], b.y, 42, RND); return B.mpfr_cmpabs(t[0], yMin) < 0 && ++fastSteps <= maxFastSteps; };
         const isSlow = () => { B.mpfr_mul_2ui(t[0], b.y, 2, RND); return B.mpfr_cmpabs(t[0], yMin) < 0 && ++slowSteps <= 3; };
         if (closing || !(isFast() || isSlow())) {
           isAB = false;

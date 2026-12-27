@@ -172,7 +172,7 @@ It takes the same steps, with the same roundings, so it gives the same evaluatio
 | 30 | 3285 | 0.120 | 0.027 | 4.4 |
 | 100 | 8045 | 0.318 | 0.083 | 3.8 |
 | 300 | 21199 | 0.849 | 0.256 | 3.3 |
-| 1000 | 69208 | 4.719 | 2.529 | 1.9 |
+| 1000 | 69191 | 4.719 | 2.529 | 1.9 |
 
 What is different:
 - `f` must use the functions of gmpy2. A result of an mpmath function raises `TypeError`, but `math.cos(x)` returns a `float`, with only 53 bits, as it does with mpmath.
