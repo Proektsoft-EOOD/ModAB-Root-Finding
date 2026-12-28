@@ -6,10 +6,14 @@ import numpy as np
 # IEEE-strict optimization flags per compiler. No fast-math: the solver relies on
 # NaN/inf semantics, and reassociation changes the iterates. No -march=native: the
 # binary must run on other CPUs. No FMA contraction, so results match other builds.
+# CYTHON_INLINE is what Cython puts for `cdef inline`. The plain keyword leaves the helpers of
+# the solver as calls (3 % slower on the benchmark, 7 % when f is a builtin), so it is forced.
+GCC_ARGS = ['-O3', '-ffp-contract=off',
+            '-DCYTHON_INLINE=inline __attribute__((always_inline))']
 COMPILE_ARGS = {
-    'msvc': ['/O2', '/fp:precise'],
-    'unix': ['-O3', '-ffp-contract=off'],     # GCC and Clang
-    'mingw32': ['-O3', '-ffp-contract=off'],
+    'msvc': ['/O2', '/fp:precise', '/DCYTHON_INLINE=__forceinline'],
+    'unix': GCC_ARGS,     # GCC and Clang
+    'mingw32': GCC_ARGS,
 }
 
 

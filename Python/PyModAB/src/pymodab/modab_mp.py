@@ -747,15 +747,13 @@ def _search(num, f, xa, xb, tol, vary):
                 y_min, y_b0, ay = fabs(a[1]), fabs(b0[1]), fabs(y)
                 if lt(y_b0, y_min):
                     y_min = y_b0
-                keep = False
-                if not closing:
-                    if lt(mul(ay, num.c42), y_min):
-                        fast_steps += 1
-                        keep = fast_steps <= max_fast_steps
-                    if not keep and lt(ldexp(ay, 2), y_min):
-                        slow_steps += 1
-                        keep = slow_steps <= 3
-                if not keep:
+                if (not closing and lt(mul(ay, num.c42), y_min)
+                        and fast_steps < max_fast_steps):
+                    fast_steps += 1
+                elif (not closing and lt(ldexp(ay, 2), y_min)
+                        and slow_steps < 3):
+                    slow_steps += 1
+                else:
                     is_ab = False
                     weight = None
                     halvings += 1

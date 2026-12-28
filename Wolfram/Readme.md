@@ -2,7 +2,11 @@
 
 The rational Modified Anderson-Björck method (RModAB) ported to the Wolfram Language, and benchmarked against the methods of Mathematica's built-in `FindRoot` on the 101 test problems of [ModAB_test.py](../Python/Native/ModAB_test.py).
 
-RModAB finds all 101 roots with **1845** function evaluations. `FindRoot` with Brent's method, which is also what `FindRoot` picks by itself for a bracket, needs **4130** and fails on 2 problems. On the 99 problems that both solve, Brent needs **2.32×** as many evaluations as RModAB. The non-bracketing methods of `FindRoot` (Secant, Newton, AffineCovariantNewton) fail on 23 to 31 problems.
+RModAB finds all 101 roots with **1846** function evaluations. `FindRoot` with Brent's method, which is also what `FindRoot` picks by itself for a bracket, needs **4133** and fails on 2 problems. On the 99 problems that both solve, Brent needs **2.33×** as many evaluations as RModAB. The non-bracketing methods of `FindRoot` (Secant, Newton, AffineCovariantNewton) fail on 23 to 31 problems.
+
+### 📕 The method
+
+RModAB starts with bisection and switches to interpolation when the function is close enough to linear within the bracket. The new point is then the root of a rational model through the two ends of the bracket and the points dropped last on each side. If the bracket does not shrink fast enough, the method returns to bisection. The order of convergence at a simple root is typically 1.870 per evaluation. See [How it works](../README.md#-how-it-works) in the main README.
 
 ### 📁 Files
 
@@ -31,7 +35,7 @@ RModAB[Exp[#] &, 0, 1, "Target" -> 2, "XTolerance" -> 1*^-10]
 | `"YTolerance"` | `0.` | stop when \|f(x) − y\| ≤ ytol·max(\|y\|, 1) |
 | `"MaxIterations"` | `200` | |
 
-To run the benchmark: `wolframscript -file Benchmark.wl`, or evaluate `Benchmark.wl` in a notebook in this folder. Without a local Mathematica, the free Basic plan of the [Wolfram Cloud](https://www.wolframcloud.com) runs it too: evaluate the three files in a cloud notebook, in this order.
+To run the benchmark: `wolframscript -file Benchmark.wl`, or evaluate `Benchmark.wl` in a notebook in this folder. Without a local Mathematica, the free Basic plan of the [Wolfram Cloud](https://www.wolframcloud.com) runs it too. The plan does not allow file uploads, so paste the code of the three files into a cloud notebook, in this order, without the two `Get` lines of `Benchmark.wl`.
 
 ### ⏱ Benchmark results
 
@@ -49,10 +53,10 @@ FindRoot runs with `AccuracyGoal -> 14`, `PrecisionGoal -> 14` and `MaxIteration
 
 | | <mark>**RModAB**</mark> | Brent* |  Secant | Newton | ACNewton |
 |---|---:|---:|---:|---:|---:|
-| All 101 problems | <mark>**1845**</mark> | 4130 | 21928 | 25241 | 10304 |
-| The 99 problems RModAB and Brent both solve | <mark>**1749**</mark> | 4066 | 20922 | 23579 | 8501 |
-| The 56 problems all methods solve | <mark>**554**</mark> | 689 | 1289 | 1305 | 2694 |
-| Relative to RModAB, on those 56 | <mark>**1.00×**</mark> | 1.24× | 2.33× | 2.36× | 4.86× |
+| All 101 problems | <mark>**1846**</mark> | 4133 | 21880 | 25250 | 10314 |
+| The 99 problems RModAB and Brent both solve | <mark>**1750**</mark> | 4069 | 20874 | 23588 | 8511 |
+| The 56 problems all methods solve | <mark>**554**</mark> | 692 | 1241 | 1314 | 2704 |
+| Relative to RModAB, on those 56 | <mark>**1.00×**</mark> | 1.25× | 2.24× | 2.37× | 4.88× |
 
 *Automatic
 
@@ -71,20 +75,20 @@ Each column compares RModAB with one method, on the problems that both solve. Th
 | | Brent | Secant | Newton | ACNewton |
 |---|---:|---:|---:|---:|
 | Problems that both solve | 99 | 71 | 69 | 77 |
-| Evaluations, RModAB | <mark>**1749**</mark> | <mark>**1125**</mark> | <mark>**772**</mark> | <mark>**1205**</mark> |
-| Evaluations, respective method | 4066 | 3226 | 2272 | 4389 |
-| Method relative to RModAB | 2.32× | 2.87× | 2.94× | 3.64× |
-| Average per problem, RModAB | <mark>**17.67**</mark> | <mark>**15.85**</mark> | <mark>**11.19**</mark> | <mark>**15.65**</mark> |
-| Average per problem, method | 41.07 | 45.44 | 32.93 | 57.00 |
-| RModAB needs fewer | 79 | 71 | 67 | 65 |
-| Same | 9 | 0 | 0 | 3 |
-| Method needs fewer | 11 | 0 | 2 | 9 |
+| Evaluations, RModAB | <mark>**1750**</mark> | <mark>**1125**</mark> | <mark>**772**</mark> | <mark>**1205**</mark> |
+| Evaluations, FindRoot method | 4069 | 3178 | 2281 | 4399 |
+| FindRoot method relative to RModAB | 2.33× | 2.82× | 2.95× | 3.65× |
+| Average per problem, RModAB | <mark>**17.68**</mark> | <mark>**15.85**</mark> | <mark>**11.19**</mark> | <mark>**15.65**</mark> |
+| Average per problem, FindRoot method | 41.10 | 44.76 | 33.06 | 57.13 |
+| RModAB needs fewer | 78 | 71 | 68 | 65 |
+| Same | 10 | 0 | 0 | 4 |
+| Method needs fewer | 11 | 0 | 1 | 8 |
 
 #### Observations
 
 * **`Automatic` is Brent.** Given two starting values that bracket a root of a real function, `FindRoot` uses Brent's method: the counts and results of the two columns are the same on all 101 problems.
-* **RModAB vs Brent, per problem.** Of the 99 problems both solve, RModAB needs fewer evaluations on 79, the same on 9, and more on 11, by 1 to 2 except f36 (55 vs 48): f13, f16–f19, f34–f36, f42, f82 and f85.
-* **Where Brent is slow:** multiple roots (f24–f26, f28: 122–140 evaluations vs 46–49; f43–f45, roots at 0: 128–138 vs 50), flat cubics (f72–f74: 142–145 vs 50) and step functions (f79: 108 vs 14; f81: 56 vs 13). On f78 and f101, whose roots are at 0, Brent hits the cap of 500 iterations (501 evaluations), where RModAB needs 9 and 56: the tolerance of FindRoot appears to be relative near 0.
+* **RModAB vs Brent, per problem.** Of the 99 problems both solve, RModAB needs fewer evaluations on 78, the same on 10, and more on 11, by 1 to 2 except f36 (55 vs 48): f13, f16–f19, f34–f36, f42, f82 and f85.
+* **Where Brent is slow:** multiple roots (f24–f26, f28: 122–140 evaluations vs 46–49; f43–f45, roots at 0: 128–138 vs 50), flat cubics (f72–f74: 142–145 vs 50) and step functions (f79: 108 vs 14; f81: 56 vs 10). On f78 and f101, whose roots are at 0, Brent hits the cap of 500 iterations (501 evaluations), where RModAB needs 9 and 56: the tolerance of FindRoot appears to be relative near 0.
 * **Where Brent fails:** f40 (it returns a point that is not within the tolerance of the sign change at the pole x = 2/3) and f100 (f(0) = −∞ at the end of the bracket, which FindRoot does not accept).
 * **The non-bracketing methods** are not guaranteed to converge, and they don't here. Secant runs into the iteration cap (about 1000 evaluations) on 17 problems and finds roots outside the bracket on 7. Newton and AffineCovariantNewton cannot start on the step functions and on x<sup>n</sup> − 0.001 (zero derivative at the midpoint 0), and Newton runs out of iterations on every multiple root.
 
@@ -92,20 +96,22 @@ The evaluations of every method on every problem are in [Benchmark results.md](B
 
 ### 🔧 The port
 
-`RModAB.wl` follows `ModAB.py` line by line in machine doubles: the switching bisection, the Anderson-Björck phase with the 4-point rational step (3-point while one side has no dropped endpoint, the A&B secant across an inflection), the 0.7·d clamp, the closing step, the plateau test, the halving margin and the residual-progress fallback (42×, or 4× for at most 3 steps).
+`RModAB.wl` follows `ModAB.py` line by line in machine doubles: the switching bisection, the 4-point rational step with the Anderson-Björck weight of the retained end (3-point while one side has no dropped point, the secant across an inflection), its limits of 0.3 and 1.7 secant steps, the closing step, the halving margin and the residual-progress fallback (42× for at most 7 steps, or 4× for at most 3).
 
 Two things are particular to the Wolfram Language:
 
 * **Comparisons.** `Equal`, `Less` and the other comparisons treat machine reals that differ in the last few bits as equal. The solver, and the benchmark inside f, set ``Internal`$EqualTolerance`` to 0, so that every comparison is the IEEE one, as in C# and Python.
-* **NaN and infinity.** A missing dropped endpoint is `Indeterminate` (NaN in Python), and every test on it is wrapped in `TrueQ` or `NumberQ`, so that a comparison with NaN is false, as in IEEE arithmetic. An infinite f (f100) is `DirectedInfinity`, which the same safeguards as in C# handle.
+* **NaN and infinity.** The dropped points start at `±Infinity`, for which the ratios of distances are 0, as in Python. NaN is `Indeterminate`, and every test on a value that can be NaN is wrapped in `TrueQ` or `NumberQ`, so that a comparison with NaN is false, as in IEEE arithmetic. An infinite f (f100) is `DirectedInfinity`, which the same safeguards as in C# handle.
 
-**Check against the other languages.** RModAB.wl takes 1845 evaluations on the 101 problems, against 1846 for `ModAB.py` and 1844 for C#. It takes the same number on 92 problems, and one more or one fewer on 9 (f15, f18, f21, f23, f50, f88, f90, f93, f99). All 9 involve `Power`, `Exp`, `Sin` or `Log`, and the difference is in the last bit of f(x), not in the solver. For example, the Wolfram Language computes x<sup>5</sup> by repeated squaring, where Python calls `pow`. With powers computed by repeated squaring, `ModAB.py` gives the Wolfram counts on f15, f50, f93 and f99. Every problem built from exact operations and steps (f38–f40, f76–f79, f82, f101, …) takes the same count as in Python.
+**Check against the other languages.** In the Wolfram Language, `RModAB.wl` finds all 101 roots with 1846 evaluations, against 1844 for `ModAB.py`. It takes the same number on 95 problems, and one more or one fewer on 6 (f15, f18, f50, f90, f93, f99). The difference is in the last bit of f(x), not in the solver. The Wolfram Language computes x<sup>5</sup> by repeated squaring, where Python calls `pow`, and it sorts the terms of a sum. With powers computed by repeated squaring, `ModAB.py` gives the Wolfram counts on f15, f18, f50, f93 and f99, and with the terms added in the Wolfram order, on f90. Every problem built from exact operations and steps (f38–f40, f76–f79, f82, f101, …) takes the same count as in Python.
+
+In [Mathics](https://mathics.org) 10.0.1, an open-source implementation of the language, `RModAB.wl` finds all 101 roots with 1854 evaluations (with f80 on [-1, 1], not on [-1, 0.9] as in the tables above), and takes one more or one fewer than `ModAB.py` on 8 problems (f6, f8, f18, f21, f22, f42, f67, f90). On 240 random brackets with a step function and a cubic, it takes 4634 evaluations against 4632 for `ModAB.py` and returns NaN in the same cases. Mathics ignores ``Internal`$EqualTolerance``, so it was patched to compare machine reals exactly for this check.
 
 **Time** is not compared. `RModAB.wl` is top-level Wolfram Language code, while FindRoot runs compiled code in the kernel, so the timings would measure the language, not the methods.
 
 #### Notes:
 
-Last run on: 20.12.2026  
+Last run on: 26.12.2026  
 Wolfram Cloud, Basic plan  
 Wolfram Language 15.0.1 (Linux-x86-64), machine precision  
-RModAB: `RModAB.wl`, port of `Python/Native/ModAB.py` (commit ac97fff)
+RModAB: `RModAB.wl` from this repository, port of `Python/Native/ModAB.py`

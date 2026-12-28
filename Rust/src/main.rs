@@ -186,7 +186,7 @@ fn all_problems() -> Vec<Problem> {
     }, -1.0, 1.0));
     v.push(make("f78", |x| x * x / 4.0 + (x / 2.0).ceil() - 0.5, -1.0, 1.0));
     v.push(make("f79", |x| (10.0 * x - 1.0).ceil() + 0.5, -1.0, 1.0));
-    v.push(make("f80", |x| x + (x * 1e6).sin() / 10.0 + 1e-3, -1.0, 1.0));
+    v.push(make("f80", |x| x + (x * 1e6).sin() / 10.0 + 1e-3, -1.0, 0.9));
     v.push(make("f81", |x| {
         if x > -1.0 { 1.0 + (1.0 / (x + 1.0)).sin() } else { -1.0 }
     }, -1.0, 1.0));

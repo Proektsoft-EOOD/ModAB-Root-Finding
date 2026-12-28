@@ -1,4 +1,6 @@
-﻿namespace Proektsoft.Root
+﻿using System.Runtime.CompilerServices;
+
+namespace Proektsoft.Root
 {
     // This class provides methods for solving the equation f(x) = 0 numerically.
     // All methods are of bracketing type. They require a continuous function and
@@ -39,6 +41,7 @@
             return f(x);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static bool SameSign(double x, double y) =>
             (x < 0.0 && y < 0.0) ||
             (x > 0.0 && y > 0.0);

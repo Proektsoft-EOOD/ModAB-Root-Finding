@@ -2,26 +2,25 @@
 
 An interactive block scheme (flowchart) of the Rational ModAB bracketing
 root-finding method, drawn from `C#/Root/Solvers/RModAB.cs`
-in [ModAB-Root-Finding](https://github.com/Proektsoft-EOOD/ModAB-Root-Finding)
-(commit 703cd03).
+in [ModAB-Root-Finding](https://github.com/Proektsoft-EOOD/ModAB-Root-Finding).
 
 The page opens on an overview of six blocks inside the main iteration loop:
 
-* Interpolation
-* Convergence check
-* Switching check
-* A&B step
-* Bisection step
-* Fallback check
+* Interpolation: the midpoint, or the root of a rational model
+* Closing step: moves a point that falls within eps/2 of an end of the bracket
+* Evaluation
+* Switching test: is the function close enough to linear?
+* Bracket update, with the Anderson–Björck weight
+* Fallback check: return to bisection if the bracket lags behind
+
+In the diagram, b is the point evaluated last and a is the opposite end of the
+bracket. a₀ and b₀ are the points dropped last beyond them, at infinity until they
+exist. Only a has a weight.
 
 Click a block marked ⊕ to unfold it into its detailed flowchart. Click a
-frame's title bar (⊖) to fold it back. Some blocks have nested parts that unfold
-one level deeper:
-
-* Interpolation: CurvatureChangesSign, RationalStep4 (the 4-point rational
-  model, used once an endpoint has been dropped on each side), RationalStep
-  (the 3-point model, used until then), SafeSecant and the closing step.
-* A&B step: the left and right endpoint updates.
+frame's title bar (⊖) to fold it back. The Interpolation block has nested parts:
+RationalStep, and inside it the secant step, the curvature test and the rational
+model with the limits of the step (0.3 to 1.7 of the secant step).
 
 The toolbar unfolds or folds everything at once, switches between fit-to-width
 and actual size, and downloads the current view as an SVG file. The page
@@ -57,7 +56,8 @@ All the content is in the `diagram data` section of the script in `index.html`:
   block whose `child` is a diagram of its own.
 * `e(from, side, to, side, label, route)` adds an arrow. Each node sits in a
   grid cell, and the layout is computed from the measured text, so nodes need
-  no coordinates.
+  no coordinates. `route` is only for lines that go around other nodes: `bus`
+  (right side of the frame), `sideL` (left side), `sideR` and `loopL`.
 
 In the labels, `x_1` and `x_{min}` are subscripts and `k^2` and `2^{−n}` are
 superscripts.

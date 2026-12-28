@@ -3,47 +3,56 @@
 An interactive animation of the Rational ModAB bracketing root-finding method.
 The algorithm is a line-by-line JavaScript port of `Python/Native/ModAB.py`
 in [ModAB-Root-Finding](https://github.com/Proektsoft-EOOD/ModAB-Root-Finding).
+In the page, b is the end of the bracket evaluated last and a is the opposite end.
+a₀ and b₀ are the points dropped last beyond a and b.
+
 For each function and interval, the page runs the method to convergence and then
 plays every step inside every iteration:
 
-* **Bisection:** the midpoint, the chord value yₘ, the evaluation of f(x₃) and
+* **Bisection:** the midpoint x, the chord value yₘ, the evaluation of f(x) and
   the linearity test. The test's tolerance is drawn as a band around yₘ. If
-  f(x₃) falls inside the band, the method switches to A&B.
+  f(x) falls inside the band, the method switches to A&B.
 * **A&B:**
-  * the A&B-corrected ordinates, drawn next to the true residuals
-  * the A&B secant point xₛ and the curvature test on the dropped endpoints x_l and x_r
-  * the rational model and its root r. Once an endpoint has been dropped on each
-    side, this is the 4-point model g(x) = (x − r)/(p·x² + q·x + s) through the
-    A&B-corrected bracket and both dropped endpoints (x_l, f_l), (x_r, f_r), with
-    their true residuals. Until then it is the 3-point model
-    g(x) = (x − r)/(p·x + q) through the bracket and the endpoint dropped last.
-    The log names the step "Rational 4-pt" or "Rational 3-pt".
-  * the safeguard window xₛ ± 0.7·d, with the clamp animated when r falls outside it
-  * the closing step, when it applies
-  * the bracket update
-  * the A&B correction, as a step of its own when the same endpoint is replaced
-    twice in a row: the kept ordinate shrinks by m = 1 − y₃/y_moved (or 0.5),
-    and the secant pivots so that its zero moves from "xₛ before" to "next xₛ",
-    towards the far endpoint. With the rational step, x₃ usually lands on
-    alternating sides of the root, so corrections are rare on smooth problems:
-    f01 and f05 have none. f51, f64, f78, f79, f81 and f84 show several.
-  * the threshold check, and the fallback to bisection when it fails
+  * the weight w of a, drawn as the ordinate w·f(a) next to the residual f(a).
+    The latest point b never has a weight.
+  * the A&B secant point xₛ. The step is measured from the end with the smaller
+    ordinate.
+  * the curvature test on a₀ and b₀. If the curvature changes sign, the plain
+    A&B secant is used.
+  * the rational model g(x) = (x − r)/(p·x² + q·x + s) through a, b, a₀ and b₀,
+    and its root r. A side that has no dropped point yet takes it at infinity,
+    which gives p = 0 and a model through 3 points. The log names the step
+    "Rational 4-pt" or "Rational 3-pt".
+  * the limits of the step, 0.3 to 1.7 of the secant step. A step outside them is
+    moved to the nearer limit ("limited" in the log).
+  * the closing step, if x falls within half the tolerance of a or b
+  * the bracket update: x becomes b. If f(x) has the sign of f(a), the old b
+    becomes a and the old a is dropped. Otherwise a is retained.
+  * the A&B weight, as a step of its own when a is retained: w is multiplied by
+    m = 1 − f(x)/f(b), or by 0.5 if m ≤ 0, where b is the end before the update.
+    The secant pivots, so that its zero moves from "xₛ before" to "next xₛ",
+    towards a. In 85 of the 101 test problems, this happens 0 to 3 times. f36, f76,
+    f79, f81 and f100 show it 7 to 19 times.
+  * the threshold check. The method returns to bisection if the bracket lags
+    behind the one that bisection would have reached, unless |f(x)| drops 42 times
+    (up to 7 steps) or 4 times (up to 3 steps). Each return halves the margin of
+    the linearity test.
 
 The view zooms smoothly onto each new bracket, down to widths of about 1e-14,
 and uses offset tick labels at deep zoom. The y-range is set by the bracket
-endpoints' ordinates and widened to fit f(x₃) when the new point falls outside
+endpoints' ordinates and widened to fit f(x) when the new point falls outside
 it. Other points outside the view, such as the dropped endpoints, are shown as
 ▲ markers on the plot edge.
 
-The page also shows the current mode, side, margin and evaluation count, a
-convergence chart (bracket width and |f(x₃)|, log scale) and an iteration log.
-Both fill in as the animation goes: an iteration's log row and its |f(x₃)| dot
-appear when f(x₃) is evaluated, and its bracket width appears when the bracket
+The page also shows the current mode, weight, margin and evaluation count, a
+convergence chart (bracket width and |f(x)|, log scale) and an iteration log.
+Both fill in as the animation goes: an iteration's log row and its |f(x)| dot
+appear when f(x) is evaluated, and its bracket width appears when the bracket
 is updated. Clicking a row in the log replays that iteration.
 
-When the bracket width drops below xtol, the solver returns one more interpolated
-point without evaluating it. The log's last row, "Result" (pale dot), shows
-that x*. Its f(x*) is computed only for display and is not counted as an
+When the bracket is not wider than xtol·max(|x|, 1), the solver returns one more
+interpolated point without evaluating it. The log's last row, "Result" (pale
+dot), shows that x*. Its f(x*) is computed only for display and is not counted as an
 evaluation. This matters after a closing step: the closing step deliberately
 lands xtol/2 past the root to close the bracket, so its residual can be larger
 than the previous step's, while the returned x* is closer to the root.
@@ -65,15 +74,13 @@ The expression syntax has:
 * the functions `sin cos tan asin acos atan sinh cosh tanh exp ln log log10
   log2 sqrt cbrt abs sign floor ceil min max pow atan2 hypot`
 
-The port matches `ModAB.py` exactly. f01 isn't compared, because its bracket
-differs (see above). Of the other 100 problems, 95 give the same root and
-evaluation count as the Python version. f14, f30, f58, f68 and f100 end one or
-two units in the last place away, and f68 takes one more evaluation. The reason
-is the math library: the browser's `pow`, `exp`, `atan` and `cbrt` round the
-last bit differently from the C library's for about 10% of arguments, and that
-is enough to change the path of those runs. On 300 random rational functions
-built only from + − × ÷, which round identically in both languages, every root
-and evaluation count matches, including 991 4-point steps.
+The solver evaluates f at the same points as `ModAB.py`, bit for bit. This was
+checked by replaying the 101 test problems with the brackets of the test file
+(1844 evaluations) and 4000 other cases: shifted brackets, flat roots, very large
+and very small function values, and tolerances down to 0. The page calculates f
+with the browser's math functions, which can round the last bit differently from
+Python's. In Chrome 156, all 101 problems of the page still give the same root and
+evaluation count as in Python.
 
 ## Controls
 

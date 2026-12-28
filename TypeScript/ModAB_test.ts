@@ -100,7 +100,7 @@ const problems2: Problem[] = [
     { name: "f77", f: (x) => x !== 1 / 21 ? 1 / (21 * x - 1) : 0, a: -1, b: 1 },
     { name: "f78", f: (x) => x * x / 4 + Math.ceil(x / 2) - 0.5, a: -1, b: 1 },
     { name: "f79", f: (x) => Math.ceil(10 * x - 1) + 0.5, a: -1, b: 1 },
-    { name: "f80", f: (x) => x + Math.sin(x * 1e6) / 10 + 1e-3, a: -1, b: 1 },
+    { name: "f80", f: (x) => x + Math.sin(x * 1e6) / 10 + 1e-3, a: -1, b: 0.9 },
     { name: "f81", f: (x) => x > -1 ? 1 + Math.sin(1 / (x + 1)) : -1, a: -1, b: 1 },
     { name: "f82", f: (x) => 202 * x - 2 * Math.floor((2 * x + 1e-2) / 2e-2) - 0.1, a: -1, b: 1 },
     { name: "f83", f: (x) => (202 * x - 2 * Math.floor((2 * x + 1e-2) / 2e-2) - 0.1) ** 3, a: -1, b: 1 },

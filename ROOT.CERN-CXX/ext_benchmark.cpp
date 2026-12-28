@@ -157,7 +157,7 @@ std::vector<Problem> build_problems() {
     add("f77", [](double x) { return (x != 1.0 / 21) ? 1.0 / (21 * x - 1) : 0.0; }, -1, 1);
     add("f78", [](double x) { return x * x / 4.0 + std::ceil(x / 2.0) - 0.5; }, -1, 1);
     add("f79", [](double x) { return std::ceil(10 * x - 1) + 0.5; }, -1, 1);
-    add("f80", [](double x) { return x + std::sin(x * 1e6) / 10.0 + 1e-3; }, -1, 1);
+    add("f80", [](double x) { return x + std::sin(x * 1e6) / 10.0 + 1e-3; }, -1, 0.9);
     add("f81", [](double x) { return (x > -1) ? 1 + std::sin(1.0 / (x + 1)) : -1.0; }, -1, 1);
     add("f82", [](double x) { return 202 * x - 2 * std::floor((2 * x + 1e-2) / (2e-2)) - 0.1; }, -1, 1);
     add("f83", [](double x) { return std::pow(202 * x - 2 * std::floor((2 * x + 1e-2) / (2e-2)) - 0.1, 3); }, -1, 1);

@@ -80,155 +80,143 @@ const CAT = {
   ret:  {f:'#f3f4f6', s:'#8a93a0'}
 };
 
-// ---------- diagram data (after C#/Root/Solvers/RModAB.cs, commit 703cd03) ----------
+// ---------- diagram data (after C#/Root/Solvers/RModAB.cs) ----------
 const n = (id, t, r, c, lines, cat = 'gen', o = {}) => ({id, t, r, c, lines, cat, ...o});
 const blk = (id, shape, r, c, cat, title, notes, child, o = {}) => ({id, t:'block', shape, r, c, cat, title, notes, child, ...o});
 const e = (a, as, b, bs, label = null, route = null) => ({a, as, b, bs, label, route});
 
-const CCS = {entry:'c_w', exits:{e:'c_d', s:'c_d'}, nodes:[
-  n('c_w','proc',0,0,['dy = y_2 − y_1,    w = x_2 − x_1'],'ab'),
-  n('c_p','proc',1,0,['p_l = dy·(x_1 − x_l) − (y_1 − y_l)·w','p_r = (y_r − y_2)·w − dy·(x_r − x_2)'],'ab'),
-  n('c_d','dec',2,0,['p_l and p_r of opposite signs ?','(false if x_l or x_r is NaN)'],'ab')],
- edges:[e('c_w','s','c_p','n'), e('c_p','s','c_d','n')]};
+const SEC = {entry:'s_1', exits:{s:'s_j'}, nodes:[
+  n('s_1','proc',0,0,['w = x_a − x_b,    k = 1/(f_a − f_b),    g_b = f_b·k','step = w·g_b'],'ab'),
+  n('s_d','dec',1,0,['g_b is a normal number ?'],'ab'),
+  n('s_r','proc',2,1,['f_a − f_b overflows:    halve f_a and f_b first','     (if f_a is infinite: NaN, for bisection)','f_a − f_b is subnormal:    step = w·(f_b/(f_a − f_b))','f_b·k underflows:    step = (w·k)·f_b'],'safe',{align:'start'}),
+  n('s_j','join',3,0,[])],
+ edges:[e('s_1','s','s_d','n'), e('s_d','s','s_j','n','yes'), e('s_d','e','s_r','n','no'), e('s_r','s','s_j','n')]};
 
-const RAT = {entry:'r_p', exits:{s:'r_j'}, nodes:[
-  n('r_p','proc',0,0,['(x_p, y_p) = (x_l, y_l) if lastMoved = LEFT,','otherwise (x_r, y_r)      (the only dropped endpoint)'],'ab'),
-  n('r_k','proc',1,0,['k = 1/f_2'],'ab'),
-  n('r_d1','dec',2,0,['k finite ?'],'ab'),
-  n('r_q','proc',3,0,['q_1 = f_1·k,    q_p = y_p·k,    c = 1 − q_1','w = x_2 − x_1,    u = x_p − x_1','t = w·u·q_1(q_p − 1) / [w(q_p − q_1) − u·q_p·c]'],'ab'),
-  n('r_d2','dec',4,0,['t finite ?'],'ab'),
-  n('r_cl','proc',5,0,['Clamp within 0.7·d of the A&B secant point','lim = 0.7·w·min(|q_1|, 1),    dev = t·c + w·q_1','if |dev| > lim:    t = (sign(dev)·lim − w·q_1) / c'],'ab',{bold:1}),
-  n('r_x','proc',6,0,['x_3 = min(x_1 + t, x_2)'],'ab'),
-  n('r_sec','proc',6,1,['x_3 = SafeSecant(x_1, f_1, x_2, f_2)'],'ab'),
-  n('r_j','join',7,0,[])],
- edges:[e('r_p','s','r_k','n'), e('r_k','s','r_d1','n'), e('r_d1','s','r_q','n','yes'), e('r_d1','e','r_sec','n','no'),
-  e('r_q','s','r_d2','n'), e('r_d2','s','r_cl','n','yes'), e('r_d2','e','r_sec','n','no'),
-  e('r_cl','s','r_x','n'), e('r_x','s','r_j','n'), e('r_sec','s','r_j','n')]};
+const CURV = {entry:'c_1', exits:{e:'c_d', s:'c_d'}, nodes:[
+  n('c_1','proc',0,0,['u = w/(x_b − x_{b0}),    v = w/(x_{a0} − x_a)','(0 for a point at infinity)'],'ab'),
+  n('c_2','proc',1,0,['dy = y_a − y_b','d_b = dy − (y_b − y_{b0})·u','d_a = (y_{a0} − y_a)·v − dy'],'ab'),
+  n('c_d','dec',2,0,['u = 0  or  v = 0  or','d_a and d_b of the same sign ?'],'ab')],
+ edges:[e('c_1','s','c_2','n'), e('c_2','s','c_d','n')]};
 
-const SEC = {entry:'s_1', exits:{s:'s_1'}, nodes:[
-  n('s_1','proc',0,0,['s = |f_1| + |f_2|','x_3 = (|f_2|/s)·x_1 + (|f_1|/s)·x_2','if s is 0 or NaN, or |f_1| or |f_2| is infinite:   midpoint','if s overflows:   halve |f_1| and |f_2| first','result clamped to [x_1, x_2]'],'ab',{align:'start'})],
- edges:[]};
+const MODEL = {entry:'m_1', exits:{s:'m_j'}, nodes:[
+  n('m_1','proc',0,0,['Model  f(x) = (x − r) / (p·x^2 + q·x + s)','through (x_a, f_a), (x_b, f_b), a_0 and b_0','(p = 0 if one of a_0 and b_0 is at infinity)'],'ab'),
+  n('m_2','proc',1,0,['g_a = f_a·k,    g_{a0} = y_{a0}·k,    g_{b0} = y_{b0}·k','A = g_{a0}·u·(1 + v),    B = g_{b0}·v·(1 + u)'],'ab'),
+  n('m_3','proc',2,0,['s = −[B·(g_a − g_{a0})·(1 + v) + A·(g_a − g_{b0})] /','[B·(g_b·(g_a − g_{a0})·v + g_{a0}) + A·(g_a·(g_{b0} − g_b)·u + g_{b0})]'],'ab'),
+  n('m_d','dec',3,0,['s is NaN or infinite ?'],'ab'),
+  n('m_4','proc',4,0,['Limits of the step','step = step·clamp(s, 0.3, 1.7)'],'safe',{bold:1}),
+  n('m_j','join',5,0,[])],
+ edges:[e('m_1','s','m_2','n'), e('m_2','s','m_3','n'), e('m_3','s','m_d','n'), e('m_d','s','m_4','n','no'),
+  e('m_d','e','m_j','n','yes','bus'), e('m_4','s','m_j','n')]};
 
-const CLOSE = {entry:'k_e', exits:{s:'k_j'}, nodes:[
-  n('k_e','proc',0,0,['eps = aTol + rTol·|x_3|,    h = eps/2'],'safe'),
-  n('k_L','dec',1,0,['lastMoved = LEFT ?'],'safe'),
-  n('k_A','dec',2,0,['x_3 − x_1 < h and','x_1 + h < x_2 ?'],'safe'),
-  n('k_pA','proc',2,1,['x_3 = x_1 + h'],'safe'),
-  n('k_B','dec',2,2,['x_2 − x_3 < h and','x_2 − h > x_1 ?'],'safe'),
-  n('k_pB','proc',3,2,['x_3 = x_2 − h'],'safe'),
-  n('k_j','join',4,0,[])],
- edges:[e('k_e','s','k_L','n'), e('k_L','s','k_A','n','yes'), e('k_L','e','k_B','n','no'),
-  e('k_A','e','k_pA','w','yes'), e('k_A','s','k_j','n','no'), e('k_pA','s','k_j','n'),
-  e('k_B','s','k_pB','n','yes'), e('k_B','e','k_j','n','no','bus'), e('k_pB','s','k_j','n')]};
+const RAT = {entry:'r_f', exits:{s:'r_x'}, nodes:[
+  n('r_f','proc',0,0,['f_a = weight·y_a,    f_b = y_b'],'ab'),
+  n('r_d','dec',1,0,['|f_a| < |f_b| ?'],'ab'),
+  n('r_sw','proc',2,1,['Swap a and b, a_0 and b_0, f_a and f_b','(measure from the end with the smaller ordinate)'],'ab'),
+  n('r_j1','join',3,0,[]),
+  blk('r_sec','proc',4,0,'ab','Secant step',['step = (x_a − x_b)·f_b / (f_a − f_b)'],SEC),
+  blk('r_c','dec',5,0,'ab','Curvature test',['one point at infinity, or curvature','of the same sign on both sides ?'],CURV),
+  blk('r_m','proc',6,0,'ab','Rational model',['through a, b, a_0 and b_0:','step = 0.3 to 1.7 of the secant step'],MODEL),
+  n('r_j2','join',7,0,[]),
+  n('r_x','proc',8,0,['x_s = x_b − step'],'ab')],
+ edges:[e('r_f','s','r_d','n'), e('r_d','s','r_j1','n','no'), e('r_d','e','r_sw','n','yes'), e('r_sw','s','r_j1','n'),
+  e('r_j1','s','r_sec','n'), e('r_sec','s','r_c','n'), e('r_c','s','r_m','n','yes'), e('r_c','e','r_j2','n','no: secant step','bus'),
+  e('r_m','s','r_j2','n'), e('r_j2','s','r_x','n')]};
 
-const RAT4 = {entry:'q_m', exits:{s:'q_j'}, nodes:[
-  n('q_m','proc',0,0,['Model  f(x) = (x − r) / (p·x^2 + q·x + s)','through p_1, p_2, (x_l, y_l) and (x_r, y_r)'],'ab'),
-  n('q_k','proc',1,0,['k = 1/f_2'],'ab'),
-  n('q_d1','dec',2,0,['k finite ?'],'ab'),
-  n('q_q','proc',3,0,['q_1 = f_1·k,    q_l = y_l·k,    q_r = y_r·k,    c = 1 − q_1','w = x_2 − x_1,    u = (x_1 − x_l)/w,    v = (x_r − x_2)/w'],'ab'),
-  n('q_abc','proc',4,0,['A = q_r·(q_l·c·u + q_l − q_1)','B = q_l·(q_1·(1 − q_r) + q_r·c·v)','C = q_1·(q_l·(1 − q_r)·(1 + u) + q_r·(1 − q_l)·v)','t = w·C·u·(1 + v) / [B·u·(1 + u) + A·v·(1 + v)]'],'ab'),
-  n('q_d2','dec',5,0,['t finite ?'],'ab'),
-  n('q_cl','proc',6,0,['Clamp within 0.7·d of the A&B secant point','lim = 0.7·w·min(|q_1|, 1),    dev = t·c + w·q_1','if |dev| > lim:    t = (sign(dev)·lim − w·q_1) / c'],'ab',{bold:1}),
-  n('q_x','proc',7,0,['x_3 = min(x_1 + t, x_2)'],'ab'),
-  n('q_sec','proc',7,1,['x_3 = SafeSecant(x_1, f_1, x_2, f_2)'],'ab'),
-  n('q_j','join',8,0,[])],
- edges:[e('q_m','s','q_k','n'), e('q_k','s','q_d1','n'), e('q_d1','s','q_q','n','yes'), e('q_d1','e','q_sec','n','no'),
-  e('q_q','s','q_abc','n'), e('q_abc','s','q_d2','n'), e('q_d2','s','q_cl','n','yes'), e('q_d2','e','q_sec','n','no'),
-  e('q_cl','s','q_x','n'), e('q_x','s','q_j','n'), e('q_sec','s','q_j','n')]};
-
-const INTERP = {entry:'i_mode', exits:{s:'i_j'}, nodes:[
+const INTERP = {entry:'i_mode', exits:{s:'i_eps'}, nodes:[
   n('i_mode','dec',0,0,['Anderson–Björck mode','(isAB) ?']),
-  blk('i_ccs','dec',1,1,'ab','CurvatureChangesSign',['curvature changes sign','within the bracket ?'],CCS),
-  n('i_both','dec',2,1,['x_l and x_r both known ?','(an endpoint dropped on each side)'],'ab'),
-  blk('i_sec','proc',2,3,'ab','SafeSecant',['x_3 = (|f_2|·x_1 + |f_1|·x_2) / (|f_1| + |f_2|)'],SEC),
-  n('i_mid','proc',3,0,['x_3 = SafeMidpoint(p_1, p_2)','= 0.5·x_1 + 0.5·x_2','eps = aTol + rTol·|x_3|'],'bis'),
-  blk('i_rat4','proc',3,1,'ab','RationalStep4',['4-point rational model through p_1, p_2','and the endpoints dropped on both sides'],RAT4),
-  blk('i_rat','proc',3,2,'ab','RationalStep',['3-point rational model through p_1, p_2','and the endpoint dropped last'],RAT),
-  blk('i_close','proc',4,1,'safe','Closing step',['keep x_3 at least eps/2 away','from the endpoint moved last'],CLOSE),
-  n('i_j','join',5,0,[])],
- edges:[e('i_mode','s','i_mid','n','no'), e('i_mode','e','i_ccs','n','yes'), e('i_ccs','e','i_sec','n','yes'),
-  e('i_ccs','s','i_both','n','no'), e('i_both','s','i_rat4','n','yes'), e('i_both','e','i_rat','n','no'),
-  e('i_rat4','s','i_close','n'), e('i_rat','s','i_close','n'), e('i_sec','s','i_close','n'),
-  e('i_mid','s','i_j','n'), e('i_close','s','i_j','n')]};
+  blk('i_rat','proc',1,1,'ab','RationalStep',['3- or 4-point rational model through a, b','and the points dropped last beyond them'],RAT),
+  n('i_in','dec',2,1,['x_s within the bracket ?','(no: overflow, underflow or NaN)'],'safe'),
+  n('i_mid','proc',3,0,['Midpoint','x = 0.5·x_a + 0.5·x_b'],'bis',{bold:1}),
+  n('i_x','proc',3,1,['x = x_s'],'ab'),
+  n('i_j','join',4,0,[]),
+  n('i_eps','proc',5,0,['eps = aTol + rTol·|x|,    width = |x_a − x_b|'])],
+ edges:[e('i_mode','s','i_mid','n','no'), e('i_mode','e','i_rat','n','yes'), e('i_rat','s','i_in','n'),
+  e('i_in','w','i_mid','n','no'), e('i_in','s','i_x','n','yes'), e('i_mid','s','i_j','n'), e('i_x','s','i_j','n'), e('i_j','s','i_eps','n')]};
 
-const CONV = {entry:'v_d1', exits:{e:'v_j', s:'v_d3'}, nodes:[
-  n('v_d1','dec',0,0,['dx ≤ eps ?']),
-  n('v_y','proc',1,0,['y_3 = y_1 if x_3 = x_1,    y_2 if x_3 = x_2,','otherwise y_3 = F(x_3)']),
-  n('v_d2','dec',2,0,['y_3 = 0 ?']),
-  n('v_j','join',2,1,[]),
-  n('v_d3','dec',3,0,['y_3 is NaN ?']),
-  n('v_nan','ret',3,1,['return NaN','(Invalid)'],'ret')],
- edges:[e('v_d1','e','v_j','n','yes'), e('v_d1','s','v_y','n','no'), e('v_y','s','v_d2','n'),
-  e('v_d2','e','v_j','w','yes'), e('v_d2','s','v_d3','n','no'), e('v_d3','e','v_nan','w','yes')]};
+const CLOSE = {entry:'k_h', exits:{e:'k_e', s:'k_e'}, nodes:[
+  n('k_h','proc',0,0,['h = eps/2,    dx = x_a − x_b','closing = |x − x_a| ≤ h or |x − x_b| ≤ h'],'safe'),
+  n('k_d','dec',1,0,['closing ?'],'safe'),
+  n('k_a','dec',2,0,['|x − x_a| ≤ h ?'],'safe'),
+  n('k_b','proc',3,2,['x = x_b + sign(dx)·h'],'safe'),
+  n('k_u','proc',3,0,['Step of the secant through a and a_0:','u = |x_a − x_{a0}|·|y_a| / (|y_{a0}| − |y_a|)'],'safe'),
+  n('k_l','dec',4,0,['h < u < |dx| − h ?'],'safe'),
+  n('k_s','proc',5,0,['x = x_a − sign(dx)·u'],'safe'),
+  n('k_q','dec',4,1,['x = x_a ?'],'safe'),
+  n('k_t','proc',5,1,['x = x_a − sign(dx)·h'],'safe'),
+  n('k_th','proc',6,0,['threshold = min(threshold, eps)'],'safe'),
+  n('k_j','join',7,0,[]),
+  n('k_n','proc',8,0,['If x is still x_a or x_b (eps/2 is lost to rounding):','take the next number inside the bracket'],'safe'),
+  n('k_j2','join',9,0,[]),
+  n('k_e','dec',10,0,['x = x_a or x = x_b ?'],'safe')],
+ edges:[e('k_h','s','k_d','n'), e('k_d','s','k_a','n','yes'), e('k_d','e','k_j2','n','no','bus'),
+  e('k_a','s','k_u','n','yes'), e('k_a','e','k_b','n','no'), e('k_u','s','k_l','n'), e('k_l','s','k_s','n','yes'), e('k_l','e','k_q','w','no'),
+  e('k_q','s','k_t','n','yes'), e('k_q','e','k_j','n','no','sideR'), e('k_s','s','k_th','n'), e('k_t','s','k_th','n'),
+  e('k_th','s','k_j','n'), e('k_b','s','k_j','n'), e('k_j','s','k_n','n'), e('k_n','s','k_j2','n'), e('k_j2','s','k_e','n')]};
 
-const SWITCH = {entry:'w_0', exits:{e:'w_s', s:'w_d'}, nodes:[
-  n('w_0','proc',0,0,['switching = false','(reset on every iteration;  margin = 1 at start)']),
-  n('w_1','proc',1,0,['dy = y_2 − y_1,    y_m = (y_1 + y_2)/2','r = 1 − |y_m / dy|,    k = r^2'],'bis'),
-  n('w_d','dec',2,0,['dy finite and |y_m − y_3| <','margin·(k·|y_m| + k·|y_3|) ?'],'bis'),
-  n('w_s','proc',2,1,['Switch to A&B','isAB = true,    switching = true','fallbackThreshold = 2·dx','f_1 = y_1,    f_2 = y_2'],'safe',{bold:1})],
- edges:[e('w_0','s','w_1','n'), e('w_1','s','w_d','n'), e('w_d','e','w_s','w','yes')]};
+const EVAL = {entry:'v_y', exits:{e:'v_d', s:'v_n'}, nodes:[
+  n('v_y','proc',0,0,['y = F(x)']),
+  n('v_d','dec',1,0,['y = 0 ?']),
+  n('v_n','dec',2,0,['y is NaN ?']),
+  n('v_r','ret',2,1,['return NaN','(Invalid)'],'ret')],
+ edges:[e('v_y','s','v_d','n'), e('v_d','s','v_n','n','no'), e('v_n','e','v_r','w','yes')]};
 
-const side = (L, o, mine, other, rel) => ({entry:`${L}_d1`, exits:{s:`${L}_up`}, nodes:[
-  n(`${L}_d1`,'dec',0,0,[`sideMoved = ${mine} ?`],'ab'),
-  n(`${L}_d2`,'dec',0,1,['not switching or',`|y_3| ≤ 0.99·|Y_${o}| ?`],'ab'),
-  n(`${L}_sc`,'proc',1,0,[`A&B scaling:   f_${rel} = m·f_${rel}`,`m = GetABFactor(y_3, f_${o})`,`= 1 − y_3/f_${o},   or 0.5 if that is ≤ 0`],'ab',{align:'start'}),
-  n(`${L}_set`,'proc',1,1,[`sideMoved = ${mine}`],'ab'),
-  n(`${L}_d3`,'dec',2,0,[`x_3 ≠ x_${o} ?`],'ab'),
-  n(`${L}_drop`,'proc',2,1,[`(x_${other}, y_${other}) = (x_${o}, y_${o})`,'(drop the old endpoint)'],'ab'),
-  n(`${L}_up`,'proc',3,0,[`p_${o} = p_3,    f_${o} = y_3`,`lastMoved = ${mine}`],'ab')],
- edges:[e(`${L}_d1`,'s',`${L}_sc`,'n','yes'), e(`${L}_d1`,'e',`${L}_d2`,'w','no'), e(`${L}_d2`,'s',`${L}_set`,'n','yes'),
-  e(`${L}_d2`,'e',`${L}_d3`,'n','no','sideR'), e(`${L}_sc`,'s',`${L}_d3`,'n'), e(`${L}_set`,'s',`${L}_d3`,'n'),
-  e(`${L}_d3`,'e',`${L}_drop`,'w','yes'), e(`${L}_d3`,'s',`${L}_up`,'n','no'), e(`${L}_drop`,'s',`${L}_up`,'n')]});
+const SWITCH = {entry:'w_m', exits:{s:'w_j'}, nodes:[
+  n('w_m','dec',0,0,['Anderson–Björck mode','(isAB) ?']),
+  n('w_f','proc',1,1,['switching = false'],'ab'),
+  n('w_1','proc',1,0,['dy = y_b − y_a,    y_m = (y_a + y_b)/2','r = 1 − |y_m / dy|,    k = margin·r^2'],'bis'),
+  n('w_s','proc',2,0,['switching = dy is finite and','|y_m − y| < k·|y_m| + k·|y|'],'bis'),
+  n('w_j','join',3,0,[])],
+ edges:[e('w_m','s','w_1','n','no'), e('w_m','e','w_f','n','yes'), e('w_1','s','w_s','n'), e('w_s','s','w_j','n'), e('w_f','s','w_j','n')]};
 
-const ABSTEP = {entry:'a_0', exits:{s:'a_j'}, nodes:[
-  n('a_0','proc',0,0,['p_3 = (x_3, y_3),    Y_1 = y_1,    Y_2 = y_2','(true residuals before the update)'],'ab',{span:1}),
-  n('a_d','dec',1,0,['sign(y_3) = sign(Y_1) ?'],'ab',{span:1}),
-  blk('a_L','proc',2,0,'ab','Left endpoint moves',['A&B-scale f_2 if the left side moved last;','p_1 = p_3,    f_1 = y_3'],side('l',1,'LEFT','l',2)),
-  blk('a_R','proc',2,1,'ab','Right endpoint moves',['A&B-scale f_1 if the right side moved last;','p_2 = p_3,    f_2 = y_3'],side('q',2,'RIGHT','r',1)),
-  n('a_j','join',3,0,[],'ab',{span:1})],
- edges:[e('a_0','s','a_d','n'), e('a_d','w','a_L','n','yes'), e('a_d','e','a_R','n','no'),
-  e('a_L','s','a_j','n'), e('a_R','s','a_j','n')]};
+const UPDATE = {entry:'u_d', exits:{s:'u_b'}, nodes:[
+  n('u_d','dec',0,0,['sign(y) = sign(y_b) ?'],'ab'),
+  n('u_m','dec',1,0,['isAB ?'],'ab'),
+  n('u_w','proc',2,0,['a is retained: Anderson–Björck','m = 1 − y/y_b,   or 0.5 if that is ≤ 0','weight = weight·m'],'ab',{bold:1}),
+  n('u_j1','join',3,0,[]),
+  n('u_s','proc',4,0,['b_0 = b'],'ab'),
+  n('u_o','proc',4,1,['a_0 = b_0,    b_0 = a,    a = b','weight = 1'],'ab'),
+  n('u_j','join',5,0,[]),
+  n('u_b','proc',6,0,['b = (x, y)'],'ab')],
+ edges:[e('u_d','s','u_m','n','yes'), e('u_d','e','u_o','n','no'), e('u_m','s','u_w','n','yes'), e('u_m','w','u_j1','n','no','sideL'),
+  e('u_w','s','u_j1','n'), e('u_j1','s','u_s','n'), e('u_s','s','u_j','n'), e('u_o','s','u_j','n'), e('u_j','s','u_b','n')]};
 
-const BISSTEP = {entry:'b_d', exits:{s:'b_j'}, nodes:[
-  n('b_d','dec',0,0,['sign(y_3) = sign(y_1) ?'],'bis'),
-  n('b_L','proc',1,0,['(x_l, y_l) = (x_1, y_1)','p_1 = (x_3, y_3),    lastMoved = LEFT'],'bis'),
-  n('b_R','proc',1,1,['(x_r, y_r) = (x_2, y_2)','p_2 = (x_3, y_3),    lastMoved = RIGHT'],'bis'),
-  n('b_j','join',2,0,[])],
- edges:[e('b_d','s','b_L','n','yes'), e('b_d','e','b_R','n','no'), e('b_L','s','b_j','n'), e('b_R','s','b_j','n')]};
-
-const FALLBACK = {entry:'f_dx', exits:{s:'f_h'}, nodes:[
-  n('f_dx','proc',0,0,['dx = x_2 − x_1'],'safe'),
-  n('f_d1','dec',1,0,['dx > fallbackThreshold ?'],'safe'),
-  n('f_r0','proc',1,1,['residualSteps = 0'],'safe'),
-  n('f_ym','proc',2,0,['y_{min} = min(|Y_1|, |Y_2|)'],'safe'),
-  n('f_d2','dec',3,0,['42·|y_3| < y_{min} ?'],'safe'),
-  n('f_d3','dec',4,0,['residualSteps < 3 and','4·|y_3| < y_{min} ?'],'safe'),
-  n('f_r1','proc',4,1,['++residualSteps'],'safe'),
-  n('f_fb','proc',5,0,['Fall back to bisection','isAB = false,    sideMoved = 0','margin = margin/2,    residualSteps = 0'],'safe',{bold:1}),
+const FALLBACK = {entry:'f_d1', exits:{s:'f_h'}, nodes:[
+  n('f_d1','dec',0,0,['|x_b − x_a| ≤ threshold ?'],'safe'),
+  n('f_r0','proc',0,1,['slowSteps = fastSteps = 0'],'safe'),
+  n('f_ym','proc',1,0,['y_{min} = min(|y_a|, |y_{b0}|)','(the ends before this step)'],'safe'),
+  n('f_c','dec',2,0,['closing ?'],'safe'),
+  n('f_d2','dec',3,0,['42·|y| < y_{min} and','++fastSteps ≤ 7 ?'],'safe'),
+  n('f_d3','dec',4,0,['4·|y| < y_{min} and','++slowSteps ≤ 3 ?'],'safe'),
+  n('f_fb','proc',5,0,['Return to bisection','isAB = false,    weight = 1,    margin = margin/2','slowSteps = fastSteps = 0'],'safe',{bold:1}),
   n('f_j','join',6,0,[]),
-  n('f_h','proc',7,0,['fallbackThreshold = fallbackThreshold/2'],'safe')],
- edges:[e('f_dx','s','f_d1','n'), e('f_d1','e','f_r0','w','no'), e('f_d1','s','f_ym','n','yes'), e('f_ym','s','f_d2','n'),
-  e('f_d2','e','f_j','n','yes: fast residual decrease','bus'), e('f_d2','s','f_d3','n','no'), e('f_d3','e','f_r1','w','yes'),
-  e('f_d3','s','f_fb','n','no'), e('f_r0','e','f_j','n',null,'bus'), e('f_r1','e','f_j','n',null,'bus'),
-  e('f_fb','s','f_j','n'), e('f_j','s','f_h','n')]};
+  n('f_h','proc',7,0,['threshold = threshold/2'],'safe')],
+ edges:[e('f_d1','e','f_r0','w','yes'), e('f_d1','s','f_ym','n','no'), e('f_ym','s','f_c','n'), e('f_c','s','f_d2','n','no'),
+  e('f_c','w','f_fb','n','yes','sideL'),
+  e('f_d2','e','f_j','n','yes: stay in A&B','bus'), e('f_d2','s','f_d3','n','no'), e('f_d3','e','f_j','n','yes: stay in A&B','bus'),
+  e('f_d3','s','f_fb','n','no'), e('f_r0','e','f_j','n',null,'bus'), e('f_fb','s','f_j','n'), e('f_j','s','f_h','n')]};
 
 const TOP = {nodes:[
-  n('start','term',0,0,['Start:  bracket [x_1, x_2],  bisection mode'],'term'),
+  n('start','term',0,0,['Start:  a = (x_1, y_1),  b = (x_2, y_2)','bisection mode,  weight = margin = 1'],'term'),
   n('loop','loop',1,0,['for i = 1 … MaxIterations'],'loop'),
-  n('rmax','ret',1,1,['return NaN','(MaxIterationsExceeded)'],'ret'),
-  blk('B1','proc',2,0,'gen','Interpolation',['bisection:  midpoint of [x_1, x_2]','A&B:  3- or 4-point rational step or A&B secant,','then closing step'],INTERP),
-  blk('B2','dec',3,0,'gen','Convergence check',['dx ≤ eps  or  F(x_3) = 0 ?'],CONV),
-  n('rx','ret',3,1,['return x_3'],'ret'),
-  n('mode','dec',4,0,['Anderson–Björck mode','(isAB) ?']),
-  blk('B3','dec',5,0,'bis','Switching check',['F(x_3) close to the chord','through the endpoints ?'],SWITCH),
-  blk('B4','proc',5,2,'ab','A&B step',['replace the endpoint with the sign of F(x_3),','scale the stale ordinate by the A&B factor'],ABSTEP),
-  blk('B5','proc',6,0,'bis','Bisection step',['replace the endpoint with the sign of F(x_3)'],BISSTEP),
-  blk('B6','proc',6,2,'safe','Fallback check',['if the bracket shrinks too slowly,','return to bisection'],FALLBACK),
-  n('next','loop',7,0,['next i'],'loop')],
- edges:[e('start','s','loop','n'), e('loop','e','rmax','w','done'), e('loop','s','B1','n'), e('B1','s','B2','n'),
-  e('B2','e','rx','w','yes'), e('B2','s','mode','n','no'), e('mode','e','B4','n','yes'), e('mode','s','B3','n','no'),
-  e('B3','e','B4','w','yes'), e('B3','s','B5','n','no'), e('B4','s','B6','n'), e('B6','s','next','n'),
-  e('B5','s','next','n'), e('next','w','loop','w',null,'loopL')], snap:[[1, 2, 160]]};
+  n('rmax','ret',1,2,['return x_{max} (the larger of |x_a|, |x_b|)','if its tolerance is met, otherwise','NaN (MaxIterationsExceeded)'],'ret'),
+  blk('B1','proc',2,0,'gen','Interpolation',['bisection:  midpoint of the bracket','A&B:  root of a rational model'],INTERP),
+  n('wd','dec',3,0,['width ≤ eps ?']),
+  n('rx','ret',3,1,['return x'],'ret'),
+  blk('B2','proc',4,0,'safe','Closing step',['if x is within eps/2 of a or b,','move it inside the bracket'],CLOSE),
+  blk('B3','dec',5,0,'gen','Evaluation',['y = F(x) = 0 ?'],EVAL),
+  n('ry','ret',5,1,['return x'],'ret'),
+  blk('B4','proc',6,0,'bis','Switching test',['bisection:  is y close to the chord','through a and b ?'],SWITCH),
+  blk('B5','proc',7,0,'ab','Bracket update',['x becomes b; the weight of a','is reduced if a is retained'],UPDATE),
+  n('sw','dec',8,0,['switching ?']),
+  n('on','proc',8,2,['Switch to A&B','isAB = true,    threshold = width'],'ab',{bold:1}),
+  n('md','dec',9,0,['Anderson–Björck mode','(isAB) ?']),
+  blk('B6','proc',9,1,'safe','Fallback check',['if the bracket lags behind,','return to bisection'],FALLBACK),
+  n('next','loop',10,0,['next i'],'loop')],
+ edges:[e('start','s','loop','n'), e('loop','e','rmax','w','done'), e('loop','s','B1','n'), e('B1','s','wd','n'),
+  e('wd','e','rx','w','yes'), e('wd','s','B2','n','no'), e('B2','e','rmax','s','no numbers left inside'), e('B2','s','B3','n'),
+  e('B3','e','ry','w','yes'), e('B3','s','B4','n','no'), e('B4','s','B5','n'), e('B5','s','sw','n'),
+  e('sw','e','on','w','yes'), e('sw','s','md','n','no'), e('md','e','B6','w','yes'), e('md','s','next','n','no'),
+  e('on','s','next','n'), e('B6','s','next','n'), e('next','w','loop','w',null,'loopL')]};
 
 // ---------- text ----------
 const ctx = document.createElement('canvas').getContext('2d');
@@ -350,6 +338,8 @@ function layout(D) {
     else if (hz && ed.bs === 'n') {
       corridor(b.c, a.r + 1, b.r - 1);
       if (ed.as === 'e') add(a.c, b.c, a.w / 2 + 40); else add(b.c, a.c, a.w / 2 + 30);
+    } else if (ed.as === 'e' && ed.bs === 's') {
+      corridor(b.c, b.r + 1, a.r - 1); add(a.c, b.c, a.w / 2 + 170);
     } else if (ed.as === 'e' && ed.bs === 'w') add(a.c, b.c, a.w / 2 + b.w / 2 + 40);
   }
   const x = [0];
@@ -359,7 +349,7 @@ function layout(D) {
   }
   // Optional alignment: pull column a onto column b when they are already close.
   for (const [a, b, lim] of D.snap || []) if (x[b] - x[a] > 0 && x[b] - x[a] < lim) x[a] = x[b];
-  const padL = D.edges.some(q => q.route === 'loopL') ? 44 : 0;
+  const padL = D.edges.some(q => q.route === 'loopL') ? 44 : D.edges.some(q => q.route === 'sideL') ? 36 : 0;
   const padR = D.edges.some(q => q.route === 'bus') ? 40 : D.edges.some(q => q.route === 'sideR') ? 36 : 0;
   const ry = []; let y = 0;
   for (let r = 0; r < R; r++) { ry[r] = y + rh[r] / 2; y += rh[r] + VG; }
@@ -387,9 +377,10 @@ function anchor(D, nd, sd, ox, oy) {
   return sd === 'n' ? [x, y - nd.h / 2] : sd === 's' ? [x, y + nd.h / 2] : sd === 'e' ? [x + nd.w / 2, y] : [x - nd.w / 2, y];
 }
 function route(A, as, B, bs, type, ox, W) {
+  if (type === 'sideL') { const x = ox + 14; return [A, [x, A[1]], [x, B[1] - 18], [B[0], B[1] - 18], B]; }
   if (type === 'loopL') { const x = ox + 14; return [A, [x, A[1]], [x, B[1]], B]; }
   if (type === 'bus' || type === 'sideR') {
-    const x = type === 'bus' ? ox + W - 14 : A[0] + 24;
+    const x = type === 'bus' ? ox + W - 14 : A[0] + 12;
     return [A, [x, A[1]], [x, B[1] - 18], [B[0], B[1] - 18], B];
   }
   const h = s => s === 'e' || s === 'w';
@@ -476,8 +467,8 @@ function render() {
   svg.innerHTML = `<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#3d4450"/></marker></defs>` +
     `<rect width="${W}" height="${H}" fill="#fff"/>` +
     `<text x="${MX}" y="42" font-size="22" font-weight="700">Rational ModAB (RModAB) — block scheme</text>` +
-    `<text xml:space="preserve" x="${MX}" y="66" font-size="13" fill="#5b6472">${rich('After C#/Root/Solvers/RModAB.cs (commit 703cd03).', 13)}</text>` +
-    `<text xml:space="preserve" x="${MX}" y="86" font-size="13" fill="#5b6472">${rich('p_1 = (x_1, y_1), p_2 = (x_2, y_2): bracket nodes with true residuals;   f_1, f_2: A&B-scaled ordinates;   LEFT = −1, RIGHT = 1.', 13)}</text>` +
+    `<text xml:space="preserve" x="${MX}" y="66" font-size="13" fill="#5b6472">${rich('After C#/Root/Solvers/RModAB.cs.   b = (x_b, y_b): the point evaluated last;   a = (x_a, y_a): the opposite end of the bracket.', 13)}</text>` +
+    `<text xml:space="preserve" x="${MX}" y="86" font-size="13" fill="#5b6472">${rich('a_0, b_0: the points dropped last beyond a and b (at infinity until they exist);   weight: Anderson–Björck weight of a.', 13)}</text>` +
     legend + renderDiagram(TOP, L, ox, MY);
   fresh = null;
 }

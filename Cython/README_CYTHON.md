@@ -23,30 +23,33 @@ root = cymodab.modAB_root(f, 0.0, 2.0)
 print(f"Root: {root}")  # Should be approximately sqrt(2) ≈ 1.414
 ```
 
+## Algorithm
+
+`modAB_root(f, x1, x2, y=0.0, xtol=1e-14, ytol=0.0, maxiter=200)` finds the root of `f(x) = y` with the rational modified Anderson-Björck method (RModAB). It is a port of the reference implementation in `C#/Root/Solvers/RModAB.cs`, and evaluates `f` at exactly the same points as `Python/Native/ModAB.py`.
+
+The method starts with bisection and switches to a rational interpolation through four points when the function is close enough to linear. Its order of convergence is typically 1.870 per evaluation. The full description is in the [main README](../README.md#-how-it-works).
+
 ## Optimizations Applied
 
-1. **C-level types**: All variables use `double` and `int` C types
-2. **IEEE-strict optimization**: Compiled with `/O2 /fp:precise` (MSVC) or `-O3 -ffp-contract=off` (GCC/Clang). Fast-math is not used: the solver relies on NaN/inf semantics, and reassociation changes the iterates
-3. **No Python overhead**:
-   - Uses `libc.math.fabs` instead of Python's `abs()`
-   - Uses `NAN` constant from C math library
-   - Direct C comparisons and arithmetic
-4. **Compiler directives**:
-   - `boundscheck=False`: Disables array bounds checking
-   - `wraparound=False`: Disables negative indexing
-   - `cdivision=True`: Uses C division (faster, no zero-check)
-   - `initializedcheck=False`: Assumes variables are initialized
-5. **Inline functions**: Helper functions (`c_max`, `c_min`, `c_clamp`) are inlined
-6. **Integer bisection flag**: Uses `int` instead of `bool` for better performance
+1. **C-level types**: All variables use C types. The points of the bracket are C structs
+2. **One Python call per evaluation**: `<double>f(x) - y` converts the result of `f` first and subtracts in C. Without the cast, the subtraction is done on Python objects, which allocates two more of them each time
+3. **Forced inlining**: The helpers (`rational_step`, `closing_step`, etc.) are `cdef inline ... noexcept nogil`, and `setup.py` defines `CYTHON_INLINE` so that the compiler has to inline them
+4. **IEEE-strict optimization**: Compiled with `/O2 /fp:precise` (MSVC) or `-O3 -ffp-contract=off` (GCC/Clang). Fast-math is not used: the solver relies on NaN/inf semantics, and reassociation changes the iterates
+5. **C division**: `cdivision=True` skips the check for division by zero. The solver also needs it: a point at infinity makes some of the terms infinite or NaN
+
+Calling `f` through `PyObject_Vectorcall` directly, or keeping the points in separate variables instead of structs, made no measurable difference.
 
 ## Performance
 
-Expected speedup: **10-50x** compared to pure Python, depending on:
-- Function evaluation cost (if `f()` is Python, it will dominate)
-- Number of iterations
-- Compiler optimizations available
+Total for the 101 problems of [RootBenchmark.py](RootBenchmark.py), 200 iterations each, with `f` in Python:
 
-For maximum performance, consider implementing the target function `f()` in Cython as well.
+| | cybrentq | pymodab | **cymodab** |
+|---|---:|---:|---:|
+| Evaluations | 2811 | 1840 | **1844** |
+| Time, ms | 114.5 | 84.2 | **75.1** |
+| Factor | 1.52x | 1.12x | **1.00x** |
+
+The details are in [BenchmarkResults.md](BenchmarkResults.md). Most of the time is spent in calling `f`: for `math.sin` with 8 evaluations, 430 of 605 ns, although it is a builtin. So, there is little left to gain in the solver itself.
 
 ## Annotation
 

@@ -5,12 +5,12 @@ Wall-clock time of the root-fortran solvers over the same problem set as the
 parameter values and brackets. Each method solves every case with the same settings as
 `root_tests`: `atol = 1e-15`, `rtol = 1e-13`, `ftol = 1e-15`, `maxiter = 1000` and
 `bisect_on_failure = .true.`. Every timed run reproduced the evaluation counts of the
-summary table exactly (modab: 2451).
+summary table exactly (modab: 2400).
 
 Times are the sum, over the 223 cases, of the time per call, in µs. For each case all
-20 methods are timed back to back (200 calls each, timed with `system_clock`), so slow
-drift of the CPU clock affects every method alike. Each build was run 5 times,
-interleaved, with 7 passes over the problem set per run: 35 passes per method in total.
+20 methods are timed back to back (100 calls each, timed with `system_clock`), so slow
+drift of the CPU clock affects every method alike. The program was run 5 times, with 7
+passes over the problem set per run: 35 passes per method in total.
 
 * **Median, Mean, StdDev, Min** are taken over the 35 passes.
 * **Rel** is the median time relative to modab.
@@ -20,94 +20,92 @@ interleaved, with 7 passes over the problem set per run: 35 passes per method in
 
 | Method | Evals | Median | Mean | StdDev | Min | Rel | Rel range | ns/eval |
 |---|--:|--:|--:|--:|--:|--:|:-:|--:|
-| chandr | 2634 | 69.1 | 69.6 | 3.7 | 66.4 | 0.96 | 0.95–0.97 | 26.2 |
-| **modab** | **2451** | **71.9** | **72.6** | **3.6** | **69.6** | **1.00** | **1.00–1.00** | **29.3** |
-| brenth | 3167 | 78.6 | 79.5 | 4.6 | 75.5 | 1.09 | 1.08–1.11 | 24.8 |
-| brentq | 3227 | 79.9 | 80.6 | 4.5 | 76.4 | 1.11 | 1.10–1.12 | 24.7 |
-| brent | 3229 | 85.1 | 85.5 | 4.3 | 81.9 | 1.18 | 1.17–1.18 | 26.3 |
-| zhang | 3884 | 87.3 | 88.2 | 4.8 | 83.6 | 1.22 | 1.20–1.25 | 22.5 |
-| ridders | 3489 | 88.4 | 89.4 | 4.9 | 84.6 | 1.23 | 1.22–1.24 | 25.3 |
-| bdqrf | 3503 | 100.5 | 101.8 | 4.6 | 97.3 | 1.40 | 1.38–1.41 | 28.7 |
-| abkk | 5080 | 116.9 | 118.9 | 6.4 | 114.0 | 1.63 | 1.62–1.65 | 23.0 |
-| toms748 | 3482 | 120.7 | 121.5 | 6.2 | 116.2 | 1.68 | 1.66–1.69 | 34.7 |
-| blendtf | 6322 | 125.9 | 128.4 | 13.5 | 120.4 | 1.75 | 1.73–1.77 | 19.9 |
-| illinois | 5319 | 142.9 | 144.6 | 6.6 | 138.2 | 1.99 | 1.97–2.01 | 26.9 |
-| muller | 4371 | 147.4 | 148.4 | 6.9 | 142.4 | 2.05 | 2.03–2.06 | 33.7 |
-| itp | 3925 | 170.6 | 172.8 | 10.8 | 165.9 | 2.37 | 2.36–2.39 | 43.5 |
-| barycentr | 8605 | 172.9 | 175.5 | 10.7 | 168.0 | 2.41 | 2.39–2.42 | 20.1 |
-| pegasus | 5995 | 194.3 | 196.3 | 8.6 | 187.5 | 2.70 | 2.69–2.72 | 32.4 |
-| bisection | 10130 | 214.6 | 216.8 | 12.3 | 205.2 | 2.99 | 2.92–3.03 | 21.2 |
-| A&B | 13968 | 423.7 | 428.8 | 20.0 | 409.7 | 5.90 | 5.84–5.92 | 30.3 |
-| rbp | 24279 | 781.9 | 792.8 | 42.0 | 763.3 | 10.88 | 10.79–10.98 | 32.2 |
-| false pos | 89207 | 2596.3 | 2631.5 | 146.0 | 2538.1 | 36.13 | 35.82–36.44 | 29.1 |
+| chandr | 2634 | 69.5 | 69.7 | 1.2 | 68.0 | 0.92 | 0.92–0.92 | 26.4 |
+| **modab** | **2400** | **75.5** | **75.8** | **1.7** | **73.3** | **1.00** | **1.00–1.00** | **31.5** |
+| brenth | 3167 | 79.3 | 79.5 | 1.4 | 76.8 | 1.05 | 1.04–1.07 | 25.0 |
+| brentq | 3227 | 80.6 | 81.2 | 4.1 | 78.1 | 1.07 | 1.06–1.08 | 25.0 |
+| brent | 3229 | 85.5 | 85.7 | 1.7 | 82.7 | 1.13 | 1.12–1.13 | 26.5 |
+| zhang | 3884 | 87.4 | 87.6 | 1.6 | 85.0 | 1.16 | 1.14–1.17 | 22.5 |
+| ridders | 3489 | 90.2 | 90.3 | 2.4 | 87.0 | 1.19 | 1.19–1.20 | 25.9 |
+| bdqrf | 3503 | 101.8 | 102.0 | 1.7 | 99.6 | 1.35 | 1.33–1.35 | 29.1 |
+| abkk | 5080 | 117.7 | 117.7 | 2.1 | 114.1 | 1.56 | 1.53–1.57 | 23.2 |
+| toms748 | 3482 | 121.6 | 121.4 | 1.5 | 117.1 | 1.61 | 1.60–1.61 | 34.9 |
+| blendtf | 6322 | 126.0 | 126.1 | 2.3 | 122.2 | 1.67 | 1.65–1.68 | 19.9 |
+| illinois | 5319 | 142.2 | 142.4 | 2.6 | 138.3 | 1.88 | 1.86–1.89 | 26.7 |
+| muller | 4371 | 148.5 | 149.0 | 2.5 | 145.0 | 1.97 | 1.95–1.99 | 34.0 |
+| barycentr | 8605 | 173.4 | 173.9 | 2.5 | 169.7 | 2.30 | 2.29–2.33 | 20.1 |
+| itp | 3925 | 174.3 | 174.1 | 3.5 | 166.1 | 2.31 | 2.29–2.32 | 44.4 |
+| pegasus | 5995 | 193.6 | 194.2 | 3.4 | 188.9 | 2.56 | 2.53–2.60 | 32.3 |
+| bisection | 10130 | 216.4 | 216.9 | 3.9 | 208.9 | 2.87 | 2.80–2.92 | 21.4 |
+| A&B | 13968 | 373.5 | 376.6 | 14.4 | 362.2 | 4.94 | 4.85–4.97 | 26.7 |
+| rbp | 24279 | 743.4 | 745.2 | 27.7 | 713.1 | 9.84 | 9.61–9.95 | 30.6 |
+| false pos | 89207 | 2123.7 | 2135.6 | 38.0 | 2091.9 | 28.12 | 28.04–28.27 | 23.8 |
 
-These times are for the solvers themselves, with the call overhead described below
-removed. For this measurement, the bisection fallback in `root_solver%solve` was moved
-into a separate, non-inlined subroutine; all else is the code in `src/root_module.F90`.
-The solvers are allocated and initialised once and called through `solve`.
+The solvers are allocated and initialised once and called through `solver%solve`, with the code
+in `src/root_module.F90` as shipped.
 
-Most methods take 20–35 ns per evaluation, test function included, so the times
-mostly follow the number of evaluations. The 4-point rational step of modab saves 1.9 %
-of its evaluations (2451 against 2498 with the 3-point step), but makes each step dearer:
-29.3 ns per evaluation against 27.4 ns for the 3-point step timed on 08.11.2026 (2522
-evaluations at the time). With these cheap test functions modab
-is now 4 % slower than chandrupatla (Rel 0.96 for chandr), where it was 2 % faster (1.02).
-Methods with a costlier iteration (`toms748`, `itp`, `muller`) need more time per
-evaluation.
+Most methods take 20–35 ns per evaluation, test function included, so the times mostly follow the
+number of evaluations. modab needs 9 % fewer evaluations than Chandrupatla (2400 against 2634), but
+each costs 31.5 ns against 26.4 ns, so with these cheap test functions it is 8 % slower (Rel 0.92
+for chandr). Methods with a costlier iteration (`toms748`, `itp`, `muller`) need more time per evaluation.
+
+The previous version of modab (2451 evaluations, commit `cee47dd`), built with the same compiler and
+with the same call overhead removed, took 73.8 µs, 2 % less than the current one. The current version
+returns the better end of the converged bracket instead of evaluating one more point, and rejects
+brackets with no change of sign when `f(ax)*f(bx)` underflows.
 
 ### Time through the library API
 
-| Method | Evals | `root_scalar` median | Rel | OO `solve` median | Rel |
+| Method | Evals | `solve` median | Rel | `root_scalar` median | Rel |
 |---|--:|--:|--:|--:|--:|
-| chandr | 2634 | 1524 | 1.05 | 696 | 1.00 |
-| **modab** | **2451** | **1449** | **1.00** | **699** | **1.00** |
-| brenth | 3167 | 1447 | 1.00 | 703 | 1.01 |
-| brentq | 3227 | 1456 | 1.01 | 705 | 1.01 |
-| brent | 3229 | 1441 | 0.99 | 709 | 1.01 |
-| zhang | 3884 | 1464 | 1.01 | 715 | 1.02 |
-| ridders | 3489 | 1459 | 1.01 | 714 | 1.02 |
-| bdqrf | 3503 | 1462 | 1.01 | 723 | 1.03 |
-| abkk | 5080 | 1495 | 1.03 | 740 | 1.06 |
-| toms748 | 3482 | 1510 | 1.04 | 746 | 1.07 |
-| blendtf | 6322 | 1521 | 1.05 | 754 | 1.08 |
-| illinois | 5319 | 1515 | 1.05 | 765 | 1.09 |
-| muller | 4371 | 1511 | 1.04 | 771 | 1.10 |
-| itp | 3925 | 1545 | 1.07 | 796 | 1.14 |
-| barycentr | 8605 | 1637 | 1.13 | 805 | 1.15 |
-| pegasus | 5995 | 1556 | 1.07 | 816 | 1.17 |
-| bisection | 10130 | 1653 | 1.14 | 846 | 1.21 |
-| A&B | 13968 | 1880 | 1.30 | 1050 | 1.50 |
-| rbp | 24279 | 2156 | 1.49 | 1417 | 2.03 |
-| false pos | 89207 | 4096 | 2.83 | 3301 | 4.72 |
+| chandr | 2634 | 69.5 | 0.92 | 72.7 | 0.93 |
+| **modab** | **2400** | **75.5** | **1.00** | **78.5** | **1.00** |
+| brenth | 3167 | 79.3 | 1.05 | 82.7 | 1.05 |
+| brentq | 3227 | 80.6 | 1.07 | 82.9 | 1.06 |
+| brent | 3229 | 85.5 | 1.13 | 88.3 | 1.13 |
+| zhang | 3884 | 87.4 | 1.16 | 90.1 | 1.15 |
+| ridders | 3489 | 90.2 | 1.19 | 92.9 | 1.18 |
+| bdqrf | 3503 | 101.8 | 1.35 | 104.9 | 1.34 |
+| abkk | 5080 | 117.7 | 1.56 | 120.6 | 1.54 |
+| toms748 | 3482 | 121.6 | 1.61 | 125.0 | 1.59 |
+| blendtf | 6322 | 126.0 | 1.67 | 129.9 | 1.66 |
+| illinois | 5319 | 142.2 | 1.88 | 144.6 | 1.84 |
+| muller | 4371 | 148.5 | 1.97 | 151.0 | 1.92 |
+| barycentr | 8605 | 173.4 | 2.30 | 178.6 | 2.28 |
+| itp | 3925 | 174.3 | 2.31 | 175.9 | 2.24 |
+| pegasus | 5995 | 193.6 | 2.56 | 198.0 | 2.52 |
+| bisection | 10130 | 216.4 | 2.87 | 225.1 | 2.87 |
+| A&B | 13968 | 373.5 | 4.94 | 375.4 | 4.79 |
+| rbp | 24279 | 743.4 | 9.84 | 731.6 | 9.33 |
+| false pos | 89207 | 2123.7 | 28.12 | 2129.9 | 27.15 |
 
-These are medians in µs for the code as shipped, called the two ways a user can call it:
+These are medians in µs for the two ways a user can call the library:
 
+* **`solve`**: a solver object allocated and initialised once, then
+  `call solver%solve(ax, bx, ...)` for every case. This is the table above.
 * **`root_scalar`**: `call root_scalar(root_method_xxx, f, ax, bx, ...)`.
-* **OO `solve`**: a solver object allocated and initialised once, then
-  `call solver%solve(ax, bx, ...)` for every case.
 
-Both paths have a fixed cost per call that is far larger than the solvers' own work,
-so they hardly tell the methods apart. With gfortran an internal procedure passed as an
-argument needs a trampoline on the stack, and on Windows making it executable is a
-system call (`__enable_execute_stack`):
+Until 26.12.2026, both paths had a fixed cost per call far larger than the solvers' own work: modab took
+699 µs through `solve` and 1449 µs through `root_scalar` for the 223 cases (gfortran 16.1). The
+causes and what replaced them:
 
-* `root_scalar` passes its internal `func_wrapper` to the solver: about 3.8 µs per call.
-* `solve` contains a `func_wrapper` that only the bisection fallback uses, but the
-  trampoline is set up on every call: about 3.1 µs per call.
+* `solve` contained a wrapper function used only by the bisection fallback, but gfortran set up
+  its trampoline on the stack on every call. On Windows, making it executable is a system
+  call (`__enable_execute_stack`): about 3 µs. The fallback now calls the bisection method directly.
+* `root_scalar` passed another internal wrapper to the solver, with the same cost. The user
+  function is now a component of the solver object, called by a module procedure.
+* `root_scalar` allocated the solver on the heap: about 40 ns. It is now a local variable.
+* `root_scalar` with the name of the method compared up to 20 strings with library calls: about
+  300 ns. It now takes about 17 ns more than with the `root_method_xxx` constant.
 
-Until commit `f754691` modab had a third overhead: `ModAB` and `safe_secant` used
-`ieee_arithmetic`, so gfortran saved and restored the floating-point environment around
-every call, 1.3 µs per solve. That made modab 5 times slower than chandrupatla in the
-solver-time table (361 µs vs 71 µs). With ordered-comparison NaN and infinity tests the
-evaluation counts are unchanged and modab is level with chandrupatla.
+What remains is 7 ns per call of `solve`, 23 ns of `root_scalar` by type and 40 ns by name.
 
 ### Setup
 
 * Intel Core i7-1065G7 @ 1.30 GHz, 16 GB RAM, Windows 11 Home 10.0.26300, on mains power.
-  (`% Processor Performance` 209–257 %, mean 239 %, during the runs)
-* GNU Fortran (GCC) 16.1.0, fpm 0.13.0, `--profile release`:
-  `-O3 -funroll-loops -fPIC -fcoarray=single -fimplicit-none`
-* Source: commit `703cd03` plus the 4-point rational step in `ModAB`, 2026-12-12
+* GNU Fortran (GCC) 16.2.0, MSYS2 UCRT64, with the flags of fpm `--profile release`:
+  `-O3 -funroll-loops -fcoarray=single -fimplicit-none`, linked with `-static`
+* Source: the simplified RModAB and the calls without trampolines, 2026-12-26
 
 The timing program is `root_tests` with three changes. `problems` and `func` are moved
 into a module, so that passing `func` costs no trampoline. The case list `ns = [...]` is

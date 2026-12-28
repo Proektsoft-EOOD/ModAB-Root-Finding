@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ModAB, step by step — animated Rational ModAB root finding</title>
-<meta name="description" content="Animated walk through the Rational ModAB (modified Anderson–Björck) bracketing root-finding method: bisection and its linearity test, the A&B secant, the rational correction with its safeguard window, the closing step and the A&B ordinate corrections, on 101 test problems or your own function.">
+<meta name="description" content="Animated walk through the Rational ModAB (modified Anderson–Björck) bracketing root-finding method: bisection and its linearity test, the A&B secant, the rational step and its limits, the closing step and the A&B weight, on 101 test problems or your own function.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <meta property="og:type" content="website">
 <meta property="og:title" content="ModAB, step by step">
-<meta property="og:description" content="Animated walk through the Rational ModAB (modified Anderson–Björck) bracketing root-finding method: bisection and its linearity test, the A&B secant, the rational correction with its safeguard window, the closing step and the A&B ordinate corrections, on 101 test problems or your own function.">
+<meta property="og:description" content="Animated walk through the Rational ModAB (modified Anderson–Björck) bracketing root-finding method: bisection and its linearity test, the A&B secant, the rational step and its limits, the closing step and the A&B weight, on 101 test problems or your own function.">
 <meta property="og:image" content="og-image.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -31,7 +31,9 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88em;overflow-
 .top .wrap{padding-top:18px;padding-bottom:12px}
 .top h1{font-size:1.25rem;font-weight:600;line-height:1.2;letter-spacing:-.01em}
 .top hr{border:0;border-top:1px solid var(--line);margin:10px 0}
-.top p{margin:0 0 16px;color:var(--mut)}
+.more{color:var(--mut)}.more summary{cursor:pointer}.more p{margin:4px 0 0}
+.more:not([open])>summary{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top .more{margin:0 0 16px}
 .form{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
 .form label{display:grid;gap:3px;font-size:13px;color:var(--mut)}
 .form input,.form select{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:44px;width:100%}
@@ -45,7 +47,8 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88em;overflow-
 <header class="top"><div class="wrap">
 <h1>ModAB, step by step</h1>
 <hr>
-<p>Each iteration of the rational modified Anderson–Björck method, animated: the bisection midpoint and its linearity test, the A&amp;B secant, the 3- or 4-point rational correction inside its safeguard window, the closing step and the A&amp;B ordinate scaling. It plays until the bracket closes, unless you pause it.</p>
+<details class="more"><summary>Each iteration of the rational modified Anderson–Björck method, animated.</summary>
+<p>The scenes show the bisection midpoint and its linearity test, the A&amp;B secant, the rational step through 3 or 4 points and its limits, the closing step and the A&amp;B weight. The end of the bracket evaluated last is b, and the opposite end is a. It plays until the bracket closes, unless you pause it.</p></details>
 <form class="form" id="frm">
 <label class="pre">Test problem (f01–f101)<select id="pre"></select></label>
 <label class="fx">f(x) =<input id="fx" spellcheck="false" autocomplete="off"></label>
@@ -100,7 +103,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88em;overflow-
 <label class="spd">Speed<input type="range" id="spd" min="-2" max="3" step="0.25" value="0"><span id="spv">1×</span></label>
 <div class="prog"><i id="pg"></i></div>
 </div>
-<div class="key"><span><i style="background:var(--c-sky)"></i>bisection</span><span><i style="background:var(--c-co)"></i>A&amp;B ordinates, secant</span><span><i style="background:var(--c-gold)"></i>rational model</span><span><i style="background:var(--c-pt)"></i>evaluated point</span><span>▲ point outside the view</span></div>
+<div class="key"><span><i style="background:var(--c-sky)"></i>bisection</span><span><i style="background:var(--c-co)"></i>A&amp;B weight, secant</span><span><i style="background:var(--c-gold)"></i>rational model</span><span><i style="background:var(--c-pt)"></i>evaluated point</span><span>▲ point outside the view</span></div>
 </div>
 </div></section>
 
@@ -109,7 +112,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88em;overflow-
 .lg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:28px}
 @media(max-width:920px){.lg{grid-template-columns:minmax(0,1fr)}}
 .low h2{font-size:26px;margin-bottom:6px}
-.low p.s{margin:0 0 12px;color:var(--mut);font-size:15px}
+.low .s{margin:0 0 12px;color:var(--mut);font-size:15px}
 #conv{display:block;width:100%;height:360px}
 .tbl{max-height:440px;overflow:auto;border:1px solid var(--line);border-radius:10px}
 table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
@@ -122,9 +125,9 @@ tr.on{background:var(--hl);box-shadow:inset 3px 0 var(--ink)}
 tr.res td{color:var(--mut)}
 </style>
 <section class="low"><div class="wrap lg">
-<div><h2>Convergence</h2><p class="s">Bracket width and |f(x₃)| per iteration, log scale. Dots are coloured by the step that produced x₃.</p><canvas id="conv"></canvas></div>
+<div><h2>Convergence</h2><details class="more s"><summary>Bracket width and |f(x)| per iteration, log scale.</summary><p>Dots are coloured by the step that produced x.</p></details><canvas id="conv"></canvas></div>
 <div><h2>Iteration log</h2><p class="s">Click a row to replay that iteration.</p>
-<div class="tbl"><table><thead><tr><th>#</th><th>Step</th><th>x₃</th><th>f(x₃)</th><th>Width</th><th>Evals</th></tr></thead><tbody id="log"></tbody></table></div></div>
+<div class="tbl"><table><thead><tr><th>#</th><th>Step</th><th>x</th><th>f(x)</th><th>Width</th><th>Evals</th></tr></thead><tbody id="log"></tbody></table></div></div>
 </div></section>
 
 <style>
@@ -138,13 +141,45 @@ tr.res td{color:var(--mut)}
 // ---- Rational ModAB, ported 1:1 from ModAB.py, emitting animation scenes ----
 const same=(a,b)=>(a<0&&b<0)||(a>0&&b>0);
 const mid=(a,b)=>0.5*a+0.5*b;
-function ssec(x1,y1,x2,y2){
-  let a=Math.abs(y1),b=Math.abs(y2),d=a+b;
-  if(!(d>0))return mid(x1,x2);
-  if(!Number.isFinite(d)){if(!Number.isFinite(a)||!Number.isFinite(b))return mid(x1,x2);a*=.5;b*=.5;d=a+b}
-  const x=(b/d)*x1+(a/d)*x2;return x<x1?x1:x>x2?x2:x;
+const inside=(x,u,v)=>u<v?u<=x&&x<=v:v<=x&&x<=u; // false for NaN
+const f64=new Float64Array(1),i64=new BigInt64Array(f64.buffer);
+function nextAfter(x,y){if(x===0)return y>0?Number.MIN_VALUE:-Number.MIN_VALUE;f64[0]=x;i64[0]+=BigInt((y>x)===(x>0)?1:-1);return f64[0]}
+// Root of (x − r)/(p·x² + q·x + s) through a, b (a with its weight) and the dropped points a0, b0; a point at
+// infinity gives the 3-point model. Returns x and the quantities that the scenes show. e: the end that the step
+// is measured from, o: the other end, fe and fo: their ordinates, sec: the secant step, s: the step in secant steps.
+function rationalStep(a,b,a0,b0,weight){
+  let fa=a.y*weight,fb=b.y;const swap=Math.abs(fa)<Math.abs(fb);
+  if(swap){[a,b]=[b,a];[a0,b0]=[b0,a0];[fa,fb]=[fb,fa]}
+  const R={e:b,o:a,fe:fb,fo:fa,atB:!swap,s:NaN,sc:NaN,rare:true};
+  const w=a.x-b.x,k=1/(fa-fb),gb=fb*k;let step=w*gb;
+  const plain=x=>Object.assign(R,{x,xs:x,sec:b.x-x});
+  if(!(2.2250738585072014e-308<=Math.abs(gb)&&Math.abs(gb)<=1.7976931348623157e308)){ // fa − fb or fb·k is out of range
+    if(k===0)return plain(Math.abs(fa)===Infinity?NaN:b.x-w*(.5*fb/(.5*fa-.5*fb)));
+    if(!Number.isFinite(k))return plain(b.x-w*(fb/(fa-fb)));
+    const t=w*k;if(Number.isFinite(t))step=t*fb;
+  }
+  const u=w/(b.x-b0.x),v=w/(a0.x-a.x),dy=a.y-b.y,db=dy-(b.y-b0.y)*u,da=(a0.y-a.y)*v-dy; // u, v = 0 for a point at infinity
+  Object.assign(R,{rare:false,sec:step,xs:b.x-step,u,v,da:swap?db:da,db:swap?da:db});
+  R.pts=[a0,b0].filter(q=>Number.isFinite(q.x));
+  R.inflect=!(u===0||v===0||same(da,db));
+  if(!R.inflect){
+    const ga=fa*k,ga0=a0.y*k,gb0=b0.y*k,A=ga0*u*(1+v),Q=gb0*v*(1+u),dga=ga-ga0;
+    const s=-(Q*dga*(1+v)+A*(ga-gb0))/(Q*(gb*dga*v+ga0)+A*(ga*(gb0-gb)*u+gb0));
+    R.s=s;if(Number.isFinite(s)){R.sc=Math.min(Math.max(s,.3),1.7);step*=R.sc}
+  }
+  R.x=b.x-step;return R;
 }
-const abf=(y3,ym)=>{const m=1-y3/ym;return m>0?m:.5};
+// x falls within eps/2 of an end: step inside from it. Returns the new x and threshold, and what was done.
+function closingStep(x,a,b,a0,eps,threshold){
+  const h=.5*eps,dx=a.x-b.x;let how;
+  if(Math.abs(x-a.x)<=h){
+    const dy=Math.abs(a0.y)-Math.abs(a.y),u=dy>0?Math.abs(a.x-a0.x)*(Math.abs(a.y)/dy):0,longer=h<u&&u<Math.abs(dx)-h;
+    if(!longer&&x!==a.x)return{x,threshold,how:'keep'};
+    const st=longer?u:h;x=dx<0?a.x+st:a.x-st;threshold=Math.min(threshold,eps);how=longer?'secant':'a';
+  }else{x=dx<0?b.x-h:b.x+h;how='b'}
+  if(x===a.x)x=nextAfter(x,b.x);else if(x===b.x)x=nextAfter(x,a.x);
+  return{x,threshold,how};
+}
 const fx=v=>String(v);
 const fy=v=>{if(!Number.isFinite(v))return String(v);if(v===0)return'0';const a=Math.abs(v);return a>=1e-3&&a<1e5?String(+v.toPrecision(6)):v.toExponential(3)};
 const C={lw:'lw',wh:'wh',sky:'sky',co:'co',gold:'gold',gh:'gh'}; // palette keys, resolved by the page
@@ -165,11 +200,14 @@ function buildRun(fn,X1,X2,xtol,ytol,maxiter){
   const S=[],L=[];let n=0,gsid=0,keep=[],it=0;
   const F=x=>{n++;return fn(x)};
   let x1=X1,x2=X2;if(x2<x1){const q=x1;x1=x2;x2=q}
-  const epsy=ytol;
-  let y1,y2,f1,f2,side=0,bis=true,threshold,margin=1,rs=0,last=0,xl=NaN,fl=NaN,xr=NaN,fr=NaN;
-  const CF=2,PR=.99,MRS=3;
-  const B=()=>({a:x1,b:x2,fa:f1,fb:f2,ya:y1,yb:y2,ab:!bis,xl,fl,xr,fr});
-  const st=()=>({mode:bis?'Bisection':'A&B',side,margin,thr:threshold,n});
+  const epsy=ytol,FAST=7,SLOW=3;
+  // The bracket: b is the point evaluated last, a is the opposite end; a0, b0 are the points dropped last beyond them
+  let a={x:x1,y:NaN},b={x:x2,y:NaN},a0={x:-Infinity,y:NaN},b0={x:Infinity,y:NaN};
+  let bis=true,weight=1,margin=1,threshold=0,slow=0,fast=0;
+  // For drawing: a, b are the left and right end, fa, fb their residuals and ya, yb their ordinates with the weight
+  const B=()=>{const s=a.x<b.x,l=s?a:b,r=s?b:a,o=q=>q===a?q.y*weight:q.y;
+    return{a:l.x,b:r.x,fa:l.y,fb:r.y,ya:o(l),yb:o(r),na:s?'a':'b',nb:s?'b':'a',ab:!bis,drop:[[a0,'a₀'],[b0,'b₀']].map(([q,nm])=>[q.x,q.y,nm])}};
+  const st=()=>({mode:bis?'Bisection':'A&B',weight,margin,thr:threshold,n});
   let V,se=-1,su=-1; // scene indices of this iteration's evaluation and bracket update
   const sc=(o,items=[])=>{const sid=gsid++;for(const q of items)q.sid=sid;keep.push(...items);
     S.push(Object.assign({it,view:V,items:keep.slice(),sid,st:st(),hold:1},o));
@@ -178,159 +216,154 @@ function buildRun(fn,X1,X2,xtol,ytol,maxiter){
   const vl=(x,y0,y1,c,dash)=>({t:'vl',x,y0,y1,c,dash});
   const ln=(x0,y0,x1,y1,c,ext,dash)=>({t:'ln',x0,y0,x1,y1,c,ext,dash});
   const xm=(x,label,c,row=0)=>({t:'xm',x,label,c,row});
+  const view=()=>viewFor(fn,Math.min(a.x,b.x),Math.max(a.x,b.x));
   const finish=(x,title,html,extra)=>{
-    keep=[];const a=Math.min(x1,x),b=Math.max(x2,x);V=viewFor(fn,a,b);
+    keep=[];V=viewFor(fn,Math.min(a.x,b.x,x),Math.max(a.x,b.x,x));
     sc({title,html,base:B(),kind:'done',hold:3},[pt(x,fn(x),C.gold,{r:7,label:'root'}),xm(x,'x*',C.gold,0)]);
     return{S,L,root:x,n,ok:!extra};
   };
 
-  y1=F(x1);V=viewFor(fn,x1,x2);
-  if(Math.abs(y1)<=epsy){f1=y1;f2=y1;y2=y1;return finish(x1,'f(x₁) is already zero','x₁ is the root.')}
-  y2=F(x2);f1=y1;f2=y2;
-  if(Math.abs(y2)<=epsy)return finish(x2,'f(x₂) is already zero','x₂ is the root.');
-  if(Number.isNaN(y1)||Number.isNaN(y2)||same(y1,y2))return{error:`f(x₁) = ${fy(y1)} and f(x₂) = ${fy(y2)} have the same sign (or are NaN): there is no bracket.`};
-  threshold=x2-x1;
-  sc({title:'Initial bracket',kind:'init',base:B(),html:`The method needs a sign change: <code>f(x₁) = ${fy(f1)}</code>, <code>f(x₂) = ${fy(f2)}</code>.<br>It starts in <b>bisection</b> mode, with threshold <code>T = x₂ − x₁ = ${fy(threshold)}</code>, margin 1 and no dropped endpoints yet.`});
+  a.y=F(a.x);V=view();
+  if(Math.abs(a.y)<=epsy){b.y=a.y;return finish(a.x,'f(x₁) is already zero','x₁ is the root.')}
+  b.y=F(b.x);
+  if(Math.abs(b.y)<=epsy)return finish(b.x,'f(x₂) is already zero','x₂ is the root.');
+  if(Number.isNaN(a.y)||Number.isNaN(b.y)||same(a.y,b.y))return{error:`f(x₁) = ${fy(a.y)} and f(x₂) = ${fy(b.y)} have the same sign (or are NaN): there is no bracket.`};
+  a0.y=a.y;b0.y=b.y;
+  sc({title:'Initial bracket',kind:'init',base:B(),html:`The method needs a sign change: <code>f(x₁) = ${fy(a.y)}</code>, <code>f(x₂) = ${fy(b.y)}</code>.<br>From now on, <b>b</b> is the end evaluated last and <b>a</b> is the opposite end, so <code>a = x₁</code>, <code>b = x₂</code>. No points have been dropped yet.<br>It starts in <b>bisection</b> mode, with margin 1.`});
 
-  const abUpdate=(x3,y3,ay3,switching)=>{
-    const yl=f1,yr=f2;let msg='',corr=null;
-    if(same(f1,y3)){
-      msg+=`<code>f(x₃)</code> has the sign of <code>f(x₁)</code> → <b>x₁ ← x₃</b>.`;
-      if(side===1){const raw=1-y3/y1,m=abf(y3,y1),old=y2;y2*=m;corr={end:'b',m,raw,old};
-        corr.msg=`The left end was replaced twice in a row (side = +1): A&B is converging from one side. To pull the next secant towards the far side, the kept right ordinate is scaled by<br><code>m = 1 − y₃/y₁ = ${fy(raw)}</code>${raw>0?'':' ≤ 0 → <code>m = 0.5</code>'}<br><code>y₂ ← m·y₂ = ${fy(old)} × ${fy(m)} = ${fy(y2)}</code>`;msg+='<br>The left end is replaced again → A&B correction of y₂ (next step).'}
-      else if(!switching||ay3<=PR*Math.abs(yl)){side=1;msg+=`<br><code>side ← +1</code>: if the left end is replaced again, the right ordinate gets the A&B factor.`}
-      else msg+=`<br>Plateau: the midpoint reduced |f(x₁)| by less than 1 %, so side is not set and the first A&B step is not rescaled.`;
-      if(x3!==x1){xl=x1;fl=f1}
-      x1=x3;y1=y3;f1=y3;last=1;
+  // The new point c becomes b. Then check if the bracket lags behind bisection.
+  const update=(c,switching,closing,width)=>{
+    const ac=Math.abs(c.y),wasAB=!bis||switching;let msg,corr=null;
+    if((b.y<0)===(c.y<0)){
+      msg='<code>f(x)</code> has the sign of <code>f(b)</code> → <b>b₀ ← b, b ← x</b>. The end a is retained.';
+      if(!bis){const raw=1-c.y/b.y,m=raw>0?raw:.5,old=weight;weight*=m;
+        corr={end:a.x<c.x?'a':'b',m,y0:a.y*old,y1:a.y*weight,
+          msg:`The end a was retained once more: the steps converge from one side. To move the next secant towards a, its ordinate gets a smaller weight:<br><code>m = 1 − f(x)/f(b) = ${fy(raw)}</code>${raw>0?'':' ≤ 0 → <code>m = 0.5</code>'} (f(b) is that of the old b)<br><code>w ← m·w = ${fy(old)} × ${fy(m)} = ${fy(weight)}</code><br>Only a has a weight. Its residual f(a) is kept as it is.`};
+        }
+      b0=b;
     }else{
-      msg+=`<code>f(x₃)</code> has the sign of <code>f(x₂)</code> → <b>x₂ ← x₃</b>.`;
-      if(side===-1){const raw=1-y3/y2,m=abf(y3,y2),old=y1;y1*=m;corr={end:'a',m,raw,old};
-        corr.msg=`The right end was replaced twice in a row (side = −1): A&B is converging from one side. To pull the next secant towards the far side, the kept left ordinate is scaled by<br><code>m = 1 − y₃/y₂ = ${fy(raw)}</code>${raw>0?'':' ≤ 0 → <code>m = 0.5</code>'}<br><code>y₁ ← m·y₁ = ${fy(old)} × ${fy(m)} = ${fy(y1)}</code>`;msg+='<br>The right end is replaced again → A&B correction of y₁ (next step).'}
-      else if(!switching||ay3<=PR*Math.abs(yr)){side=-1;msg+=`<br><code>side ← −1</code>: if the right end is replaced again, the left ordinate gets the A&B factor.`}
-      else msg+=`<br>Plateau: the midpoint reduced |f(x₂)| by less than 1 %, so side is not set and the first A&B step is not rescaled.`;
-      if(x3!==x2){xr=x2;fr=f2}
-      x2=x3;y2=y3;f2=y3;last=-1;
+      msg=`<code>f(x)</code> has the sign of <code>f(a)</code> → <b>a₀ ← b₀, b₀ ← a, a ← b, b ← x</b>. The old a is dropped, and the old b is now the opposite end${wasAB?', with weight <code>w = 1</code>':''}.`;
+      a0=b0;b0=a;a=b;weight=1;
     }
-    let fb,fell=false;const w=x2-x1;
-    if(w>threshold){const ymin=Math.min(Math.abs(yl),Math.abs(yr));
-      if(42*ay3<ymin)fb=`Width ${fy(w)} > threshold ${fy(threshold)}, but |f(x₃)| dropped more than 42× → stay in A&B.`;
-      else if(rs<MRS&&4*ay3<ymin){rs++;fb=`Width ${fy(w)} > threshold ${fy(threshold)}, but |f(x₃)| dropped more than 4× → stay in A&B (${rs} of ${MRS} such steps).`}
-      else{bis=true;side=0;margin*=.5;rs=0;fell=true;fb=`Width ${fy(w)} > threshold ${fy(threshold)} and the residual did not drop enough → <b>fall back to bisection</b>, margin ← ${margin}.`}
-    }else{rs=0;fb=`Width ${fy(w)} ≤ threshold ${fy(threshold)} ✓`}
+    b=c;
+    const wn=Math.abs(b.x-a.x);let fb,fell=false;
+    if(switching){bis=false;threshold=Math.min(width,Number.MAX_VALUE);
+      fb=`Interpolation starts. Threshold <code>T = ${fy(threshold)}</code>, the width of the bracket before this step.`}
+    else if(bis)fb=`New width <code>${fy(wn)}</code> (halved).`;
+    else{
+      const T=threshold;
+      if(wn<=T){slow=fast=0;fb=`Width ${fy(wn)} ≤ threshold ${fy(T)} ✓`}
+      else{const ymin=Math.min(Math.abs(a.y),Math.abs(b0.y));let k='';
+        if(!closing){
+          if(42*ac<ymin&&++fast<=FAST)k=`dropped more than 42 times → stay in A&B (${fast} of ${FAST} such steps)`;
+          else if(4*ac<ymin&&++slow<=SLOW)k=`dropped more than 4 times → stay in A&B (${slow} of ${SLOW} such steps)`}
+        fb=`Width ${fy(wn)} > threshold ${fy(T)}, `;
+        if(k)fb+=`but |f(x)| ${k}.`;
+        else{fb+=(closing?'after a closing step':4*ac<ymin?'and the steps with a fast drop of |f(x)| are used up':'and |f(x)| did not drop enough')+' → <b>return to bisection</b>.';
+          bis=true;weight=1;margin*=.5;slow=fast=0;fell=true}}
+      threshold*=.5;
+      if(!fell)fb+=` Then T is halved to ${fy(threshold)}.`;
+    }
+    if(corr&&!fell)msg+=' So the weight of a is reduced (next step).';
     return{msg,corr,fb,fell};
   };
 
-
-  // Bracket update scene, then (if the A&B factor was applied) a separate scene that shrinks the kept ordinate.
+  // Bracket update scene, then (if a was retained) a separate scene that shrinks the ordinate of a.
   const playUpdate=(from,u,title,hold)=>{
-    const after=B(),pre=Object.assign({},after);
-    if(u.corr){if(u.corr.end==='b')pre.yb=u.corr.old;else pre.ya=u.corr.old}
-    sc({title,base:Object.assign(from,{to:pre}),kind:'upd',hold,html:u.msg+'<br>'+u.fb});
-    if(u.corr){const k=u.corr,yo=k.old,yn=k.end==='b'?after.yb:after.ya;keep=[];
-      const Vs=V;V=viewFor(fn,after.a,after.b);
-      sc({title:'A&B correction',base:Object.assign({},pre,{to:after}),kind:'corr',hold:1.8,html:k.msg},
-        [{t:'shrink',end:k.end,y0:yo,y1:yn,label:'×'+fy(k.m),c:C.co}]);V=Vs}
+    const after=B(),pre=Object.assign({},after,{ab:from.ab||after.ab});
+    if(u.corr&&!u.fell)pre[u.corr.end==='a'?'ya':'yb']=u.corr.y0;
+    sc({title,base:Object.assign({},from,{to:pre}),kind:'upd',hold,html:u.msg+'<br>'+u.fb});
+    if(u.corr&&!u.fell){const k=u.corr;keep=[];
+      const Vs=V;V=view();
+      sc({title:'A&B weight',base:Object.assign({},pre,{to:after}),kind:'corr',hold:1.8,html:k.msg},
+        [{t:'shrink',end:k.end,y0:k.y0,y1:k.y1,label:'×'+fy(k.m),c:C.co}]);V=Vs}
   };
 
-  // x-convergence: the solver returns x₃ without evaluating it. Log it as a result row;
+  // x-convergence: the solver returns x without evaluating it. Log it as a result row;
   // its residual is computed here for display only and is not counted as an evaluation.
-  const xconv=(x,dx,epsx)=>{const fr=fn(x);
-    L.push({it,meth:'Result',kind:'res',res:true,x3:x,y3:fr,w:dx,n,se:S.length,si:S.length});
-    return finish(x,'Converged: bracket width ≤ xtol',`The width ${fy(dx)} is below <code>xtol·max(|x₃|,1) = ${fy(epsx)}</code>, so the solver returns this x₃ without evaluating it.<br><b>x* = ${fx(x)}</b><br>For reference, <code>f(x*) = ${fy(fr)}</code> (computed for display only, not counted).<br>${n} function evaluations, ${it-1} iterations.`)};
+  const xconv=(x,width,eps)=>{const fr=fn(x);
+    L.push({it,meth:'Result',kind:'res',res:true,x3:x,y3:fr,w:width,n,se:S.length,si:S.length});
+    return finish(x,'Converged: bracket width ≤ xtol',`The width ${fy(width)} is not above <code>eps = xtol·max(|x|, 1) = ${fy(eps)}</code>, so the solver returns this x without evaluating it.<br><b>x* = ${fx(x)}</b><br>For reference, <code>f(x*) = ${fy(fr)}</code> (computed for display only, not counted).<br>${n} function evaluations, ${it-1} iterations.`)};
+  // f(x) is zero (converged) or NaN
+  const yexit=(x,y,meth,kind)=>{if(!(Math.abs(y)<=epsy))return Object.assign(finish(x,'Stopped: f(x) is NaN','A NaN residual has no sign.',1),{ok:false});
+    L.push({it,meth,kind,x3:x,y3:y,w:NaN,n,se,si:S.length});return finish(x,'Converged: f(x) = 0',`<b>x* = ${fx(x)}</b><br>${n} function evaluations.`)};
   for(it=1;it<=maxiter;it++){
-    keep=[];const dx=x2-x1;V=viewFor(fn,x1,x2);const b0=B();
-    let x3,epsx,meth,kind,y3;
-    if(bis){
-      x3=mid(x1,x2);epsx=xtol*Math.max(Math.abs(x3),1);meth='Bisection';kind='bis';
-      sc({title:`Bisection: the midpoint`,base:b0,html:`<code>x₃ = (x₁ + x₂)/2 = ${fx(x3)}</code><br>Bracket width <code>${fy(dx)}</code>.`},[vl(x3,null,null,C.sky,1),xm(x3,'x₃',C.sky,0)]);
-      if(dx<=epsx)return xconv(x3,dx,epsx);
-      const ym=(f1+f2)*.5,dy=f2-f1;
-      const xsb=ssec(x1,f1,x2,f2);
-      sc({title:'Chord ordinate at the midpoint',base:b0,html:`If f were linear on the bracket, f(x₃) would equal the chord value <code>yₘ = (f₁ + f₂)/2 = ${fy(ym)}</code>.<br>The chord crosses zero at <code>xₛ = ${fx(xsb)}</code>, but bisection does not use it.`},[ln(x1,f1,x2,f2,C.sky,false,1),pt(x3,ym,C.sky,{hollow:1,label:'yₘ'}),Object.assign(xm(xsb,'xₛ (not used)','skyh',0),{up:1})]);
-      y3=F(x3);V=extY(V,y3);
-      sc({title:'Evaluate f at the midpoint',base:b0,html:`<code>y₃ = f(x₃) = ${fy(y3)}</code><br>Function evaluations so far: ${n}.`},[vl(x3,0,y3,C.sky),pt(x3,y3,C.sky,{label:'f(x₃)'})]);
-      let switching=false;
-      if(Number.isFinite(dy)){
-        const r=1-Math.abs(ym/dy),k=r*r,tol=(k*Math.abs(ym)+k*Math.abs(y3))*margin,d=Math.abs(ym-y3),pass=d<tol;
-        sc({title:'Linearity test',base:b0,hold:1.5,html:`Symmetry factor <code>r = 1 − |yₘ/(f₂ − f₁)| = ${fy(r)}</code>, <code>k = r² = ${fy(k)}</code>.<br>Band half-height <code>k(|yₘ| + |y₃|)·margin = ${fy(tol)}</code>; deviation <code>|yₘ − y₃| = ${fy(d)}</code>.<br>${pass?'<b>Inside the band</b>: f is close enough to linear → <b>switch to A&B</b>. A&B starts from the true residuals, <code>T ← 2·width</code>.':'Outside the band → stay in bisection.'}`},
-          [{t:'band',x0:x1,x1:x2,yc:ym,h:tol,c:pass?'grn':C.co}]);
-        if(pass){bis=false;switching=true;threshold=CF*dx;y1=f1;y2=f2;meth='Bisection → A&B'}
-      }
-      const ay3=Math.abs(y3);
-      if(!(ay3>epsy)){if(ay3<=epsy){L.push({it,meth,kind,x3,y3,w:NaN,n,se,si:S.length});return finish(x3,'Converged: f(x₃) = 0',`<b>x* = ${fx(x3)}</b><br>${n} function evaluations.`)}return Object.assign(finish(x3,'Stopped: f(x₃) is NaN','A NaN residual has no sign.',1),{ok:false})}
-      if(bis){
-        let msg;
-        if(same(f1,y3)){xl=x1;fl=f1;x1=x3;f1=y3;last=1;msg='<code>f(x₃)</code> has the sign of <code>f(x₁)</code> → <b>x₁ ← x₃</b>. The old x₁ is kept as the dropped left point x_l.'}
-        else{xr=x2;fr=f2;x2=x3;f2=y3;last=-1;msg='<code>f(x₃)</code> has the sign of <code>f(x₂)</code> → <b>x₂ ← x₃</b>. The old x₂ is kept as the dropped right point x_r.'}
-        sc({title:'Update the bracket',base:Object.assign({},b0,{to:B()}),kind:'upd',html:msg+`<br>New width <code>${fy(x2-x1)}</code> (halved).`});
-      }else{
-        const from=B();from.ab=false;const u=abUpdate(x3,y3,ay3,true);
-        playUpdate(from,u,'Update the bracket (A&B rule)',1.5);
-      }
-    }else{
+    keep=[];V=view();const from=B(),width=Math.abs(a.x-b.x);
+    let x=mid(a.x,b.x),meth='Bisection',kind='bis',cl=null,closing=false;
+    if(bis)sc({title:'Bisection: the midpoint',base:from,html:`<code>x = (a + b)/2 = ${fx(x)}</code><br>Bracket width <code>${fy(width)}</code>.`},[vl(x,null,null,C.sky,1),xm(x,'x',C.sky,0)]);
+    else{
       kind='ab';
-      const corrA=y1!==f1,corrB=y2!==f2;
-      sc({title:'A&B: the corrected ordinates',base:b0,html:`True residuals <code>f₁ = ${fy(f1)}</code>, <code>f₂ = ${fy(f2)}</code>.<br>A&B ordinates <code>y₁ = ${fy(y1)}</code>${corrA?` (×${fy(y1/f1)})`:''}, <code>y₂ = ${fy(y2)}</code>${corrB?` (×${fy(y2/f2)})`:''}.<br>${corrA||corrB?'The scaled ordinate (coral bar) pulls the next point towards the stuck endpoint.':'No correction yet: the ordinates equal the residuals.'}`});
-      const xs=ssec(x1,y1,x2,y2);
-      sc({title:'A&B secant',base:b0,html:`The secant through <code>(x₁, y₁)</code> and <code>(x₂, y₂)</code> crosses zero at<br><code>xₛ = ${fx(xs)}</code>.`},[ln(x1,y1,x2,y2,C.co,true),xm(xs,'xₛ',C.co,1)]);
-      const df=f2-f1,pl=df*(x1-xl)-(f1-fl)*dx,pr=(fr-f2)*dx-df*(xr-x2);
-      const inflect=(pl<0&&0<pr)||(pr<0&&0<pl);
-      const sg=v=>Number.isNaN(v)?'n/a':v>0?'+':v<0?'−':'0';
-      sc({title:'Curvature test',base:b0,html:`Second divided differences (scaled): left <code>p_l = ${sg(pl)}</code> through (x_l, x₁, x₂), right <code>p_r = ${sg(pr)}</code> through (x₁, x₂, x_r).<br>${inflect?'Opposite signs: the curvature changes sign inside the bracket → use the plain A&B secant.':Number.isNaN(pl)||Number.isNaN(pr)?'A dropped endpoint is missing, so the test cannot fail; the rational step is tried.':'Same signs: no inflection → try the rational correction.'}`},
-        [Number.isFinite(xl)?pt(xl,fl,C.gh,{hollow:1,r:6,label:'x_l'}):null,Number.isFinite(xr)?pt(xr,fr,C.gh,{hollow:1,r:6,label:'x_r'}):null].filter(Boolean));
-      if(inflect){x3=xs;meth='A&B secant (inflection)'}
+      const wy=a.y*weight,R=rationalStep(a,b,a0,b0,weight),E=R.atB?'b':'a';
+      sc({title:'A&B: the weight of a',base:from,html:`Residuals <code>f(a) = ${fy(a.y)}</code>, <code>f(b) = ${fy(b.y)}</code>.<br>${weight===1?'The end a is new, so its weight is <code>w = 1</code>.':`The end a was retained, so its ordinate is <code>w·f(a) = ${fy(weight)} × ${fy(a.y)} = ${fy(wy)}</code>. The smaller ordinate (coral bar) moves the next point towards a.`}<br>The latest point b never has a weight.`});
+      if(!R.rare)sc({title:'A&B secant',base:from,html:`The secant through <code>(a, w·f(a))</code> and <code>(b, f(b))</code> crosses zero at<br><code>xₛ = ${fx(R.xs)}</code>.<br>The step is measured from <b>${E}</b>, the end with the smaller ordinate: <code>xₛ − ${E} = ${fy(-R.sec)}</code>.`},[ln(a.x,wy,b.x,b.y,C.co,true),xm(R.xs,'xₛ',C.co,1)]);
+      if(R.rare){meth='A&B secant';
+        sc({title:'Ordinates out of range',base:from,html:'The difference of the ordinates is too large or too small for a floating-point division, so the rational step is not used.'})}
       else{
-        // 4-point model once an endpoint has been dropped on each side, else 3 points (ModAB.py)
-        const four=!(Number.isNaN(xl)||Number.isNaN(xr));
-        const xp=last===1?xl:xr,fp=last===1?fl:fr;
-        let t=NaN,q1,c;
-        if(y2!==0){const k=1/y2;if(Number.isFinite(k)){q1=y1*k;c=1-q1;
-          if(four){const ql=fl*k,qr=fr*k,s=1/dx,u=(x1-xl)*s,v=(xr-x2)*s,
-              ga=qr*(ql*c*u+(ql-q1)),qr1=1-qr,u1=1+u,v1=1+v,
-              gb=ql*(q1*qr1+qr*c*v),gc=q1*(ql*qr1*u1+qr*(1-ql)*v),den=gb*u*u1+ga*v*v1;
-            if(den!==0)t=dx*gc*u*v1/den}
-          else{const qp=fp*k,u=xp-x1,den=dx*(qp-q1)-u*qp*c;if(den!==0)t=dx*u*q1*(qp-1)/den}}}
-        if(Number.isFinite(t)){
-          const traw=t,r=x1+traw,gx1=x1;let g;
+        const sg=v=>Number.isNaN(v)?'n/a':v>0?'+':v<0?'−':'0',one=R.pts.length<2;
+        sc({title:'Curvature test',base:from,html:one?`Only one side has a dropped point so far (${Number.isFinite(a0.x)?'a₀':'b₀'}). The other one is taken at infinity, so there is nothing to compare → use the rational step.`:
+          `Second divided differences (scaled): <code>${sg(R.da)}</code> through a₀, a, b and <code>${sg(R.db)}</code> through a, b, b₀.<br>${R.inflect?'The signs are not the same: the curvature may change inside the bracket → use the plain A&B secant.':'Same signs: the curvature does not change → use the rational step.'}`},
+          [[a0,'a₀'],[b0,'b₀']].filter(([q])=>Number.isFinite(q.x)).map(([q,nm])=>pt(q.x,q.y,C.gh,{hollow:1,r:6,label:nm})));
+        if(R.inflect)meth='A&B secant (inflection)';
+        else if(!Number.isFinite(R.s)){meth='A&B secant';
+          sc({title:'Rational step unavailable',base:from,html:'The model has no usable root here → use the A&B secant point <code>x = xₛ</code>.'})}
+        else{
           // drawing only: (x − r)/g(x) is linear (3 points) or quadratic (4 points) through the model points
-          if(four){const sl=xl-x1,Q0=-traw/y1,Qd=(dx-traw)/y2,Ql=(sl-traw)/fl,a1=(Qd-Q0)/dx,a2=((Ql-Q0)/sl-a1)/(sl-dx);
-            g=x=>{const s=x-gx1;return(s-traw)/(Q0+s*a1+s*(s-dx)*a2)}}
-          else{const L1=-traw/y1,L2=(dx-traw)/y2,P=(L2-L1)/dx;g=x=>{const s=x-gx1;return(s-traw)/(P*s+L1)}}
-          if(four)sc({title:'Rational correction (4 points)',base:b0,html:`An endpoint has been dropped on each side, so the model <code>g(x) = (x − r)/(p·x² + q·x + s)</code> passes through the A&B points <code>(x₁, y₁)</code>, <code>(x₂, y₂)</code> and both dropped endpoints with their true residuals, <code>(x_l, ${fy(fl)})</code> and <code>(x_r, ${fy(fr)})</code>. It contains the 3-point model and the secant, and follows the curvature on both sides of the bracket.<br>Its root: <code>r = ${fx(r)}</code>.`},
-            [{t:'crv',fn:g,c:C.gold},pt(xl,fl,C.gold,{hollow:1,r:6,label:'x_l'}),pt(xr,fr,C.gold,{hollow:1,r:6,label:'x_r'}),xm(r,'r',C.gold,2)]);
-          else sc({title:'Rational correction (3 points)',base:b0,html:`Only one side has a dropped endpoint so far, so the model <code>g(x) = (x − r)/(p·x + q)</code> passes through <code>(x₁, y₁)</code>, <code>(x₂, y₂)</code> and the endpoint dropped last, <code>(${last===1?'x_l':'x_r'}, ${fy(fp)})</code>. It follows the curvature (and poles) that the secant misses.<br>Its root: <code>r = ${fx(r)}</code>.`},
-            [{t:'crv',fn:g,c:C.gold},pt(xp,fp,C.gold,{hollow:1,r:6,label:last===1?'x_l':'x_r'}),xm(r,'r',C.gold,2)]);
-          const a=Math.abs(q1),lim=.7*(a<1?dx*a:dx),dev=t*c+dx*q1,d7=lim/c;let clamped=false;
-          if(Math.abs(dev)>lim){t=(Math.sign(dev)*lim-dx*q1)/c;clamped=true}
-          t+=x1;x3=t<x2?t:x2;
-          sc({title:'Safeguard window',base:b0,hold:1.3,html:`The step must stay within <code>0.7·d</code> of xₛ, where d is the distance from xₛ to the nearer endpoint: window <code>xₛ ± ${fy(d7)}</code>.<br>${clamped?`r lies outside → <b>clamped</b> to the window edge, <code>x₃ = ${fx(x3)}</code>.`:`r lies inside → <code>x₃ = r</code>.`}${x3===x2&&t>=x2?'<br>The step rounds onto x₂, whose residual is already stored.':''}`},
-            [{t:'win',x0:x1-dx*q1/c-d7,x1:x1-dx*q1/c+d7,c:C.gold},clamped?{t:'mv',x0:r,x1:x3,c:C.gold}:null,xm(x3,'x₃',C.wh,0)].filter(Boolean));
-          meth=(four?'Rational 4-pt':'Rational 3-pt')+(clamped?' (clamped)':'');
-        }else{x3=xs;meth='A&B secant';
-          sc({title:'Rational step unavailable',base:b0,html:'The model has no usable root here (no dropped endpoint yet, or a degenerate fit) → use the A&B secant point <code>x₃ = xₛ</code>.'},[])}
+          const t=-R.s*R.sec,e=R.e.x,r=e+t,dx=R.o.x-e,Q0=-t/R.fe,Qd=(dx-t)/R.fo,a1=(Qd-Q0)/dx;let a2=0;
+          if(!one){const q=R.pts[0],sl=q.x-e;a2=(((sl-t)/q.y-Q0)/sl-a1)/(sl-dx)}
+          const g=x=>{const z=x-e;return(z-t)/(Q0+z*a1+z*(z-dx)*a2)};
+          sc({title:`Rational step (${one?3:4} points)`,base:from,html:(one?`The model <code>g(x) = (x − r)/(q·x + s)</code> passes through <code>(a, w·f(a))</code>, <code>(b, f(b))</code> and the only dropped point. It is the 4-point model with the other dropped point at infinity.`
+              :`The model <code>g(x) = (x − r)/(p·x² + q·x + s)</code> passes through <code>(a, w·f(a))</code>, <code>(b, f(b))</code> and the points dropped last beyond them, <code>(a₀, ${fy(a0.y)})</code> and <code>(b₀, ${fy(b0.y)})</code>.`)+
+              `<br>It follows the curvature that the secant misses. Its root is <code>r = ${fx(r)}</code>, at <code>${fy(R.s)}</code> secant steps from ${E}.`},
+            [{t:'crv',fn:g,c:C.gold},...[[a0,'a₀'],[b0,'b₀']].filter(([q])=>Number.isFinite(q.x)).map(([q,nm])=>pt(q.x,q.y,C.gold,{hollow:1,r:6,label:nm})),xm(r,'r',C.gold,2)]);
+          const lim=R.sc!==R.s,p1=e-.3*R.sec,p2=e-1.7*R.sec;
+          sc({title:'Limits of the step',base:from,hold:1.3,html:`The step must be from 0.3 to 1.7 of the secant step, so x cannot leave the bracket.<br>${lim?`Here it is ${fy(R.s)} → <b>limited</b> to ${R.sc}, <code>x = ${fx(R.x)}</code>.`:`Here it is ${fy(R.s)} → <code>x = r</code>.`}`},
+            [{t:'win',x0:Math.min(p1,p2),x1:Math.max(p1,p2),c:C.gold},lim?{t:'mv',x0:r,x1:R.x,c:C.gold}:null,xm(R.x,'x',C.wh,0)].filter(Boolean));
+          meth=`Rational ${one?3:4}-pt`+(lim?' (limited)':'');
+        }
       }
-      epsx=xtol*Math.max(Math.abs(x3),1);
-      const h=.5*epsx;let cl=null;
-      if(last===1){if(x3-x1<h&&x1+h<x2){cl=x3;x3=x1+h}}
-      else if(x2-x3<h&&x2-h>x1){cl=x3;x3=x2-h}
-      if(cl!==null){meth+=' + closing';
-        sc({title:'Closing step',base:b0,html:`A&B is converging from one side: x₃ fell within <code>xtol/2 = ${fy(h)}</code> of the endpoint just evaluated, so the bracket would not shrink.<br>x₃ is pushed <code>xtol/2</code> towards the far side so that it crosses the root: <code>x₃ = ${fx(x3)}</code>.`},[{t:'mv',x0:cl,x1:x3,c:C.wh}])}
-      if(dx<=epsx)return xconv(x3,dx,epsx);
-      let reuse=false;
-      if(x3===x1){y3=f1;reuse=true}else if(x3===x2){y3=f2;reuse=true}else y3=F(x3);
-      V=extY(V,y3);
-      threshold*=.5;
-      sc({title:'Evaluate f(x₃)',base:b0,html:reuse?`x₃ coincides with an endpoint, so its stored residual is reused: <code>y₃ = ${fy(y3)}</code> (no evaluation).`:`<code>y₃ = f(x₃) = ${fy(y3)}</code><br>Function evaluations so far: ${n}. Threshold halved: <code>T = ${fy(threshold)}</code>.`},
-        [vl(x3,0,y3,C.wh),pt(x3,y3,C.wh,{label:'f(x₃)'})]);
-      const ay3=Math.abs(y3);
-      if(!(ay3>epsy)){if(ay3<=epsy){L.push({it,meth,kind,x3,y3,w:NaN,n,se,si:S.length});return finish(x3,'Converged: f(x₃) = 0',`<b>x* = ${fx(x3)}</b><br>${n} function evaluations.`)}return Object.assign(finish(x3,'Stopped: f(x₃) is NaN','A NaN residual has no sign.',1),{ok:false})}
-      const from=B();const u=abUpdate(x3,y3,ay3,false);
-      playUpdate(from,u,'Update the bracket',1.4);
-      if(u.fell)sc({title:'Fallback to bisection',base:B(),hold:1.3,html:`A&B did not shrink the bracket fast enough. The next step is a bisection, side is reset, and the switching test gets stricter: margin = ${margin}.`});
+      if(inside(R.x,a.x,b.x))x=R.x;
+      else{meth='Midpoint';sc({title:'Step out of range',base:from,html:`The step has overflowed or underflowed, so the midpoint is used: <code>x = ${fx(x)}</code>.`},[xm(x,'x',C.wh,0)])}
     }
-    L.push({it,meth,kind,x3,y3,w:x2-x1,n,se,si:su});
+    const eps=xtol*Math.max(Math.abs(x),1),h=.5*eps;
+    if(width<=eps)return xconv(x,width,eps);
+    closing=Math.abs(x-a.x)<=h||Math.abs(x-b.x)<=h;
+    if(closing){
+      cl=x;const k=closingStep(x,a,b,a0,eps,threshold);x=k.x;threshold=k.threshold;
+      const E=k.how==='b'?'b':'a',why={
+        b:'The next point would hardly move b. x is moved <code>eps/2</code> inside from b, to get to the other side of the root.',
+        a:'It falls on a itself, so it is moved <code>eps/2</code> inside from a. If the bracket is still wide after that, the method returns to bisection.',
+        secant:'The root is close to a. x is moved inside by the step of the secant through a and a₀, to get to the other side of the root.',
+        keep:'It does not fall on a itself, and the secant through a and a₀ gives no usable step, so x is not moved.'}[k.how];
+      if(k.how!=='keep')meth+=' + closing';
+      sc({title:'Closing step',base:from,html:`x fell within <code>eps/2 = ${fy(h)}</code> of ${E}. ${why}<br><code>x = ${fx(x)}</code>`},cl!==x?[{t:'mv',x0:cl,x1:x,c:C.wh}]:[]);
+      if(x===a.x||x===b.x)break; // there are no numbers left inside the bracket
+    }
+    if(bis){
+      const ym=(a.y+b.y)*.5,dy=b.y-a.y,xsb=a.x-(b.x-a.x)*(a.y/dy);
+      if(Number.isFinite(dy))sc({title:'Chord ordinate at the midpoint',base:from,html:`If f were linear on the bracket, f(x) would equal the chord value <code>yₘ = (f(a) + f(b))/2 = ${fy(ym)}</code>.<br>The chord crosses zero at <code>xₛ = ${fx(xsb)}</code>, but bisection does not use it.`},[ln(a.x,a.y,b.x,b.y,C.sky,false,1),pt(mid(a.x,b.x),ym,C.sky,{hollow:1,label:'yₘ'}),Object.assign(xm(xsb,'xₛ (not used)','skyh',0),{up:1})]);
+    }
+    const y=F(x);V=extY(V,y);
+    sc({title:bis?'Evaluate f at the midpoint':'Evaluate f(x)',base:from,html:`<code>f(x) = ${fy(y)}</code><br>Function evaluations so far: ${n}.`},[vl(x,0,y,bis?C.sky:C.wh),pt(x,y,bis?C.sky:C.wh,{label:'f(x)'})]);
+    if(!(Math.abs(y)>epsy))return yexit(x,y,meth,kind);
+    let switching=false;
+    if(bis){
+      const ym=(a.y+b.y)*.5,dy=b.y-a.y;
+      if(Number.isFinite(dy)){
+        const r=1-Math.abs(ym/dy),k=margin*r*r,tol=k*Math.abs(ym)+k*Math.abs(y),d=Math.abs(ym-y);switching=d<tol;
+        sc({title:'Linearity test',base:from,hold:1.5,html:`Symmetry factor <code>r = 1 − |yₘ/(f(b) − f(a))| = ${fy(r)}</code>, <code>k = margin·r² = ${fy(k)}</code>.<br>Band half-height <code>k(|yₘ| + |f(x)|) = ${fy(tol)}</code>; deviation <code>|yₘ − f(x)| = ${fy(d)}</code>.<br>${switching?'<b>Inside the band</b>: f is close enough to linear → <b>switch to A&B</b>.':'Outside the band → stay in bisection.'}`},
+          [{t:'band',x0:from.a,x1:from.b,yc:ym,h:tol,c:switching?'grn':C.co}]);
+      }
+      if(switching)meth='Bisection → A&B';
+    }
+    const u=update({x,y},switching,closing,width);
+    playUpdate(from,u,'Update the bracket',switching?1.5:kind==='ab'?1.4:1);
+    if(u.fell)sc({title:'Return to bisection',base:B(),hold:1.3,html:`The bracket did not shrink fast enough. The next step is a bisection, the weight of a is reset to 1, and the switching test gets stricter: margin = ${margin}.`});
+    L.push({it,meth,kind,x3:x,y3:y,w:Math.abs(b.x-a.x),n,se,si:su});
   }
-  return Object.assign(finish(mid(x1,x2),'Stopped: maxiter reached','The iteration limit was reached before convergence.',1),{ok:false});
+  // Out of iterations, or of numbers inside the bracket: the end that is larger in size can still meet the tolerance
+  const xe=Math.abs(a.x)>Math.abs(b.x)?a.x:b.x,we=Math.abs(a.x-b.x);
+  if(we<=xtol*Math.max(Math.abs(xe),1))return finish(xe,'Converged: the end of the bracket meets xtol',`<b>x* = ${fx(xe)}</b><br>${n} function evaluations.`);
+  return Object.assign(finish(xe,it>maxiter?'Stopped: maxiter reached':'Stopped: no numbers left inside the bracket',it>maxiter?'The iteration limit was reached before convergence.':'The tolerance is below the spacing of the floating-point numbers here.',1),{ok:false});
 }
 if(typeof module!=='undefined')module.exports={buildRun};
 
@@ -416,7 +449,7 @@ const PROBS=[
 ['f77','if(x != 1/21, 1/(21*x - 1), 0)','-1','1'],
 ['f78','x*x/4 + ceil(x/2) - 0.5','-1','1'],
 ['f79','ceil(10*x - 1) + 0.5','-1','1'],
-['f80','x + sin(x*1e6)/10 + 1e-3','-1','1'],
+['f80','x + sin(x*1e6)/10 + 1e-3','-1','0.9'],
 ['f81','if(x > -1, 1 + sin(1/(x + 1)), -1)','-1','1'],
 ['f82','202*x - 2*floor((2*x + 1e-2)/2e-2) - 0.1','-1','1'],
 ['f83','(202*x - 2*floor((2*x + 1e-2)/2e-2) - 0.1)^3','-1','1'],
@@ -545,12 +578,11 @@ function drawBase(b,p){
   const xa=X(a),xb=X(bb);
   ctx.fillStyle=K('shade');ctx.fillRect(xa,PL.t,Math.max(1,xb-xa),PL.b-PL.t);
   seg(xa,PL.t,xa,PL.b,K('edge'),1,1);seg(xb,PL.t,xb,PL.b,K('edge'),1,1);
-  lab('x₁',xa,PL.t+12,C.lw,-6,0,'right');lab('x₂',xb,PL.t+12,C.lw,6,0,'left');
+  lab(G.na,xa,PL.t+12,C.lw,-6,0,'right');lab(G.nb,xb,PL.t+12,C.lw,6,0,'left');
   if(ab){
-    for(const[x,g,f,nm,sd]of[[G.xl,G.fl,'x_l'],[G.xr,G.fr,'x_r']].map(q=>q)){} // (kept simple below)
-    for(const[x,f,nm]of[[G.xl,G.fl,'x_l'],[G.xr,G.fr,'x_r']]){if(!Number.isFinite(x))continue;if(!offEdge(x,f,nm,C.gh)){dot(X(x),Y(f),4.5,C.gh,1);lab(nm,X(x),Y(f),C.gh)}}
+    for(const[x,f,nm]of G.drop){if(!Number.isFinite(x))continue;if(!offEdge(x,f,nm,C.gh)){dot(X(x),Y(f),4.5,C.gh,1);lab(nm,X(x),Y(f),C.gh)}}
     const y0=axisY();
-    for(const[x,y,f,nm,s]of[[a,ya,fa,'y₁',-1],[bb,yb,fb,'y₂',1]]){
+    for(const[x,y,f,nm,s]of[[a,ya,fa,'w·f(a)',-1],[bb,yb,fb,'w·f(a)',1]]){
       if(Math.abs(y-f)>1e-12*Math.abs(f)){seg(X(x),y0,X(x),Y(f),'gh',1.2,1);seg(X(x),y0,X(x),Y(y),K('bar'),9);seg(X(x)-6,Y(y),X(x)+6,Y(y),C.co,2);dot(X(x),Y(y),5,C.co);lab(nm,X(x),Y(y),C.co,s*9,0,s<0?'right':'left')}
     }
   }
@@ -569,7 +601,7 @@ function drawItem(it,p,base){
     if(f>0){ctx.globalAlpha=.22*f;ctx.fillStyle=K(it.c);ctx.fillRect(xa,ya,xb-xa,hh);ctx.globalAlpha=f;seg(xa,ya,xb,ya,it.c,1,1);seg(xa,yb,xb,yb,it.c,1,1)}
     ctx.globalAlpha=1;if(p>.6)lab('linearity band',xb,ya,f>.5?it.c:'gh',6,0);break}
   case'win':{const xa=X(it.x0),xb=X(it.x1);ctx.globalAlpha=.16*p;ctx.fillStyle=K(it.c);ctx.fillRect(xa,PL.t,Math.max(1.5,xb-xa),PL.b-PL.t);ctx.globalAlpha=1;
-    if(p>.5){seg(xa,PL.t,xa,PL.b,it.c,1,1);seg(xb,PL.t,xb,PL.b,it.c,1,1);lab('safeguard window',mid(xa,xb),PL.t+30,it.c,0,0,'center')}break}
+    if(p>.5){seg(xa,PL.t,xa,PL.b,it.c,1,1);seg(xb,PL.t,xb,PL.b,it.c,1,1);lab('0.3 to 1.7 of the secant step',mid(xa,xb),PL.t+30,it.c,0,0,'center')}break}
   case'crv':{ctx.save();ctx.beginPath();ctx.rect(PL.l,PL.t,(PL.r-PL.l)*p,PL.b-PL.t);ctx.clip();ctx.beginPath();ctx.strokeStyle=K(it.c);ctx.lineWidth=2;ctx.setLineDash([7,4]);
     let pen=false,py=0;const N=Math.ceil((PL.r-PL.l)/2);
     for(let k=0;k<=N;k++){const x=cam.xa+(cam.xb-cam.xa)*k/N,v=it.fn(x);if(!Number.isFinite(v)){pen=false;continue}const sx=X(x),sy=Y(v);if(pen&&Math.abs(sy-py)>2*H)pen=false;if(pen)ctx.lineTo(sx,sy);else ctx.moveTo(sx,sy);pen=true;py=sy}
@@ -585,10 +617,10 @@ function drawItem(it,p,base){
     const zx=yy=>x-yy*(xo-x)/(yo-yy);
     line(it.y0,'gh',1.4,1);const z0=X(zx(it.y0));seg(z0,ay-6,z0,ay+6,'gh',2);lab('xₛ before',z0,ay,'gh',0,18,'center');
     line(yk,it.c,2.2);const zc=X(zx(yk));seg(zc,ay-8,zc,ay+8,it.c,2.5);if(p>.2)lab('next xₛ',zc,ay,it.c,0,-18,'center');
-    seg(sx-16,y0,sx+16,y0,it.c,1.6,1);lab('old y',sx,y0,it.c,-s*20,0,s<0?'left':'right');
+    seg(sx-16,y0,sx+16,y0,it.c,1.6,1);lab('old weight',sx,y0,it.c,-s*20,0,s<0?'left':'right');
     if(Math.abs(yc-y0)>3){const ax=sx+s*12;seg(ax,y0,ax,yc,it.c,2);const d=yc>y0?1:-1;
       ctx.fillStyle=K(it.c);ctx.beginPath();ctx.moveTo(ax,yc);ctx.lineTo(ax-5,yc-d*9);ctx.lineTo(ax+5,yc-d*9);ctx.fill()}
-    if(p>.3)lab(it.label,sx+s*20,mid(y0,y1),it.c,0,0,s<0?'right':'left');
+    if(p>.3)lab(it.label,sx+s*(Math.abs(yc-y0)<34?64:20),mid(y0,y1),it.c,0,0,s<0?'right':'left');
     if(p>=1)seg(sx-16,y1,sx+16,y1,it.c,2.5);break}
   case'tag':{if(!base)break;const T=base.to||base,x=it.end==='a'?T.a:T.b,y=it.end==='a'?T.ya:T.yb;ctx.globalAlpha=clamp(p*2-1);
     lab(it.label,X(x),Y(y),it.c,it.end==='a'?-12:12,16,it.end==='a'?'right':'left');ctx.globalAlpha=1;break}
@@ -617,8 +649,8 @@ const mcol=r=>{if(r.res&&R){const k=R.L.indexOf(r);if(k>0)return mcol0(R.L[k-1])
 function showScene(){
   if(shown===idx)return;shown=idx;const s=S[idx];
   $('sti').textContent=s.title;$('stx').innerHTML=s.html;
-  const st=s.st,side=st.side===1?'+1':st.side===-1?'−1':'0';
-  $('stg').innerHTML=[['Mode',st.mode],['Side',side],['Margin',String(st.margin)],['Evals',String(st.n)]].map(([a,b])=>`<div><small>${a}</small>${b}</div>`).join('');
+  const st=s.st;
+  $('stg').innerHTML=[['Mode',st.mode],['Weight w',fy(st.weight)],['Margin',String(st.margin)],['Evals',String(st.n)]].map(([a,b])=>`<div><small>${a}</small>${b}</div>`).join('');
   $('bm').textContent=s.kind==='done'?'Result':s.kind==='init'?'Start':`Iteration ${s.it} · ${s.st.mode}`;
   $('bn').textContent=`f evaluations: ${s.st.n}`;
   const done=s.kind==='done';
@@ -656,10 +688,10 @@ function drawConv(){
   for(const r of vn){cx.beginPath();cx.arc(PX(r.it),PY(lg(r.y3)),5.5,0,7);cx.fillStyle=K(mcol(r));cx.globalAlpha=r.res?.4:1;cx.fill();cx.globalAlpha=1;}
   for(const r of vf)if(r.y3===0){const prev=vn.filter(q=>q.it<r.it).pop();if(!prev)continue;const X=PX(prev.it),Y0=PY(lg(prev.y3));
     cx.strokeStyle='rgba(128,128,128,.5)';cx.lineWidth=2;cx.setLineDash([3,4]);cx.beginPath();cx.moveTo(X,Y0+6);cx.lineTo(X,YB);cx.stroke();cx.setLineDash([]);
-    cx.fillStyle=ink;cx.textAlign='left';cx.textBaseline='bottom';cx.fillText('f(x₃) = 0',X+8,YB-4)}
+    cx.fillStyle=ink;cx.textAlign='left';cx.textBaseline='bottom';cx.fillText('f(x) = 0',X+8,YB-4)}
   const lw=vw[vw.length-1],lf=vf[vf.length-1];
   // series labels to the right of each line's last point; pushed apart if they would collide
-  const labs=[];if(lw)labs.push({t:'width',x:PX(lw.it)+9,y:PY(lg(lw.w))});if(lf&&lf.y3!==0)labs.push({t:'|f(x₃)|',x:PX(lf.it)+12,y:fyv(lf.y3)});
+  const labs=[];if(lw)labs.push({t:'width',x:PX(lw.it)+9,y:PY(lg(lw.w))});if(lf&&lf.y3!==0)labs.push({t:'|f(x)|',x:PX(lf.it)+12,y:fyv(lf.y3)});
   if(labs.length===2&&Math.abs(labs[0].x-labs[1].x)<50&&Math.abs(labs[0].y-labs[1].y)<16){const[u,d]=labs[0].y<=labs[1].y?labs:[labs[1],labs[0]],m=mid(u.y,d.y);u.y=m-8;d.y=m+8}
   cx.fillStyle=ink;cx.textAlign='left';cx.textBaseline='middle';for(const l of labs)cx.fillText(l.t,l.x,l.y);
 }
@@ -675,7 +707,7 @@ $('bRe').onclick=()=>{if(!S.length)return;go(0);stopAtEnd=false;setPlay(true)};
 $('bEnd').onclick=()=>{if(!S.length)return;setPlay(false);go(S.length-1);t=tot(durs(idx));setPlay(false);render()};
 $('log').onclick=e=>{const tr=e.target.closest('tr');if(!tr)return;const k=S.findIndex(s=>s.it===+tr.dataset.it);if(k>=0){go(k);stopAtEnd=false;setPlay(true)}};
 $('spd').oninput=e=>{speed=2**+e.target.value;$('spv').textContent=(speed<1?speed.toFixed(2).replace(/0$/,''):+speed.toFixed(2))+'×'};
-addEventListener('keydown',e=>{if(e.target.closest('input,select,textarea'))return;if(e.key===' '){e.preventDefault();$('bPlay').click()}else if(e.key==='ArrowRight')$('bStep').click();else if(e.key==='ArrowLeft')$('bBack').click()});
+addEventListener('keydown',e=>{if(e.target.closest('input,select,textarea')||e.key===' '&&e.target.closest('summary'))return;if(e.key===' '){e.preventDefault();$('bPlay').click()}else if(e.key==='ArrowRight')$('bStep').click();else if(e.key==='ArrowLeft')$('bBack').click()});
 
 function frame(ts){
   const dt=lastTs?Math.min(100,ts-lastTs):0;lastTs=ts;

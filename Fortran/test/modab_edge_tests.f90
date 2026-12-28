@@ -3,7 +3,7 @@ program modab_edge_tests
 !!
 !! The 100-problem benchmark suite in root_tests never produces a non-finite or
 !! overflowing residual, so none of it reaches the overflow/NaN branches of
-!! same_sign, safe_midpoint and safe_secant, or the overflow cases of the
+!! safe_midpoint, rational_step and closing_step, or the overflow cases of the
 !! switching test. The brackets below do.
 !!
 !! Those helpers are private to root_module, so this program reaches them only
@@ -13,7 +13,7 @@ program modab_edge_tests
 !! overflowed even though the mathematical answer is an ordinary finite number.
 !!
 !! The sibling ports (C/test, Java, Python, Rust, TypeScript, Zig, Cython) test
-!! the three helpers directly against a shared table of expected values, which
+!! the helpers directly against a shared table of expected values, which
 !! this program cannot do without widening the module's public interface.
 !!
 !! The extremes and tolerances are relative to huge, tiny and epsilon of `wp`,
@@ -32,6 +32,7 @@ program modab_edge_tests
     real(wp),parameter :: w = 0.1_wp*tol                  !! width of a bracket that is already converged
 
     integer :: passed, total
+    integer :: evals      !! number of evaluations of f_cubic
 
     passed = 0
     total = 0
@@ -50,9 +51,9 @@ program modab_edge_tests
 
     ! Large abscissae and asymmetric residuals: the textbook secant numerator
     ! x1*y2 - x2*y1 overflows while the secant point is an ordinary point of the
-    ! bracket. f is linear, so the first midpoint switches to A&B; the rational
-    ! step then falls back to safe_secant, because the product of distances in
-    ! its own formula overflows. The textbook secant would return +-Inf here.
+    ! bracket. f is linear, so the first midpoint switches to A&B, and rational_step
+    ! works with distances relative to the bracket width. The textbook secant would
+    ! return +-Inf here.
     call ck_root('secant numerator overflows',  f_secant,  1.0_wp*big,  1.7_wp*big,  1.2_wp*big)
     call ck_root('secant numerator, negative',  f_secant_neg, -1.7_wp*big, -1.0_wp*big, -1.2_wp*big)
 
@@ -76,6 +77,14 @@ program modab_edge_tests
     ! f101, L. Tomov counterexample: A&B keeps halving the residual without shrinking
     ! the bracket; the residual test must not keep it on A&B, but fall back to bisection.
     call ck_root('residual test',               f_tomov,     -acos(-1.0_wp), 1.0_wp, 0.0_wp)  ! [-pi, 1]
+
+    ! f(ax)*f(bx) underflows to zero, so the sign check of `solve` misses that both have the
+    ! same sign. The solver must check it itself.
+    call ck_rejects('same signs, tiny residuals', f_same_sign, 0.0_wp, 1.0_wp)
+    ! With an infinite end, any bracket would pass a relative x-tolerance.
+    call ck_rejects('infinite interval',        f_shift, 0.0_wp, ieee_value(1.0_wp, ieee_positive_inf))
+    ! Zero tolerances: the bracket must shrink to neighbouring numbers and stop there.
+    call ck_zero_tol('zero tolerances',         f_cubic, 0.0_wp, 2.0_wp, 3.0_wp**(1.0_wp/3.0_wp))
 
     write(*,'(A,I0,A,I0,A)') 'Fortran edge-cases: ', passed, '/', total, &
         merge(' PASS', ' FAIL', passed == total)
@@ -211,6 +220,28 @@ contains
     end if
     end function f_tomov
 
+    !! Positive on [0, 1], and so small that the product of two values is zero.
+    function f_same_sign(x) result(f)
+    real(wp),intent(in) :: x
+    real(wp) :: f
+    f = small*(x + 2.0_wp)
+    end function f_same_sign
+
+    !! f(x) = x - 0.5
+    function f_shift(x) result(f)
+    real(wp),intent(in) :: x
+    real(wp) :: f
+    f = x - 0.5_wp
+    end function f_shift
+
+    !! f(x) = x**3 - 3; no number of the real kind makes it zero. Counts the evaluations.
+    function f_cubic(x) result(f)
+    real(wp),intent(in) :: x
+    real(wp) :: f
+    evals = evals + 1
+    f = x*x*x - 3.0_wp
+    end function f_cubic
+
     !! Asserts the solver reports success with a non-NaN residual and lands on the expected root.
     subroutine ck_root(name, fun, ax, bx, want)
     character(len=*),intent(in) :: name
@@ -250,6 +281,26 @@ contains
             ': reported success at ', root, ' f ', froot, ' iflag ', iflag
     end if
     end subroutine ck_rejects
+
+    !! Asserts that with zero tolerances the solver ends quickly, next to the root.
+    subroutine ck_zero_tol(name, fun, ax, bx, want)
+    character(len=*),intent(in) :: name
+    procedure(fun_if) :: fun
+    real(wp),intent(in) :: ax, bx, want
+
+    real(wp) :: root, froot
+    integer :: iflag
+
+    total = total + 1
+    evals = 0
+    call root_scalar('modab', fun, ax, bx, root, froot, iflag, atol=0.0_wp, rtol=0.0_wp, ftol=0.0_wp)
+    if ((iflag == 0 .or. iflag == -2) .and. abs(root - want) <= 4.0_wp*spacing(want) .and. evals <= 40) then
+        passed = passed + 1
+    else
+        write(*,'(A,A,A,ES24.17,A,ES24.17,A,I0,A,I0)') 'FAIL ', name, &
+            ': got ', root, ' want ', want, ' iflag ', iflag, ' evaluations ', evals
+    end if
+    end subroutine ck_zero_tol
 
     !! Shape of the user functions above, for the dummy-procedure declarations.
     function fun_if(x) result(f)

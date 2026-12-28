@@ -188,7 +188,7 @@ inline std::vector<Problem> make_problems() {
     add("f77", -1, 1, {}, F(x != 1.0/21.0 ? 1/(21*x - 1) : decltype(x)(0.0)));
     add("f78", -1, 1, {}, F(x*x/4 + ceil(x/2) - 0.5));
     add("f79", -1, 1, {}, F(ceil(10*x - 1) + 0.5));
-    add("f80", -1, 1, {-0.001}, F(x + sin(x*1e6)/10 + 1e-3));
+    add("f80", -1, 0.9, {-0.001}, F(x + sin(x*1e6)/10 + 1e-3));
     ps.back().dense = true; // 63661 roots inside (-0.101, 0.099)
     add("f81", -1, 1, {}, F(x > -1 ? 1 + sin(1/(x + 1)) : decltype(x)(-1.0)));
     add("f82", -1, 1, sawtooth, F(202*x - 2*floor((2*x + 1e-2)/2e-2) - 0.1));

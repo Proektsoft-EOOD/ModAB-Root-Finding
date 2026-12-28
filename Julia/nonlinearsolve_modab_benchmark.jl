@@ -134,7 +134,7 @@ const problems2 = [
     Problem("f77", x -> x != 1 / 21 ? 1 / (21x - 1) : 0.0, -1, 1),
     Problem("f78", x -> x * x / 4 + ceil(x / 2) - 0.5, -1, 1),
     Problem("f79", x -> ceil(10x - 1) + 0.5, -1, 1),
-    Problem("f80", x -> x + sin(x * 1e6) / 10 + 1e-3, -1, 1),
+    Problem("f80", x -> x + sin(x * 1e6) / 10 + 1e-3, -1, 0.9),
     Problem("f81", x -> x > -1 ? 1 + sin(1 / (x + 1)) : -1.0, -1, 1),
     Problem("f82", x -> 202x - 2floor((2x + 1e-2) / 2e-2) - 0.1, -1, 1),
     Problem("f83", x -> (202x - 2floor((2x + 1e-2) / 2e-2) - 0.1)^3, -1, 1),

@@ -469,17 +469,12 @@ def _rational_step(num, a, b, a0, b0, weight):
         den = add(mul(B, add(mul(mul(yb, dya), v), ya0)),
                   mul(A, add(mul(mul(ya, sub(yb0, yb)), u), yb0)))
         # The step in units of the secant step is s, within 0.3 to 1.7
-        if den != zero:
-            s = sub(zero, div(s, den))
-        elif s != zero:
-            s = num.minus_inf if lt(zero, s) else num.inf
-        else:
-            s = num.nan
-        if lt(s, num.s_min):
-            step = mul(step, num.s_min)
-        elif lt(num.s_max, s):
-            step = mul(step, num.s_max)
-        elif not num.is_nan(s):
+        s = sub(zero, div(s, den)) if den != zero else num.nan
+        if num.is_finite(s):
+            if lt(s, num.s_min):
+                s = num.s_min
+            elif lt(num.s_max, s):
+                s = num.s_max
             step = mul(step, s)
     return sub(b[0], step)
 
@@ -752,15 +747,13 @@ def _search(num, f, xa, xb, tol, vary):
                 y_min, y_b0, ay = fabs(a[1]), fabs(b0[1]), fabs(y)
                 if lt(y_b0, y_min):
                     y_min = y_b0
-                keep = False
-                if not closing:
-                    if lt(mul(ay, num.c42), y_min):
-                        fast_steps += 1
-                        keep = fast_steps <= max_fast_steps
-                    if not keep and lt(ldexp(ay, 2), y_min):
-                        slow_steps += 1
-                        keep = slow_steps <= 3
-                if not keep:
+                if (not closing and lt(mul(ay, num.c42), y_min)
+                        and fast_steps < max_fast_steps):
+                    fast_steps += 1
+                elif (not closing and lt(ldexp(ay, 2), y_min)
+                        and slow_steps < 3):
+                    slow_steps += 1
+                else:
                     is_ab = False
                     weight = None
                     halvings += 1

@@ -1,8 +1,8 @@
 ## Rational ModAB for mpmath
 
-The rational Modified Anderson-Björck method (RModAB, `C#/Root/Solvers/RModAB.cs`) for [mpmath](https://mpmath.org/), the Python library for arbitrary-precision arithmetic, and for [gmpy2](https://gmpy2.readthedocs.io/). It is available in [pymodab](../PyModAB) as `find_root_mp`. mpmath itself has no ModAB solver.
+This is a port of the rational Modified Anderson-Björck method (RModAB, `C#/Root/Solvers/RModAB.cs`) for [mpmath](https://mpmath.org/) and [gmpy2](https://gmpy2.readthedocs.io/). It is also available in [pymodab](../PyModAB) as `find_root_mp`. mpmath itself has no ModAB solver.
 
-The method starts with bisection and switches to a rational interpolation through four points when the function is close enough to linear. Its order of convergence is typically 1.870 per evaluation, so the number of evaluations at a simple root grows only with the logarithm of the number of digits. At flat roots it works as bisection. See [How it works](../../README.md#-how-it-works) in the main README.
+The method starts with bisection and switches to a rational interpolation through four points when the function is close enough to linear. Its order of convergence is typically 1.870 per evaluation, so the number of evaluations at a simple root grows with the logarithm of the number of digits. At flat roots it works as bisection. See [How it works](../../README.md#-how-it-works) in the main README.
 
 It needs fewer function evaluations than all the bracketing solvers of mpmath, at 30 to 1000 digits. Like Bisection and Brent, and unlike Illinois, Pegasus, Anderson and Ridder, it finds every root of the 101 test problems to the full tolerance.
 

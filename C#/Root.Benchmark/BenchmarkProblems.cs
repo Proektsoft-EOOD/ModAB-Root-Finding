@@ -517,7 +517,7 @@ namespace Root.Benchmark
             new() { //Noisy Line
                 Name = "f80",
                 F = (x) => x + Math.Sin(x*1e6)/10d + 1e-3,
-                a = -1d, b = 1d,
+                a = -1d, b = 0.9d,
                 // 63661 roots in total, all inside (-0.101, 0.099). Listed below are the roots
                 // that the benchmarked methods converge to, plus the two nearest neighbours of each
                 Roots = noisyLineRoots

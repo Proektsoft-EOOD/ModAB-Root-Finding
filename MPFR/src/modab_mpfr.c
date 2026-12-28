@@ -271,7 +271,7 @@ static void rational_step(mpfr_t *t, mpfr_ptr x, node a, node b, node a0, node b
         mpfr_add(s, s, ya, RND);
         mpfr_div(s, s, den, RND);
         mpfr_neg(s, s, RND);
-        if (!mpfr_nan_p(s)) {
+        if (mpfr_number_p(s)) {
             if (mpfr_cmp(s, s_min) < 0)
                 mpfr_mul(w, w, s_min, RND);
             else if (mpfr_cmp(s, s_max) > 0)

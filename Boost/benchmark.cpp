@@ -23,6 +23,12 @@
 #include "modab_2026.hpp"
 #include "problems.hpp"
 
+#if defined(__GNUC__) && !defined(__clang__)
+#define COMPILER "GCC " __VERSION__ // Clang has its name in __VERSION__
+#else
+#define COMPILER __VERSION__
+#endif
+
 // RModAB is the shipped C code, ../C/src/ModAB.c, compiled unchanged
 extern "C" double modAB_find_root(double (*f)(double), double x1, double x2,
                                   double aTol, double rTol, int maxIter);
@@ -430,7 +436,7 @@ int main(int argc, char **argv) {
         return argc < 2 || std::any_of(argv + 1, argv + argc, [&](char *s) { return !std::strcmp(s, mode); });
     };
     std::printf("# ModAB and Boost.Math: benchmark output\n\nBoost %d.%d.%d, %s\n\n", BOOST_VERSION / 100000,
-                BOOST_VERSION / 100 % 1000, BOOST_VERSION % 100, __VERSION__);
+                BOOST_VERSION / 100 % 1000, BOOST_VERSION % 100, COMPILER);
     std::printf("A letter before a count: E = exception or NaN, M = budget of %d evaluations used up, "
                 "F = result outside the tolerance, - = the problem has no root. "
                 "E, M and F are charged %d evaluations in the sums.\n\n", MAX_ITER, FAILED);

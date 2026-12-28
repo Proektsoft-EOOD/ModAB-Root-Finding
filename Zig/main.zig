@@ -459,7 +459,7 @@ const all_problems = [_]Problem{
     .{ .name = "f_77", .f = f_77, .a = -1.0, .b = 1.0 },
     .{ .name = "f_78", .f = f_78, .a = -1.0, .b = 1.0 },
     .{ .name = "f_79", .f = f_79, .a = -1.0, .b = 1.0 },
-    .{ .name = "f_80", .f = f_80, .a = -1.0, .b = 1.0 },
+    .{ .name = "f_80", .f = f_80, .a = -1.0, .b = 0.9 },
     .{ .name = "f_81", .f = f_81, .a = -1.0, .b = 1.0 },
     .{ .name = "f_82", .f = f_82, .a = -1.0, .b = 1.0 },
     .{ .name = "f_83", .f = f_83, .a = -1.0, .b = 1.0 },
@@ -484,6 +484,15 @@ const all_problems = [_]Problem{
     .{ .name = "f_101", .f = f_101, .a = -std.math.pi, .b = 1.0 },
 };
 
+// The solver takes a plain function pointer, so the counter reaches the problem through a global
+var target: *const fn (f64) f64 = f_01;
+var evals: usize = 0;
+
+fn counted(x: f64) f64 {
+    evals += 1;
+    return target(x);
+}
+
 pub fn main() void {
     const eps: f64 = 1e-14;
     var passed: u32 = 0;
@@ -495,7 +504,8 @@ pub fn main() void {
     std.debug.print("----------------------------------------------------------------------\n", .{});
 
     for (all_problems) |p| {
-        const root = modAB(p.f, p.a, p.b, 0.0, eps, 0.0, 200);
+        target = p.f;
+        const root = modAB(counted, p.a, p.b, 0.0, eps, 0.0, 200);
         const fval = p.f(root);
 
         var status: []const u8 = undefined;
@@ -518,4 +528,5 @@ pub fn main() void {
 
     std.debug.print("----------------------------------------------------------------------\n", .{});
     std.debug.print("Total: {} tests, {} passed, {} failed\n", .{ passed + failed, passed, failed });
+    std.debug.print("Total evaluations: {}\n", .{evals});
 }

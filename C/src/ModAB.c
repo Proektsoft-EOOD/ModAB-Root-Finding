@@ -35,6 +35,13 @@ typedef struct {
     double x, y;
 } Node;
 
+// Swaps two nodes
+FORCE_INLINE void swap_nodes(Node *p, Node *q) {
+    Node t = *p;
+    *p = *q;
+    *q = t;
+}
+
 // Evaluates f(x) and counts the call, so the count is exact on every exit path
 static inline double eval(double (*f)(double), double x) {
     ++evaluation_count;
@@ -50,8 +57,9 @@ static inline bool same_sign(double x, double y) {
 // Checks if x is within the bracket, ends included. The order of a and b does not matter.
 // False for NaN.
 FORCE_INLINE bool is_inside(double x, Node a, Node b) {
-    return a.x < b.x ? a.x <= x && x <= b.x
-                     : b.x <= x && x <= a.x;
+    return a.x < b.x ? 
+        a.x <= x && x <= b.x: 
+        b.x <= x && x <= a.x;
 }
 
 // Closing step: x falls within eps/2 of an end of the bracket. Step inside from that end, to
@@ -100,10 +108,9 @@ FORCE_INLINE double rational_step(Node a, Node b, Node a0, Node b0, double weigh
     double fa = a.y * weight;
     double fb = b.y;
     if (fabs(fa) < fabs(fb)) { // Measure from the end with the smaller ordinate
-        Node p = a, p0 = a0;
-        double fp = fa;
-        a = b; a0 = b0; fa = fb;
-        b = p; b0 = p0; fb = fp;
+        swap_nodes(&a, &b);
+        swap_nodes(&a0, &b0);
+        double t = fa; fa = fb; fb = t;
     }
     double w = a.x - b.x;
     double k = 1.0 / (fa - fb);
@@ -126,7 +133,7 @@ FORCE_INLINE double rational_step(Node a, Node b, Node a0, Node b0, double weigh
     double db = dy - (b.y - b0.y) * u;
     double da = (a0.y - a.y) * v - dy;
     // The curvature does not change sign: da and db have the same sign
-    if (u == 0.0 || v == 0.0 || (da < 0.0 && db < 0.0) || (da > 0.0 && db > 0.0)) {
+    if (u == 0.0 || v == 0.0 || same_sign(da, db)) {
         double ya = fa * k;
         double ya0 = a0.y * k;
         double yb0 = b0.y * k;
@@ -135,8 +142,7 @@ FORCE_INLINE double rational_step(Node a, Node b, Node a0, Node b0, double weigh
         double dya = ya - ya0;
         // The step in units of the secant step
         double s = -(B * dya * (1.0 + v) + A * (ya - yb0)) /
-                    (B * (yb * dya * v + ya0) +
-                     A * (ya * (yb0 - yb) * u + yb0));
+                    (B * (yb * dya * v + ya0) + A * (ya * (yb0 - yb) * u + yb0));
         if (isfinite(s))
             step *= s < 0.3 ? 0.3 : s > 1.7 ? 1.7 : s;
     }
@@ -174,7 +180,7 @@ EXPORT double modAB_find_root(double (*f)(double), double x1, double x2, double 
     Node a0 = { -INFINITY, a.y }, b0 = { INFINITY, b.y };
     bool is_ab = false;
     double weight = 1.0; // Anderson-Bjorck weight of a. The latest point b is never scaled.
-    double margin = 1.0; // Of the switching test
+    double margin = 1.0; // Reduces the deviation allowed by the switching test: halved on each return to bisection
     double threshold = 0.0; // Bracket width that bisection would have reached, times 4
     int slow_steps = 0; // Steps in a row that lag behind, with the residual dropping 4 times
     int fast_steps = 0; // The same, dropping 42 times

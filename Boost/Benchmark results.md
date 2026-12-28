@@ -1,6 +1,6 @@
 # ModAB and Boost.Math: benchmark output
 
-Boost 1.93.0, Clang 21.1.0
+Boost 1.93.0, GCC 16.2.0
 
 A letter before a count: E = exception or NaN, M = budget of 200 evaluations used up, F = result outside the tolerance, - = the problem has no root. E, M and F are charged 202 evaluations in the sums.
 
@@ -8,16 +8,16 @@ A letter before a count: E = exception or NaN, M = budget of 200 evaluations use
 
 | Evaluations    | Boost bisect | Boost TOMS 748 | ModAB | RModAB |
 | :------------- | ---: | ---: | ---: | ---: |
-| SumAll         | 4835 | 3784 | 1992 | 1844 |
-| Valid          | 4428 | 3236 | 1705 | 1561 |
-| Common (92)    | 4378 | 3034 | 1663 | 1519 |
-| - simple (77)  | 3781 | 1094 | 992 | 868 |
+| SumAll         | 4835 | 3781 | 1992 | 1842 |
+| Valid          | 4428 | 3233 | 1705 | 1559 |
+| Common (92)    | 4378 | 3031 | 1663 | 1517 |
+| - simple (77)  | 3781 | 1091 | 992 | 866 |
 | - multiple (15) | 597 | 1940 | 671 | 651 |
 | Ave            | 47.6 | 34.8 | 18.3 | 16.8 |
 | Mean           | 45.2 | 18.8 | 14.7 | 13.2 |
 | Median         | 49 | 13 | 12 | 11 |
 | Max            | 53 | 202 | 78 | 58 |
-| BestAt         | 16 | 24 | 26 | 79 |
+| BestAt         | 16 | 24 | 25 | 80 |
 | Solved         | 93 | 92 | 93 | 93 |
 | Error (E)      | 0 | 0 | 0 | 0 |
 | Max iter (M)   | 0 | 1 | 0 | 0 |
@@ -27,16 +27,16 @@ A letter before a count: E = exception or NaN, M = budget of 200 evaluations use
 
 | Evaluations    | Boost bisect | Boost TOMS 748 | ModAB | RModAB |
 | :------------- | ---: | ---: | ---: | ---: |
-| SumAll         | 6001 | 4344 | 2734 | 2612 |
-| Valid          | 5353 | 3545 | 2329 | 2214 |
-| Common (86)    | 4590 | 2131 | 1376 | 1261 |
-| - simple (77)  | 4220 | 1113 | 1007 | 892 |
+| SumAll         | 6000 | 4343 | 2731 | 2626 |
+| Valid          | 5352 | 3544 | 2326 | 2210 |
+| Common (86)    | 4589 | 2130 | 1373 | 1257 |
+| - simple (77)  | 4219 | 1112 | 1004 | 888 |
 | - multiple (9) | 370 | 1018 | 369 | 369 |
-| Ave            | 57.6 | 38.1 | 25.0 | 23.8 |
+| Ave            | 57.5 | 38.1 | 25.0 | 23.8 |
 | Mean           | 52.3 | 19.4 | 15.9 | 14.4 |
 | Median         | 55 | 13 | 12 | 11 |
 | Max            | 202 | 202 | 202 | 202 |
-| BestAt         | 13 | 26 | 26 | 78 |
+| BestAt         | 13 | 26 | 25 | 77 |
 | Solved         | 91 | 86 | 90 | 90 |
 | Error (E)      | 0 | 0 | 0 | 0 |
 | Max iter (M)   | 2 | 7 | 3 | 3 |
@@ -46,37 +46,37 @@ A letter before a count: E = exception or NaN, M = budget of 200 evaluations use
 
 | Evaluations    | Boost Newton | Boost Halley | Boost Schröder | RModAB |
 | :------------- | ---: | ---: | ---: | ---: |
-| SumAll         | 5070 | 6160 | 6741 | 1844 |
-| Valid          | 4286 | 5239 | 5820 | 1561 |
-| Common (72)    | 1122 | 1281 | 1578 | 768 |
-| - simple (71)  | 1084 | 1227 | 1512 | 756 |
+| SumAll         | 5266 | 6353 | 6934 | 1842 |
+| Valid          | 4482 | 5432 | 6013 | 1559 |
+| Common (71)    | 1116 | 1272 | 1569 | 751 |
+| - simple (70)  | 1078 | 1218 | 1503 | 739 |
 | - multiple (1) | 38 | 54 | 66 | 12 |
-| Ave            | 46.1 | 56.3 | 62.6 | 16.8 |
-| Mean           | 21.7 | 25.3 | 30.4 | 13.2 |
+| Ave            | 48.2 | 58.4 | 64.7 | 16.8 |
+| Mean           | 22.6 | 26.1 | 31.4 | 13.2 |
 | Median         | 14 | 15 | 21 | 11 |
 | Max            | 202 | 202 | 202 | 58 |
-| BestAt         | 16 | 11 | 4 | 74 |
-| Solved         | 79 | 74 | 72 | 93 |
-| Error (E)      | 4 | 3 | 5 | 0 |
+| BestAt         | 15 | 10 | 4 | 75 |
+| Solved         | 78 | 73 | 71 | 93 |
+| Error (E)      | 5 | 3 | 6 | 0 |
 | Max iter (M)   | 2 | 4 | 4 | 0 |
-| Inaccurate (F) | 8 | 12 | 12 | 0 |
+| Inaccurate (F) | 8 | 13 | 12 | 0 |
 
 ## With derivatives, 48 bits
 
 | Evaluations    | Boost Newton | Boost Halley | Boost Schröder | RModAB |
 | :------------- | ---: | ---: | ---: | ---: |
-| SumAll         | 5174 | 6052 | 6765 | 1844 |
-| Valid          | 4162 | 4780 | 5493 | 1561 |
-| Common (80)    | 2224 | 2457 | 2910 | 1103 |
-| - simple (71)  | 1164 | 1368 | 1671 | 756 |
+| SumAll         | 5368 | 6058 | 6961 | 1842 |
+| Valid          | 4356 | 4786 | 5689 | 1559 |
+| Common (79)    | 2216 | 2442 | 2904 | 1086 |
+| - simple (70)  | 1156 | 1353 | 1665 | 739 |
 | - multiple (9) | 1060 | 1089 | 1239 | 347 |
-| Ave            | 44.8 | 51.4 | 59.1 | 16.8 |
-| Mean           | 23.0 | 26.8 | 32.5 | 13.2 |
-| Median         | 16 | 15 | 24 | 11 |
+| Ave            | 46.8 | 51.5 | 61.2 | 16.8 |
+| Mean           | 23.8 | 27.0 | 33.6 | 13.2 |
+| Median         | 16 | 18 | 24 | 11 |
 | Max            | 202 | 202 | 202 | 58 |
-| BestAt         | 11 | 4 | 1 | 81 |
-| Solved         | 85 | 83 | 81 | 93 |
-| Error (E)      | 4 | 3 | 6 | 0 |
+| BestAt         | 10 | 4 | 1 | 83 |
+| Solved         | 84 | 83 | 80 | 93 |
+| Error (E)      | 5 | 3 | 7 | 0 |
 | Max iter (M)   | 2 | 6 | 5 | 0 |
 | Inaccurate (F) | 2 | 1 | 1 | 0 |
 
@@ -104,9 +104,9 @@ A letter before a count: E = exception or NaN, M = budget of 200 evaluations use
 | f18            | 48 | 10 | 11 | 11 | 8 | 9 | 9 |
 | f19            | 48 | 10 | 12 | 11 | 8 | 9 | 9 |
 | f20            | 48 | 13 | 13 | 12 | 10 | 12 | 9 |
-| f21            | 49 | 10 | 9 | 9 | 10 | 9 | 12 |
+| f21            | 49 | 10 | 9 | 8 | 10 | 9 | 12 |
 | f22            | 48 | 9 | 10 | 9 | 8 | 9 | 9 |
-| f23            | 48 | 10 | 9 | 10 | 8 | 9 | 9 |
+| f23            | 48 | 10 | 9 | 9 | 8 | 9 | 9 |
 | f24            | 48 | 136 | 48 | 48 | F 92 | F 54 | F 63 |
 | f25            | 48 | 136 | 48 | 48 | F 104 | F 84 | F 102 |
 | f26            | 48 | 168 | 48 | 48 | F 94 | F 54 | F 63 |
@@ -148,7 +148,7 @@ A letter before a count: E = exception or NaN, M = budget of 200 evaluations use
 | f62            | 48 | 9 | 10 | 8 | 10 | 12 | 12 |
 | f63            | 49 | 9 | 11 | 9 | 10 | 12 | 18 |
 | f64            | 50 | 8 | 9 | 8 | 8 | 9 | 9 |
-| f65            | 49 | 8 | 9 | 9 | 10 | 12 | 12 |
+| f65            | 49 | 8 | 10 | 9 | 10 | 12 | 12 |
 | f66            | 49 | 13 | 13 | 11 | 18 | 24 | 24 |
 | f67            | 49 | 12 | 13 | 11 | 16 | 15 | 15 |
 | f68            | 49 | 8 | 9 | 7 | 12 | 12 | 12 |
@@ -159,17 +159,17 @@ A letter before a count: E = exception or NaN, M = budget of 200 evaluations use
 | f73            | 50 | 140 | 50 | 50 | 100 | F 63 | F 75 |
 | f74            | 50 | 144 | 50 | 50 | F 100 | F 60 | F 75 |
 | f75            | 27 | 64 | 27 | 27 | 50 | F 42 | F 48 |
-| f76            | - 49 | - 48 | - 39 | - 38 | - 64 | - 66 | - 66 |
+| f76            | - 49 | - 48 | - 39 | - 41 | - 64 | - 66 | - 66 |
 | f77            | - 50 | - 81 | - 50 | - 50 | - 68 | - 54 | - 54 |
 | f78            | - 50 | - 55 | - 9 | - 9 | - 202 | - 195 | - 195 |
 | f79            | - 50 | - 45 | - 14 | - 14 | - 178 | - 201 | - 201 |
-| f80            | 50 | 25 | 19 | 16 | 6 | 9 | 9 |
-| f81            | - 49 | - 37 | - 16 | - 13 | - 64 | - 198 | - 198 |
+| f80            | 50 | 22 | 19 | 15 | E 6 | F 3 | E 9 |
+| f81            | - 49 | - 37 | - 16 | - 10 | - 64 | - 198 | - 198 |
 | f82            | 50 | 4 | 5 | 5 | 4 | 6 | 6 |
 | f83            | 50 | 139 | 50 | 50 | F 100 | F 63 | F 75 |
 | f84            | 49 | 21 | 8 | 8 | 6 | 6 | 6 |
 | f85            | 52 | 13 | 11 | 13 | 12 | 12 | 15 |
-| f86            | 51 | 22 | 15 | 12 | 20 | 21 | 27 |
+| f86            | 51 | 22 | 14 | 12 | 20 | 21 | 27 |
 | f87            | 48 | 14 | 8 | 7 | 14 | 6 | 15 |
 | f88            | 50 | 13 | 13 | 10 | E 60 | E 42 | E 45 |
 | f89            | 51 | 12 | 14 | 13 | 8 | 12 | 12 |
@@ -178,7 +178,7 @@ A letter before a count: E = exception or NaN, M = budget of 200 evaluations use
 | f92            | 53 | 16 | 24 | 20 | 34 | 33 | 45 |
 | f93            | 53 | 22 | 23 | 18 | 32 | 39 | 57 |
 | f94            | 53 | 23 | 23 | 19 | 32 | 42 | 66 |
-| f95            | 53 | 22 | 22 | 18 | 30 | 48 | 84 |
+| f95            | 53 | 22 | 22 | 19 | 30 | 48 | 84 |
 | f96            | 53 | 23 | 23 | 18 | 32 | 54 | 63 |
 | f97            | 53 | 33 | 24 | 19 | 32 | 57 | 69 |
 | f98            | 53 | 27 | 18 | 15 | 34 | 63 | 45 |
@@ -190,11 +190,11 @@ A letter before a count: E = exception or NaN, M = budget of 200 evaluations use
 
 |                | Boost bisect | Boost TOMS 748 | ModAB | RModAB | Boost Newton | Boost Halley | Boost Schröder |
 | :------------- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Ave            | 47.73 | 30.21 | 16.90 | 15.67 | 44.88 | 52.11 | 63.02 |
+| Ave            | 47.73 | 30.21 | 16.90 | 15.67 | 44.88 | 52.10 | 63.03 |
 | Ave, common    | 47.73 | 30.21 | 16.90 | 15.67 |  |  |  |
 | Max            | 53 | 200 | 89 | 64 | 164 | 102 | 123 |
-| Best, %        | 15.4 | 32.5 | 23.3 | 81.4 |  |  |  |
-| Failed         | 0 | 0 | 0 | 0 | 13299 | 18328 | 23142 |
+| Best, %        | 15.4 | 32.4 | 23.2 | 81.6 |  |  |  |
+| Failed         | 0 | 0 | 0 | 0 | 13303 | 18327 | 23147 |
 
 92000 brackets, 92000 solved by the four methods without derivatives ("common").
 
@@ -202,12 +202,12 @@ A letter before a count: E = exception or NaN, M = budget of 200 evaluations use
 
 |                | Boost bisect | Boost TOMS 748 | ModAB | RModAB |
 | :------------- | ---: | ---: | ---: | ---: |
-| Median, us     | 97.86 | 159.70 | 52.64 | 49.87 |
-| Min, us        | 93.59 | 154.19 | 51.83 | 49.08 |
-| 90 %, us       | 107.60 | 169.52 | 59.67 | 57.20 |
-| Relative       | 1.96 | 3.20 | 1.06 | 1.00 |
-| Evaluations    | 4785 | 3582 | 1950 | 1802 |
-| ns/evaluation  | 20.5 | 44.6 | 27.0 | 27.7 |
+| Median, us     | 98.97 | 162.00 | 54.09 | 57.15 |
+| Min, us        | 91.85 | 154.00 | 51.98 | 54.95 |
+| 90 %, us       | 108.96 | 173.50 | 61.55 | 64.88 |
+| Relative       | 1.73 | 2.83 | 0.95 | 1.00 |
+| Evaluations    | 4785 | 3579 | 1950 | 1800 |
+| ns/evaluation  | 20.7 | 45.3 | 27.7 | 31.7 |
 
 300 rounds of 40 passes, the methods in turn.
 
@@ -215,12 +215,12 @@ A letter before a count: E = exception or NaN, M = budget of 200 evaluations use
 
 |                | Boost bisect | Boost TOMS 748 | ModAB | RModAB |
 | :------------- | ---: | ---: | ---: | ---: |
-| Median, us     | 78.30 | 49.72 | 32.04 | 30.23 |
-| Min, us        | 74.86 | 48.94 | 31.72 | 29.67 |
-| 90 %, us       | 86.85 | 56.81 | 38.22 | 35.11 |
-| Relative       | 2.59 | 1.65 | 1.06 | 1.00 |
-| Evaluations    | 3781 | 1094 | 992 | 868 |
-| ns/evaluation  | 20.7 | 45.5 | 32.3 | 34.8 |
+| Median, us     | 77.40 | 49.47 | 32.66 | 33.41 |
+| Min, us        | 72.80 | 48.69 | 32.30 | 32.90 |
+| 90 %, us       | 83.80 | 54.77 | 37.94 | 38.82 |
+| Relative       | 2.32 | 1.48 | 0.98 | 1.00 |
+| Evaluations    | 3781 | 1091 | 992 | 866 |
+| ns/evaluation  | 20.5 | 45.3 | 32.9 | 38.6 |
 
 300 rounds of 40 passes, the methods in turn.
 

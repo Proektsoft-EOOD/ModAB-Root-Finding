@@ -50,7 +50,7 @@ header h1 { font-size: 1.25rem; font-weight: 600; margin: 0; line-height: 1.2; l
 header p { margin: 0; color: var(--muted); font-size: 0.86rem; max-width: 80ch; }
 
 .bar { display: flex; flex-wrap: wrap; align-items: end; gap: 6px 10px; margin: 6px 0 4px; }
-.field { display: flex; flex-direction: column; gap: 3px; font-size: 0.78rem; color: var(--muted); }
+.field { display: flex; flex-direction: column; gap: 3px; max-width: 100%; font-size: 0.78rem; color: var(--muted); }
 .field input, .field select {
   font: 13px var(--mono); color: var(--ink); background: var(--field);
   border: 1px solid var(--line); border-radius: 5px; padding: 4px 6px; min-width: 0;
@@ -73,6 +73,7 @@ details .bar { margin: 4px 0 0; }
 .transport .group { display: flex; gap: 6px; align-items: center; }
 .transport label { font-size: 0.85rem; color: var(--muted); display: flex; gap: 6px; align-items: center; }
 .transport input[type=range] { width: 140px; }
+.transport label:has(input:disabled) { opacity: 0.5; }
 #frameInfo { font: 13px var(--mono); color: var(--muted); margin-left: auto; }
 #error { color: var(--x3); font-size: 0.9rem; margin: 0; }
 #error:empty { display: none; }
@@ -112,7 +113,9 @@ canvas.plot { width: 100%; height: clamp(210px, 24vw, 330px); display: block; }
 
 .conv { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 4px clamp(8px, 1vw, 14px) 8px; margin-top: 8px; }
 .conv h2 { font-size: 1rem; font-weight: 600; margin: 0; line-height: 1.2; }
-.conv p { margin: 0 0 3px; font-size: 0.8rem; color: var(--muted); }
+.conv .more { margin: 0 0 3px; font-size: 0.8rem; }
+.conv .more p { margin: 0; }
+details.more:not([open]) > summary { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 canvas#conv { width: 100%; height: clamp(170px, 18vw, 240px); display: block; cursor: pointer; }
 .site-footer { margin-top: 14px; padding: 10px clamp(8px, 1vw, 14px) 12px;
   border-top: 1px solid var(--line); color: var(--muted); font-size: 0.8rem; line-height: 1.4; }
@@ -149,7 +152,7 @@ canvas#conv { width: 100%; height: clamp(170px, 18vw, 240px); display: block; cu
       <label class="field num">tolerance <input id="xtol" value="1e-14"></label>
       <label class="field num">y tolerance <input id="ytol" value="0"></label>
     </div>
-    <p class="fine">The tolerance is passed to every method as both its absolute and its relative tolerance, as the repository's own benchmark does. Each method then applies its own stopping rule: ModAB stops when x2 − x1 ≤ tol·max(|x3|, 1); Brent when |(c − b)/2| ≤ (tol + tol·|b|)/2; Chandrupatla when (2·tol·|xm| + tol)/|b − c| &gt; 0.5. The y tolerance is ModAB's only; Brent and Chandrupatla stop on an exact zero.</p>
+    <p class="fine">The tolerance is passed to every method as both its absolute and its relative tolerance, as the repository's own benchmark does. Each method then applies its own stopping rule: ModAB stops when |a − b| ≤ tol·max(|x3|, 1); Brent when |(c − b)/2| ≤ (tol + tol·|b|)/2; Chandrupatla when (2·tol·|xm| + tol)/|b − c| &gt; 0.5. The y tolerance is ModAB's only; Brent and Chandrupatla stop on an exact zero.</p>
   </details>
   <div id="error" role="alert"></div>
 
@@ -162,13 +165,15 @@ canvas#conv { width: 100%; height: clamp(170px, 18vw, 240px); display: block; cu
     </div>
     <label>Step every <input type="range" id="speed" min="300" max="6000" step="100" value="1500"> <span id="speedVal">1.5 s</span></label>
     <label><input type="checkbox" id="zoom" checked> Zoom to the bracket (Z)</label>
+    <label title="All running methods get the scale of the widest bracket, so a narrower bracket looks narrower"><input type="checkbox" id="relative"> Relative to the widest (W)</label>
+    <label><input type="checkbox" id="motion"> Animate the bracket (A)</label>
     <span id="frameInfo"></span>
   </div>
 
   <div class="legend" aria-label="Plot legend">
-    <span><svg viewBox="0 0 18 14"><circle cx="9" cy="7" r="4.5" fill="var(--muted)"/></svg>bracket ends (p1/p2, b/c, a/b)</span>
-    <span><svg viewBox="0 0 18 14"><rect x="4" y="2" width="10" height="10" fill="none" stroke="var(--x3)" stroke-width="1.6"/></svg>working ordinates (A&amp;B corrected)</span>
-    <span><svg viewBox="0 0 18 14"><circle cx="9" cy="7" r="4" fill="none" stroke="var(--muted)" stroke-width="1.6"/></svg>dropped ends (3- or 4-point model), or c</span>
+    <span><svg viewBox="0 0 18 14"><circle cx="9" cy="7" r="4.5" fill="var(--muted)"/></svg>bracket ends (a/b, b/c, a/b)</span>
+    <span><svg viewBox="0 0 18 14"><rect x="4" y="2" width="10" height="10" fill="none" stroke="var(--x3)" stroke-width="1.6"/></svg>ordinate of a with its A&amp;B weight</span>
+    <span><svg viewBox="0 0 18 14"><circle cx="9" cy="7" r="4" fill="none" stroke="var(--muted)" stroke-width="1.6"/></svg>dropped points (a0, b0), or a, c</span>
     <span><svg viewBox="0 0 18 14"><path d="M1 12 Q9 1 17 6" fill="none" stroke="var(--ym)" stroke-width="1.6" stroke-dasharray="4 3"/></svg>interpolating model</span>
     <span><svg viewBox="0 0 18 14"><line x1="9" y1="0" x2="9" y2="14" stroke="var(--brent)" stroke-width="1.5" stroke-dasharray="2 2"/></svg>candidate point</span>
     <span><svg viewBox="0 0 18 14"><rect x="2" y="3" width="14" height="8" fill="var(--ym)" opacity="0.25"/></svg>allowed step range</span>
@@ -200,7 +205,8 @@ canvas#conv { width: 100%; height: clamp(170px, 18vw, 240px); display: block; cu
 
   <section class="conv">
     <h2>Convergence</h2>
-    <p>Solid: width of the current bracket; the last dot is the convergence check. Dotted: |f(x3)|, with exact zeros drawn at 10⁻¹⁸. Dashed verticals: ModAB switches to A&amp;B (green) or falls back to bisection (red). Click to jump to an iteration.</p>
+    <details class="more"><summary>Solid: width of the current bracket. Dotted: |f(x3)|. Click the chart to jump to an iteration.</summary>
+      <p>The last dot of a solid line is the convergence check. Exact zeros of f are drawn at 10⁻¹⁸. Dashed verticals: ModAB switches to A&amp;B (green) or returns to bisection (red).</p></details>
     <canvas id="conv" aria-label="Convergence plot"></canvas>
   </section>
   <footer class="site-footer">
@@ -349,197 +355,208 @@ function compileExpr(src) {
 // ============================ shared safeguards ============================
 const sameSign = (x, y) => (x < 0 && y < 0) || (x > 0 && y > 0);
 const safeMidpoint = (x1, x2) => 0.5 * x1 + 0.5 * x2;
-function safeSecant(x1, y1, x2, y2) {
-  let a = Math.abs(y1), b = Math.abs(y2), den = a + b;
-  if (!(den > 0)) return safeMidpoint(x1, x2);
-  if (den === Infinity) {
-    if (a === Infinity || b === Infinity) return safeMidpoint(x1, x2);
-    a *= 0.5; b *= 0.5; den = a + b;
-  }
-  const x = (b / den) * x1 + (a / den) * x2;
-  return x < x1 ? x1 : (x > x2 ? x2 : x);
+const inBracket = (x, xa, xb) => (xa < xb ? xa <= x && x <= xb : xb <= x && x <= xa);   // false for NaN
+const f64 = new Float64Array(1), i64 = new BigInt64Array(f64.buffer);
+function nextAfter(x, y) {   // the next number after x in the direction of y
+  if (x === 0) return y > 0 ? Number.MIN_VALUE : -Number.MIN_VALUE;
+  f64[0] = x;
+  i64[0] += BigInt((y > x) === (x > 0) ? 1 : -1);
+  return f64[0];
 }
-const abFactor = (y3, yMoved) => { const m = 1 - y3 / yMoved; return m > 0 ? m : 0.5; };
 const NAN = NaN, INF = Infinity;
-const copysign = (m, s) => (s < 0 || Object.is(s, -0)) ? -Math.abs(m) : Math.abs(m);
 
 // ====================== Rational ModAB (Python/Native/ModAB.py) ======================
-function traceRModAB(f, a, b, y = 0, xtol = 1e-14, ytol = 0, maxiter = 200) {
+// b is the point evaluated last and a is the opposite end of the bracket. a0 and b0 are the
+// points dropped last beyond a and b. A side that has none yet takes it at infinity.
+
+// Root of (x - r)/(p*x^2 + q*x + s) through a, b (with the weight of a), a0 and b0. A point at
+// infinity turns it into the 3-point model with p = 0. The step is in units of the secant step,
+// from the end with the smaller ordinate. The quantities that the panel shows go to s.
+function rationalStep(a, b, a0, b0, weight, s) {
+  let fa = a.y * weight, fb = b.y;
+  s.from = "b";
+  if (Math.abs(fa) < Math.abs(fb)) {
+    [a, b] = [b, a]; [a0, b0] = [b0, a0]; [fa, fb] = [fb, fa];
+    s.from = "a";
+  }
+  const w = a.x - b.x, k = 1 / (fa - fb), gb = fb * k;
+  let step = w * gb;
+  s.rare = false;
+  if (!(Math.abs(gb) >= 2 ** -1022 && Math.abs(gb) < INF)) {   // fa - fb or fb * k is out of range
+    s.rare = true;
+    if (k === 0) return s.xs = Math.abs(fa) === INF ? NAN : b.x - w * (0.5 * fb / (0.5 * fa - 0.5 * fb));
+    if (!isFinite(k)) return s.xs = b.x - w * (fb / (fa - fb));
+    s.rare = false;
+    const t = w * k;
+    if (isFinite(t)) step = t * fb;
+  }
+  s.xs = b.x - step;
+  s.sec = -step;
+  const u = w / (b.x - b0.x), v = w / (a0.x - a.x);   // 0 for a point at infinity
+  const dy = a.y - b.y;
+  const db = dy - (b.y - b0.y) * u, da = (a0.y - a.y) * v - dy;
+  [s.da, s.db, s.u, s.v] = s.from === "b" ? [da, db, u, v] : [db, da, v, u];   // u beyond b, v beyond a
+  s.four = u !== 0 && v !== 0;
+  s.curveSign = s.four && !sameSign(da, db);
+  if (!s.curveSign) {
+    const ga = fa * k, ga0 = a0.y * k, gb0 = b0.y * k;
+    const A = ga0 * u * (1 + v), B = gb0 * v * (1 + u), dga = ga - ga0;
+    s.ratio = -(B * dga * (1 + v) + A * (ga - gb0)) /
+      (B * (gb * dga * v + ga0) + A * (ga * (gb0 - gb) * u + gb0));
+    if (!Number.isFinite(s.ratio)) s.ratNaN = true;
+    else {
+      s.limits = [b.x - 0.3 * step, b.x - 1.7 * step].sort((p, q) => p - q);
+      s.xrat = b.x - s.ratio * step;
+      s.used = Math.min(Math.max(s.ratio, 0.3), 1.7);
+      s.ratClamp = s.used !== s.ratio;
+      step *= s.used;
+    }
+  }
+  return b.x - step;
+}
+
+// x falls within eps/2 of an end: step inside from it, to get to the other side of the root.
+function closingStep(x, a, b, a0, eps, threshold, s) {
+  const h = 0.5 * eps, dx = a.x - b.x;
+  if (Math.abs(x - a.x) <= h) {
+    const dy = Math.abs(a0.y) - Math.abs(a.y);
+    const u = dy > 0 ? Math.abs(a.x - a0.x) * (Math.abs(a.y) / dy) : 0;
+    const isLonger = h < u && u < Math.abs(dx) - h;
+    if (!isLonger && x !== a.x) { s.closing = "keep"; return [x, threshold]; }
+    const step = isLonger ? u : h;
+    x = dx < 0 ? a.x + step : a.x - step;
+    threshold = Math.min(threshold, eps);   // if a is just flat: bisect
+    s.closing = isLonger ? "secant" : "a";
+  } else {
+    x = dx < 0 ? b.x - h : b.x + h;
+    s.closing = "b";
+  }
+  if (x === a.x) x = nextAfter(x, b.x);   // eps/2 is lost to rounding
+  else if (x === b.x) x = nextAfter(x, a.x);
+  return [x, threshold];
+}
+
+function traceRModAB(f, x1, x2, y = 0, xtol = 1e-14, ytol = 0, maxiter = 200) {
   let n = 0;
   const F = (x) => { n++; return f(x) - y; };
-  let x1 = Math.min(a, b), x2 = Math.max(a, b);
+  if (x2 < x1) [x1, x2] = [x2, x1];
   const steps = [];
   const epsy = ytol * Math.max(Math.abs(y), 1);
+  const stop = (root, status, iters) => ({ steps, res: { root, status, nfev: n, iters } });
 
-  let y1 = F(x1);
-  if (Math.abs(y1) <= epsy) return { steps, res: { root: x1, status: "f(a) = y", nfev: n, iters: 0 } };
-  let y2 = F(x2);
-  if (Math.abs(y2) <= epsy) return { steps, res: { root: x2, status: "f(b) = y", nfev: n, iters: 0 } };
-  if (Number.isNaN(y1) || Number.isNaN(y2)) return { steps, res: { root: NAN, status: "f is NaN at an end point", nfev: n, iters: 0 } };
-  if (sameSign(y1, y2)) return { steps, res: { root: NAN, status: "no sign change", nfev: n, iters: 0 } };
+  let a = { x: x1, y: F(x1) };
+  if (Math.abs(a.y) <= epsy) return stop(x1, "f(a) = y", 0);
+  let b = { x: x2, y: F(x2) };
+  if (Math.abs(b.y) <= epsy) return stop(x2, "f(b) = y", 0);
+  if (Number.isNaN(a.y) || Number.isNaN(b.y)) return stop(NAN, "f is NaN at an end point", 0);
+  if (sameSign(a.y, b.y)) return stop(NAN, "no sign change", 0);
 
-  let f1 = y1, f2 = y2, side = 0, bisection = true;
-  let threshold = x2 - x1;
-  const C = 2, PLATEAU_RATIO = 0.99, FAST = 42, SLOW = 4, MAX_RESIDUAL_STEPS = 3;
-  let margin = 1.0, last = 0, residualSteps = 0;
-  let xl = NAN, fl = NAN, xr = NAN, fr = NAN;
+  let a0 = { x: -INF, y: a.y }, b0 = { x: INF, y: b.y };
+  let bisection = true, weight = 1, margin = 1;   // weight of a; margin of the switching test
+  let threshold = 0;                              // width that bisection would have reached, times 4
+  let slowSteps = 0, fastSteps = 0;
 
   for (let it = 1; it <= maxiter; it++) {
-    const dx = x2 - x1;
-    let x3, epsx, s = { it, x1, x2, f1, f2, y1: bisection ? f1 : y1, y2: bisection ? f2 : y2,
-      width: dx, margin, sideIn: side, thrIn: threshold, lastIn: last,
-      xl, fl, xr, fr, mode: bisection ? "bisection" : "secant",
-      sw: null, ym: null, m: null, scaled: null, clamped: null, fallback: false,
-      switching: false, plateau: null, shrink: null, keep: false, tier: null,
-      resIn: residualSteps,
-      xs: null, xp: null, fp: null, curveSign: false, ratClamp: false, closing: false,
-      four: false, pts4: null, uv: null, ratNaN: false,
-      lim: null, dev: null, pl: null, pr: null, tRaw: null, model: null };
+    const width = Math.abs(a.x - b.x), l = a.x < b.x ? a : b, r = l === a ? b : a;
+    // x1, x2 are the left and right end, for the plot
+    const s = { it, a, b, a0, b0, x1: l.x, x2: r.x, f1: l.y, f2: r.y, width, weight, margin,
+      thrIn: threshold, slowIn: slowSteps, fastIn: fastSteps, mode: bisection ? "bisection" : "secant",
+      sw: null, ym: null, m: null, fallback: false, switching: false, shrink: null, keep: null,
+      xs: null, ratio: null, limits: null, xrat: null, ratClamp: false, ratNaN: false, rare: false,
+      four: false, curveSign: false, closing: null, outside: false };
 
-    if (bisection) {
-      x3 = safeMidpoint(x1, x2);
-      epsx = xtol * Math.max(Math.abs(x3), 1);
-      s.xmid = x3;
-    } else {
-      const df = f2 - f1;
-      const pl = df * (x1 - xl) - (f1 - fl) * dx;
-      const pr = (fr - f2) * dx - df * (xr - x2);
-      s.pl = pl; s.pr = pr;
-      const xsec = safeSecant(x1, y1, x2, y2);
-      s.xs = xsec;
-      if ((pl < 0 && 0 < pr) || (pr < 0 && 0 < pl)) {
-        x3 = xsec; s.curveSign = true;
-      } else {
-        // 4-point model (x - r)/(p*x^2 + q*x + s) once an endpoint has been dropped on each
-        // side, else the 3-point (x - r)/(p*x + q) through the one dropped last.
-        let t = NAN, q1 = NAN, c = NAN;
-        const four = !Number.isNaN(xl) && !Number.isNaN(xr);
-        s.four = four;
-        if (y2 !== 0) {
-          const k = 1 / y2;
-          if (isFinite(k)) {
-            q1 = y1 * k;
-            c = 1 - q1;
-            if (four) {
-              const ql = fl * k, qr = fr * k, sc = 1 / dx;
-              const u = (x1 - xl) * sc, v = (xr - x2) * sc;
-              const ga = qr * (ql * c * u + (ql - q1));
-              const qr1 = 1 - qr, u1 = 1 + u, v1 = 1 + v;
-              const gb = ql * (q1 * qr1 + qr * c * v);
-              const gc = q1 * (ql * qr1 * u1 + qr * (1 - ql) * v);
-              const den = gb * u * u1 + ga * v * v1;
-              if (den !== 0) t = dx * gc * u * v1 / den;
-              s.pts4 = [[xl, fl], [xr, fr]];
-              s.uv = [u, v];
-              s.model = [q1, ql, qr, c];
-            } else {
-              const xp = last === 1 ? xl : xr, fp = last === 1 ? fl : fr;
-              s.xp = xp; s.fp = fp;
-              const qp = fp * k, u = xp - x1;
-              const den = dx * (qp - q1) - u * qp * c;
-              if (den !== 0) t = dx * u * q1 * (qp - 1) / den;
-              s.model = [q1, qp, c, u];
-            }
-          }
-        }
-        s.tRaw = t;
-        if (isFinite(t)) {
-          const aq = Math.abs(q1);
-          const lim = 0.7 * (aq < 1 ? dx * aq : dx);
-          const dev = t * c + dx * q1;
-          s.lim = lim; s.dev = dev;
-          if (Math.abs(dev) > lim) { t = (copysign(lim, dev) - dx * q1) / c; s.ratClamp = true; }
-          t += x1;
-          x3 = t < x2 ? t : x2;
-        } else {
-          x3 = xsec; s.ratNaN = true;
-        }
-      }
-      epsx = xtol * Math.max(Math.abs(x3), 1);
-      const h = 0.5 * epsx, before = x3;
-      if (last === 1) { if (x3 - x1 < h && x1 + h < x2) x3 = x1 + h; }
-      else if (x2 - x3 < h && x2 - h > x1) x3 = x2 - h;
-      if (x3 !== before) s.closing = true;
-      s.xrat = before;
+    let x3 = safeMidpoint(a.x, b.x);
+    s.xmid = x3;
+    if (!bisection) {
+      const xs = rationalStep(a, b, a0, b0, weight, s);
+      if (inBracket(xs, a.x, b.x)) x3 = xs;
+      else s.outside = true;   // the step has overflowed or underflowed: keep the midpoint
     }
-    s.epsx = epsx;
-
-    if (dx <= epsx) {
-      Object.assign(s, { final: true, xconv: true, x3, y3: null, nfev: n, nx1: x1, nx2: x2,
-        sideOut: side, thrOut: threshold });
+    const eps = xtol * Math.max(Math.abs(x3), 1);
+    s.epsx = eps;
+    if (width <= eps) {
+      Object.assign(s, { final: true, xconv: true, x3, y3: null, nfev: n, nx1: l.x, nx2: r.x });
       steps.push(s);
-      return { steps, res: { root: x3, status: "x-converged", nfev: n, iters: it - 1 } };
+      return stop(x3, "x-converged", it - 1);
     }
 
-    let switching = false, y3;
+    const h = 0.5 * eps, closing = Math.abs(x3 - a.x) <= h || Math.abs(x3 - b.x) <= h;
+    if (closing) {
+      [x3, threshold] = closingStep(x3, a, b, a0, eps, threshold, s);
+      if (x3 === a.x || x3 === b.x) break;   // there are no numbers left inside the bracket
+    }
+
+    const y3 = F(x3), ay3 = Math.abs(y3);
+    Object.assign(s, { x3, y3, nfev: n });
+    if (!(ay3 > epsy)) {
+      const conv = ay3 <= epsy;
+      Object.assign(s, { final: true, yconv: conv, invalid: !conv, nx1: conv ? x3 : l.x, nx2: conv ? x3 : r.x });
+      steps.push(s);
+      return stop(conv ? x3 : NAN, conv ? "y-converged" : "f(x3) is NaN", it);
+    }
+
     if (bisection) {
-      y3 = F(x3);
-      const dy = f2 - f1;
+      const dy = b.y - a.y;
       if (isFinite(dy)) {
-        const ym = (f1 + f2) * 0.5, r = 1 - Math.abs(ym / dy), k = r * r;
-        const lhs = Math.abs(ym - y3), rhs = (k * Math.abs(ym) + k * Math.abs(y3)) * margin;
+        const ym = 0.5 * (a.y + b.y), r = 1 - Math.abs(ym / dy), k = margin * r * r;
+        const lhs = Math.abs(ym - y3), rhs = k * Math.abs(ym) + k * Math.abs(y3);
         // |ym - y3| < rhs is a band of half-height rhs about the chord value ym: f(mid)
         // passes exactly when it falls strictly between the edges.
         const fin3 = isFinite(rhs) && isFinite(y3);
-        Object.assign(s, { ym, dy, r, k, lhs, rhs, sw: lhs < rhs,
+        s.switching = lhs < rhs;
+        Object.assign(s, { ym, dy, r, k, lhs, rhs, sw: s.switching,
           bandLo: fin3 ? ym - rhs : NAN, bandHi: fin3 ? ym + rhs : NAN });
-        if (lhs < rhs) { bisection = false; switching = true; threshold = C * dx; y1 = f1; y2 = f2; }
       }
+    }
+
+    if ((b.y < 0) === (y3 < 0)) {
+      if (!bisection) {   // a is retained once more: Anderson-Bjorck
+        s.m = 1 - y3 / b.y;
+        weight *= s.m > 0 ? s.m : 0.5;
+      }
+      s.retained = true;
+      b0 = b;
     } else {
-      if (x3 === x1) { y3 = f1; s.clamped = "x1"; }
-      else if (x3 === x2) { y3 = f2; s.clamped = "x2"; }
-      else y3 = F(x3);
+      a0 = b0; b0 = a; a = b;
+      weight = 1;
+    }
+    b = { x: x3, y: y3 };
+    s.weightOut = weight;
+
+    if (s.switching) {
+      bisection = false;
+      threshold = Math.min(width, Number.MAX_VALUE);
+    } else if (!bisection) {
+      // Return to bisection if the bracket lags behind, unless the residual drops 42 times for up
+      // to 7 steps, or 4 times for up to 3 steps. A closing step that lags behind always returns.
+      s.thr = threshold;
+      if (Math.abs(b.x - a.x) <= threshold) slowSteps = fastSteps = 0;
+      else {
+        const yMin = Math.min(Math.abs(a.y), Math.abs(b0.y));
+        s.shrink = [ay3, yMin];
+        if (!closing) {
+          if (42 * ay3 < yMin && ++fastSteps <= 7) s.keep = "fast";
+          else if (4 * ay3 < yMin && ++slowSteps <= 3) s.keep = "slow";
+        }
+        Object.assign(s, { slowOut: slowSteps, fastOut: fastSteps });
+        if (!s.keep) {
+          s.fallback = true;
+          bisection = true;
+          weight = 1;
+          margin *= 0.5;
+          slowSteps = fastSteps = 0;
+        }
+      }
       threshold *= 0.5;
     }
-    s.switching = switching;
-    Object.assign(s, { x3, y3, nfev: n });
-
-    const ay3 = Math.abs(y3);
-    if (!(ay3 > epsy)) {
-      const conv = ay3 <= epsy;
-      Object.assign(s, { final: true, yconv: conv, invalid: !conv, nx1: conv ? x3 : x1,
-        nx2: conv ? x3 : x2, sideOut: side, thrOut: threshold });
-      steps.push(s);
-      return { steps, res: { root: conv ? x3 : NAN, status: conv ? "y-converged" : "f(x3) is NaN", nfev: n, iters: it } };
-    }
-
-    if (bisection) {
-      if (sameSign(f1, y3)) { xl = x1; fl = f1; x1 = x3; f1 = y3; last = 1; }
-      else { xr = x2; fr = f2; x2 = x3; f2 = y3; last = -1; }
-    } else {
-      const yl = f1, yr = f2;
-      if (sameSign(f1, y3)) {
-        if (side === 1) { s.m = 1 - y3 / y1; s.scaled = s.m > 0 ? "y2*" : "y2* (halved)"; y2 *= abFactor(y3, y1); }
-        else { s.plateau = [ay3, PLATEAU_RATIO * Math.abs(yl)]; if (!switching || ay3 <= PLATEAU_RATIO * Math.abs(yl)) side = 1; }
-        if (x3 !== x1) { xl = x1; fl = f1; }
-        x1 = x3; y1 = y3; f1 = y3; last = 1;
-      } else {
-        if (side === -1) { s.m = 1 - y3 / y2; s.scaled = s.m > 0 ? "y1*" : "y1* (halved)"; y1 *= abFactor(y3, y2); }
-        else { s.plateau = [ay3, PLATEAU_RATIO * Math.abs(yr)]; if (!switching || ay3 <= PLATEAU_RATIO * Math.abs(yr)) side = -1; }
-        if (x3 !== x2) { xr = x2; fr = f2; }
-        x2 = x3; y2 = y3; f2 = y3; last = -1;
-      }
-      // Width test failed? Keep A&B while the residual is still falling fast enough:
-      // more than 42x (uncapped), or more than 4x for at most MAX_RESIDUAL_STEPS in a row.
-      if (x2 - x1 > threshold) {
-        const best = Math.min(Math.abs(yl), Math.abs(yr));
-        s.shrink = [ay3, best];
-        if (FAST * ay3 < best) { s.keep = true; s.tier = "fast"; }
-        else if (residualSteps < MAX_RESIDUAL_STEPS && SLOW * ay3 < best) {
-          ++residualSteps; s.keep = true; s.tier = "slow";
-        } else {
-          // reached here with 4x still holding only when the cap is spent
-          s.tier = SLOW * ay3 < best ? "capped" : "stalled";
-          bisection = true; side = 0; margin *= 0.5; residualSteps = 0;
-          s.fallback = true;
-        }
-      } else residualSteps = 0;
-    }
-    Object.assign(s, { nx1: x1, nx2: x2, sideOut: side, thrOut: threshold, marginOut: margin,
-      lastOut: last, resOut: residualSteps });
+    Object.assign(s, { nx1: Math.min(a.x, b.x), nx2: Math.max(a.x, b.x), thrOut: threshold, marginOut: margin });
     steps.push(s);
   }
-  return { steps, res: { root: NAN, status: "max iterations reached", nfev: n, iters: maxiter } };
+  // Out of iterations, or of numbers inside the bracket. The tolerance is out of reach, unless
+  // the end that is larger in size meets it.
+  const xe = Math.abs(a.x) > Math.abs(b.x) ? a.x : b.x, iters = steps.length;
+  if (Math.abs(a.x - b.x) <= xtol * Math.max(Math.abs(xe), 1)) return stop(xe, "x-converged", iters);
+  return stop(NAN, iters < maxiter ? "no numbers left inside the bracket" : "max iterations reached", iters);
 }
 
 // ====================== Brent (port of C#/Root/Solvers/Brent.cs) ======================
@@ -607,8 +624,9 @@ function traceBrent(f, a, b, y = 0, aTol = 1e-14, rTol = 1e-14, maxiter = 200) {
     if (Math.abs(d) > xTol) nx = p2.X + d;
     else { nx = p2.X + Math.abs(xTol) * Math.sign(xm); s.minStep = true; }
     p2 = { X: nx, Y: F(nx) };
+    const other = sameSign(p2.Y, p3.Y) ? p1.X : p3.X;   // the next iteration resets c to a in that case
     Object.assign(s, { x3: nx, y3: p2.Y, d, dOut: d, eOut: e,
-      nx1: Math.min(p2.X, p3.X), nx2: Math.max(p2.X, p3.X) });
+      nx1: Math.min(p2.X, other), nx2: Math.max(p2.X, other) });
     if (Number.isNaN(p2.Y)) {
       Object.assign(s, { final: true, invalid: true });
       steps.push(s);
@@ -686,7 +704,7 @@ function traceChandrupatla(f, a0, b0, y = 0, aTol = 1e-14, rTol = 1e-14, maxiter
 }
 
 // ---------------------------------------------------------------- CORE-END
-const SUITE = [{"group": "Galdino, regula falsi family", "items": [["f01", "x**3 - 1", "0", "1.5"], ["f02", "x**2 * (x**2 / 3 + sqrt(2) * sin(x)) - sqrt(3) / 18", "0.1", "1"], ["f03", "11 * x**11 - 1", "0.1", "1"], ["f04", "x**3 + 1", "-1.8", "0"], ["f05", "x**3 - 2 * x - 5", "2", "3"], ["f06", "2 * x * exp(-5) + 1 - 2 * exp(-5 * x)", "0", "1"], ["f07", "2 * x * exp(-10) + 1 - 2 * exp(-10 * x)", "0", "1"], ["f08", "2 * x * exp(-20) + 1 - 2 * exp(-20 * x)", "0", "1"], ["f09", "(1 + (1 - 5)**2) * x**2 - (1 - 5 * x)**2", "0", "1"], ["f10", "(1 + (1 - 10)**2) * x**2 - (1 - 10 * x)**2", "0", "1"], ["f11", "(1 + (1 - 20)**2) * x**2 - (1 - 20 * x)**2", "0", "1"], ["f12", "x**2 - (1 - x)**5", "0", "1"], ["f13", "x**2 - (1 - x)**10", "0", "1"], ["f14", "x**2 - (1 - x)**20", "0", "1"], ["f15", "(1 + (1 - 5)**4) * x - (1 - 5 * x)**4", "0", "1"], ["f16", "(1 + (1 - 10)**4) * x - (1 - 10 * x)**4", "0", "1"], ["f17", "(1 + (1 - 20)**4) * x - (1 - 20 * x)**4", "0", "1"], ["f18", "exp(-5 * x) * (x - 1) + x**5", "0", "1"], ["f19", "exp(-10 * x) * (x - 1) + x**10", "0", "1"], ["f20", "exp(-20 * x) * (x - 1) + x**20", "0", "1"], ["f21", "x**2 + sin(x / 5) - 1 / 4", "0", "1"], ["f22", "x**2 + sin(x / 10) - 1 / 4", "0", "1"], ["f23", "x**2 + sin(x / 20) - 1 / 4", "0", "1"], ["f24", "(x + 2) * (x + 1) * (x - 3)**3", "2.6", "4.6"], ["f25", "(x - 4)**5 * log(x)", "3.6", "5.6"], ["f26", "(sin(x) - x / 4)**3", "2", "4"], ["f27", "(81 - (x + 1.11111) * (108 - (x + 1.11111) * (54 - (x + 1.11111) * (12 - (x + 1.11111))))) * (1 if (x + 1.11111) < 3 else (-1 if (x + 1.11111) > 3 else 0))", "1", "3"], ["f28", "sin((x - 7.143)**3)", "7", "8"], ["f29", "exp((x - 3)**5) - 1", "2.6", "4.6"], ["f30", "exp((x - 3)**5) - exp(x - 1)", "4", "5"], ["f31", "pi - 1 / x", "0.05", "5"], ["f32", "4 - tan(x)", "0", "1.5"], ["f33", "cos(x) - x**3", "0", "4"]]}, {"group": "Stage, comments on Brent's method", "items": [["f34", "cos(x) - x", "-11", "9"], ["f35", "sqrt(abs(x - 2 / 3)) * (1 if x <= 2 / 3 else -1) - 0.1", "-11", "9"], ["f36", "abs(x - 2 / 3)**0.2 * (1 if x <= 2 / 3 else -1)", "-11", "9"], ["f37", "(x - 7 / 9)**3 + (x - 7 / 9) * 1e-3", "-11", "9"], ["f38", "-0.5 if x <= 1 / 3 else 0.5", "-11", "9"], ["f39", "-1e-3 if x <= 1 / 3 else 1 - 1e-3", "-11", "9"], ["f40", "0 if x == 0 else 1 / (x - 2 / 3)", "-11", "9"]]}, {"group": "Swift and Lindfield, continuation vs Brent", "items": [["f41", "2 * x * exp(-5) - 2 * exp(-5 * x) + 1", "0", "10"], ["f42", "(x**2 - x - 6) * (x**2 - 3 * x + 2)", "0", "pi"], ["f43", "x**3", "-1", "1.5"], ["f44", "x**5", "-1", "1.5"], ["f45", "x**7", "-1", "1.5"], ["f46", "(exp(-5 * x) - x - 0.5) / x**5", "0.09", "0.7"], ["f47", "1 / sqrt(x) - 2 * log(5e3 * sqrt(x)) + 0.8", "0.0005", "0.5"], ["f48", "1 / sqrt(x) - 2 * log(5e7 * sqrt(x)) + 0.8", "0.0005", "0.5"], ["f49", "(-x**3 - x - 1) if x <= 0 else (x**(1 / 3) - x - 1)", "-1", "1"], ["f50", "x**3 - 2 * x - x + 3", "-3", "2"], ["f51", "log(x)", "0.5", "5"], ["f52", "(10 - x) * exp(-10 * x) - x**10 + 1", "0.5", "8"], ["f53", "exp(sin(x)) - x - 1", "1.0", "4"], ["f54", "2 * sin(x) - 1", "0.1", "pi / 3"], ["f55", "(x - 1) * exp(-x)", "0.0", "1.5"], ["f56", "(x - 1)**3 - 1", "1.5", "3"], ["f57", "exp(x**2 + 7 * x - 30) - 1", "2.6", "3.5"], ["f58", "atan(x) - 1", "1.0", "8"], ["f59", "exp(x) - 2 * x - 1", "0.2", "3"], ["f60", "exp(-x) - x - sin(x)", "0.0", "2"], ["f61", "x**2 - sin(x)**2 - 1", "-1", "2"], ["f62", "sin(x) - x / 2", "pi / 2", "pi"]]}, {"group": "Oliveira and Takahashi, ITP benchmark", "items": [["f63", "x * exp(x) - 1", "-1", "1"], ["f64", "tan(x - 1 / 10)", "-1", "1"], ["f65", "sin(x) + 0.5", "-1", "1"], ["f66", "4 * x**5 + x * x + 1", "-1", "1"], ["f67", "x + x**10 - 1", "-1", "1"], ["f68", "pi**x - e", "-1", "1"], ["f69", "log(abs(x - 10 / 9))", "-1", "1"], ["f70", "1 / 3 + (1 if x > 0 else (-1 if x < 0 else 0)) * abs(x)**(1 / 3) + x**3", "-1", "1"], ["f71", "(x + 2 / 3) / (x + 101 / 100)", "-1", "1"], ["f72", "(x * 1e6 - 1)**3", "-1", "1"], ["f73", "exp(x) * (x * 1e6 - 1)**3", "-1", "1"], ["f74", "(x - 1 / 3)**2 * atan(x - 1 / 3)", "-1", "1"], ["f75", "(1 if 3 * x - 1 > 0 else (-1 if 3 * x - 1 < 0 else 0)) * (1 - sqrt(1 - (3 * x - 1)**2 / 81))", "-1", "1"], ["f76", "(1 + 1e6) / 1e6 if x > (1 - 1e6) / 1e6 else -1", "-1", "1"], ["f77", "1 / (21 * x - 1) if x != 1 / 21 else 0", "-1", "1"], ["f78", "x * x / 4 + ceil(x / 2) - 0.5", "-1", "1"], ["f79", "ceil(10 * x - 1) + 0.5", "-1", "1"], ["f80", "x + sin(x * 1e6) / 10 + 1e-3", "-1", "1"], ["f81", "1 + sin(1 / (x + 1)) if x > -1 else -1", "-1", "1"], ["f82", "202 * x - 2 * floor((2 * x + 1e-2) / 2e-2) - 0.1", "-1", "1"], ["f83", "(202 * x - 2 * floor((2 * x + 1e-2) / 2e-2) - 0.1)**3", "-1", "1"]]}, {"group": "SciML benchmark suite", "items": [["f84", "(x - 1) * (x - 2) * (x - 3) * (x - 4) * (x - 5) - 0.05", "0.5", "5.5"], ["f85", "sin(x) - 0.5 * x - 0.3", "-10.0", "10.0"], ["f86", "exp(x) - 1 - x - x * x / 2 - 0.005", "-2.0", "2.0"], ["f87", "1 / (x - 0.5) - 2 - 0.05", "0.6", "2.0"], ["f88", "log(x) - x + 2 - 0.05", "0.1", "3.0"], ["f89", "sin(20 * x) + 0.1 * x - 0.1", "-4.0", "5.0"], ["f90", "x**3 - 2 * x**2 + x - 0.025", "-1.0", "2.0"], ["f91", "x * sin(1 / x) - 0.1 - 0.01", "0.01", "1.0"], ["f92", "x**3 - 0.001", "-10", "10"]]}, {"group": "Near-symmetric monomials, a vertical tangent and a counterexample (f93–f101)", "items": [["f93", "x**5 - 0.001", "-10", "10"], ["f94", "x**7 - 0.001", "-10", "10"], ["f95", "x**9 - 0.001", "-10", "10"], ["f96", "x**11 - 0.001", "-10", "10"], ["f97", "x**13 - 0.001", "-10", "10"], ["f98", "x**15 - 0.001", "-10", "10"], ["f99", "x**17 - 0.001", "-10", "10"], ["f100", "cbrt((4*x - 3)/x)", "0", "e"], ["f101", "-x * x if x < 0 else 7 * x * x", "-pi", "1"]]}];
+const SUITE = [{"group": "Galdino, regula falsi family", "items": [["f01", "x**3 - 1", "0", "1.5"], ["f02", "x**2 * (x**2 / 3 + sqrt(2) * sin(x)) - sqrt(3) / 18", "0.1", "1"], ["f03", "11 * x**11 - 1", "0.1", "1"], ["f04", "x**3 + 1", "-1.8", "0"], ["f05", "x**3 - 2 * x - 5", "2", "3"], ["f06", "2 * x * exp(-5) + 1 - 2 * exp(-5 * x)", "0", "1"], ["f07", "2 * x * exp(-10) + 1 - 2 * exp(-10 * x)", "0", "1"], ["f08", "2 * x * exp(-20) + 1 - 2 * exp(-20 * x)", "0", "1"], ["f09", "(1 + (1 - 5)**2) * x**2 - (1 - 5 * x)**2", "0", "1"], ["f10", "(1 + (1 - 10)**2) * x**2 - (1 - 10 * x)**2", "0", "1"], ["f11", "(1 + (1 - 20)**2) * x**2 - (1 - 20 * x)**2", "0", "1"], ["f12", "x**2 - (1 - x)**5", "0", "1"], ["f13", "x**2 - (1 - x)**10", "0", "1"], ["f14", "x**2 - (1 - x)**20", "0", "1"], ["f15", "(1 + (1 - 5)**4) * x - (1 - 5 * x)**4", "0", "1"], ["f16", "(1 + (1 - 10)**4) * x - (1 - 10 * x)**4", "0", "1"], ["f17", "(1 + (1 - 20)**4) * x - (1 - 20 * x)**4", "0", "1"], ["f18", "exp(-5 * x) * (x - 1) + x**5", "0", "1"], ["f19", "exp(-10 * x) * (x - 1) + x**10", "0", "1"], ["f20", "exp(-20 * x) * (x - 1) + x**20", "0", "1"], ["f21", "x**2 + sin(x / 5) - 1 / 4", "0", "1"], ["f22", "x**2 + sin(x / 10) - 1 / 4", "0", "1"], ["f23", "x**2 + sin(x / 20) - 1 / 4", "0", "1"], ["f24", "(x + 2) * (x + 1) * (x - 3)**3", "2.6", "4.6"], ["f25", "(x - 4)**5 * log(x)", "3.6", "5.6"], ["f26", "(sin(x) - x / 4)**3", "2", "4"], ["f27", "(81 - (x + 1.11111) * (108 - (x + 1.11111) * (54 - (x + 1.11111) * (12 - (x + 1.11111))))) * (1 if (x + 1.11111) < 3 else (-1 if (x + 1.11111) > 3 else 0))", "1", "3"], ["f28", "sin((x - 7.143)**3)", "7", "8"], ["f29", "exp((x - 3)**5) - 1", "2.6", "4.6"], ["f30", "exp((x - 3)**5) - exp(x - 1)", "4", "5"], ["f31", "pi - 1 / x", "0.05", "5"], ["f32", "4 - tan(x)", "0", "1.5"], ["f33", "cos(x) - x**3", "0", "4"]]}, {"group": "Stage, comments on Brent's method", "items": [["f34", "cos(x) - x", "-11", "9"], ["f35", "sqrt(abs(x - 2 / 3)) * (1 if x <= 2 / 3 else -1) - 0.1", "-11", "9"], ["f36", "abs(x - 2 / 3)**0.2 * (1 if x <= 2 / 3 else -1)", "-11", "9"], ["f37", "(x - 7 / 9)**3 + (x - 7 / 9) * 1e-3", "-11", "9"], ["f38", "-0.5 if x <= 1 / 3 else 0.5", "-11", "9"], ["f39", "-1e-3 if x <= 1 / 3 else 1 - 1e-3", "-11", "9"], ["f40", "0 if x == 0 else 1 / (x - 2 / 3)", "-11", "9"]]}, {"group": "Swift and Lindfield, continuation vs Brent", "items": [["f41", "2 * x * exp(-5) - 2 * exp(-5 * x) + 1", "0", "10"], ["f42", "(x**2 - x - 6) * (x**2 - 3 * x + 2)", "0", "pi"], ["f43", "x**3", "-1", "1.5"], ["f44", "x**5", "-1", "1.5"], ["f45", "x**7", "-1", "1.5"], ["f46", "(exp(-5 * x) - x - 0.5) / x**5", "0.09", "0.7"], ["f47", "1 / sqrt(x) - 2 * log(5e3 * sqrt(x)) + 0.8", "0.0005", "0.5"], ["f48", "1 / sqrt(x) - 2 * log(5e7 * sqrt(x)) + 0.8", "0.0005", "0.5"], ["f49", "(-x**3 - x - 1) if x <= 0 else (x**(1 / 3) - x - 1)", "-1", "1"], ["f50", "x**3 - 2 * x - x + 3", "-3", "2"], ["f51", "log(x)", "0.5", "5"], ["f52", "(10 - x) * exp(-10 * x) - x**10 + 1", "0.5", "8"], ["f53", "exp(sin(x)) - x - 1", "1.0", "4"], ["f54", "2 * sin(x) - 1", "0.1", "pi / 3"], ["f55", "(x - 1) * exp(-x)", "0.0", "1.5"], ["f56", "(x - 1)**3 - 1", "1.5", "3"], ["f57", "exp(x**2 + 7 * x - 30) - 1", "2.6", "3.5"], ["f58", "atan(x) - 1", "1.0", "8"], ["f59", "exp(x) - 2 * x - 1", "0.2", "3"], ["f60", "exp(-x) - x - sin(x)", "0.0", "2"], ["f61", "x**2 - sin(x)**2 - 1", "-1", "2"], ["f62", "sin(x) - x / 2", "pi / 2", "pi"]]}, {"group": "Oliveira and Takahashi, ITP benchmark", "items": [["f63", "x * exp(x) - 1", "-1", "1"], ["f64", "tan(x - 1 / 10)", "-1", "1"], ["f65", "sin(x) + 0.5", "-1", "1"], ["f66", "4 * x**5 + x * x + 1", "-1", "1"], ["f67", "x + x**10 - 1", "-1", "1"], ["f68", "pi**x - e", "-1", "1"], ["f69", "log(abs(x - 10 / 9))", "-1", "1"], ["f70", "1 / 3 + (1 if x > 0 else (-1 if x < 0 else 0)) * abs(x)**(1 / 3) + x**3", "-1", "1"], ["f71", "(x + 2 / 3) / (x + 101 / 100)", "-1", "1"], ["f72", "(x * 1e6 - 1)**3", "-1", "1"], ["f73", "exp(x) * (x * 1e6 - 1)**3", "-1", "1"], ["f74", "(x - 1 / 3)**2 * atan(x - 1 / 3)", "-1", "1"], ["f75", "(1 if 3 * x - 1 > 0 else (-1 if 3 * x - 1 < 0 else 0)) * (1 - sqrt(1 - (3 * x - 1)**2 / 81))", "-1", "1"], ["f76", "(1 + 1e6) / 1e6 if x > (1 - 1e6) / 1e6 else -1", "-1", "1"], ["f77", "1 / (21 * x - 1) if x != 1 / 21 else 0", "-1", "1"], ["f78", "x * x / 4 + ceil(x / 2) - 0.5", "-1", "1"], ["f79", "ceil(10 * x - 1) + 0.5", "-1", "1"], ["f80", "x + sin(x * 1e6) / 10 + 1e-3", "-1", "0.9"], ["f81", "1 + sin(1 / (x + 1)) if x > -1 else -1", "-1", "1"], ["f82", "202 * x - 2 * floor((2 * x + 1e-2) / 2e-2) - 0.1", "-1", "1"], ["f83", "(202 * x - 2 * floor((2 * x + 1e-2) / 2e-2) - 0.1)**3", "-1", "1"]]}, {"group": "SciML benchmark suite", "items": [["f84", "(x - 1) * (x - 2) * (x - 3) * (x - 4) * (x - 5) - 0.05", "0.5", "5.5"], ["f85", "sin(x) - 0.5 * x - 0.3", "-10.0", "10.0"], ["f86", "exp(x) - 1 - x - x * x / 2 - 0.005", "-2.0", "2.0"], ["f87", "1 / (x - 0.5) - 2 - 0.05", "0.6", "2.0"], ["f88", "log(x) - x + 2 - 0.05", "0.1", "3.0"], ["f89", "sin(20 * x) + 0.1 * x - 0.1", "-4.0", "5.0"], ["f90", "x**3 - 2 * x**2 + x - 0.025", "-1.0", "2.0"], ["f91", "x * sin(1 / x) - 0.1 - 0.01", "0.01", "1.0"], ["f92", "x**3 - 0.001", "-10", "10"]]}, {"group": "Near-symmetric monomials, a vertical tangent and a counterexample (f93–f101)", "items": [["f93", "x**5 - 0.001", "-10", "10"], ["f94", "x**7 - 0.001", "-10", "10"], ["f95", "x**9 - 0.001", "-10", "10"], ["f96", "x**11 - 0.001", "-10", "10"], ["f97", "x**13 - 0.001", "-10", "10"], ["f98", "x**15 - 0.001", "-10", "10"], ["f99", "x**17 - 0.001", "-10", "10"], ["f100", "cbrt((4*x - 3)/x)", "0", "e"], ["f101", "-x * x if x < 0 else 7 * x * x", "-pi", "1"]]}];
 const METHODS = [["rmodab", "Rational ModAB"], ["brent", "Brent"], ["chandr", "Chandrupatla"]];
 
 const $ = (id) => document.getElementById(id);
@@ -697,7 +715,7 @@ document.querySelectorAll(".panel").forEach((el) => {
 });
 
 const state = { F: null, Y: 0, full: [0, 1], traces: null, i: 0, n: 0, playing: true,
-  zoom: true, speed: 1500, timer: null };
+  zoom: true, relative: false, motion: true, speed: 1500, timer: null, anim: null };
 
 // ------------------------------------------------------------ formatting
 function fmt(v, p = 6) {
@@ -788,37 +806,23 @@ function label(ctx, text, x, y, color, align = "left") {
 }
 
 // ------------------------------------------------------------ interpolating models
-// Linear-fractional model y = (x - r)/(p*x + q) through three points, solved by Cramer.
-// Linear-fractional model through the given points, solved by Gaussian elimination.
-// Three points give y = (x - r)/(p*x + q); four give y = (x - r)/(p*x^2 + q*x + s).
-// Both come from y*(poly) = x - r, i.e. rows [x^j*y ..., y, 1] against x.
-function rationalModel(P) {
-  const n = P.length;                       // 3 or 4
-  if (!P.every(([x, y]) => isFinite(x) && isFinite(y))) return null;
-  const A = P.map(([x, y]) => {
-    const row = [];
-    for (let j = n - 2; j >= 0; j--) row.push(Math.pow(x, j) * y);
-    row.push(1); row.push(x);               // last column is the right-hand side
-    return row;
-  });
-  for (let i = 0; i < n; i++) {             // partial pivoting
-    let piv = i;
-    for (let r = i + 1; r < n; r++) if (Math.abs(A[r][i]) > Math.abs(A[piv][i])) piv = r;
-    if (!(Math.abs(A[piv][i]) > 0)) return null;
-    [A[i], A[piv]] = [A[piv], A[i]];
-    for (let r = 0; r < n; r++) {
-      if (r === i) continue;
-      const m = A[r][i] / A[i][i];
-      for (let c = i; c <= n; c++) A[r][c] -= m * A[i][c];
-    }
+// The rational model y = (x - r)/(p*x^2 + q*x + s) of step s, for drawing only. The root r is
+// known, so the denominator Q = (x - r)/y is the polynomial through the values at the model
+// points: linear for 3 points and quadratic for 4. It is in Newton form, with distances from the
+// end that the step is measured from, so it stays accurate in narrow brackets.
+function rationalModel(s) {
+  const wa = { x: s.a.x, y: s.a.y * s.weight };
+  const [e, o] = s.from === "a" ? [wa, s.b] : [s.b, wa];
+  const t = s.ratio * s.sec, d = o.x - e.x;   // t = r - e.x
+  const q0 = -t / e.y, q1 = ((d - t) / o.y - q0) / d;
+  let q2 = 0;
+  if (s.four) {
+    const c = s.a0.x - e.x;
+    q2 = (((c - t) / s.a0.y - q0) / c - q1) / (c - d);
   }
-  const sol = A.map((row, i) => row[n] / A[i][i]);
-  if (!sol.every(isFinite)) return null;
-  const coef = sol.slice(0, n - 1), r = sol[n - 1];   // denominator coefficients, then r
   return { kind: "x", at: (x) => {
-    let d = 0;
-    for (const c of coef) d = d * x + c;    // Horner over the denominator
-    return d === 0 ? NaN : (x - r) / d;
+    const z = x - e.x, Q = q0 + z * q1 + z * (z - d) * q2;
+    return Q === 0 ? NaN : (z - t) / Q;
   } };
 }
 // Inverse quadratic x = Q(y) through three points, as a function of y.
@@ -852,32 +856,28 @@ function iqiModel(P) {
 // vlines: dotted verticals with a label. pts: extra circles. band: shaded x range.
 function buildMarks(key, s, C) {
   const v = [], pts = [];
-  let band = null, lband = null, model = null, chord = null, ends = ["p1", "p2"];
+  let band = null, lband = null, model = null, chord = null, ends = [];
   if (key === "rmodab") {
+    ends = s.a.x < s.b.x ? ["a", "b"] : ["b", "a"];
     if (s.mode === "bisection") {
       v.push([s.xmid, "mid", C.brent]);
       chord = [s.x1, s.f1, s.x2, s.f2, C.ym];
-      if (s.ym !== null && s.ym !== undefined) {
+      if (s.ym !== null) {
         pts.push([s.xmid, s.ym, "ym", C.ym, "x"]);
         if (!Number.isNaN(s.bandLo))
           lband = [s.x1, s.x2, s.bandLo, s.bandHi, s.sw ? C.rmodab : C.x3];
       }
     } else {
-      if (s.xs !== null) v.push([s.xs, "A&B sec", C.chandr]);
-      chord = [s.x1, s.y1, s.x2, s.y2, C.chandr];
-      if (s.four && s.pts4) {
-        pts.push([s.pts4[0][0], s.pts4[0][1], "dropped L", C.muted, "o"]);
-        pts.push([s.pts4[1][0], s.pts4[1][1], "dropped R", C.muted, "o"]);
-        model = rationalModel([[s.x1, s.y1], [s.x2, s.y2], s.pts4[0], s.pts4[1]]);
-      } else if (s.xp !== null && isFinite(s.xp)) {
-        pts.push([s.xp, s.fp, "dropped", C.muted, "o"]);
-        model = rationalModel([[s.x1, s.y1], [s.x2, s.y2], [s.xp, s.fp]]);
+      const wa = [s.a.x, s.a.y * s.weight];
+      v.push([s.xs, "A&B sec", C.chandr]);
+      chord = [...wa, s.b.x, s.b.y, C.chandr];
+      for (const [nm, p] of [["a0", s.a0], ["b0", s.b0]])
+        if (isFinite(p.x)) pts.push([p.x, p.y, nm, C.muted, "o"]);
+      if (s.limits) {
+        model = rationalModel(s);
+        band = [...s.limits, C.ym];
+        if (s.xrat !== s.x3) v.push([s.xrat, "rational", C.ym]);
       }
-      if (s.lim !== null && s.xs !== null) {
-        const q1 = s.model ? s.model[0] : null, c = s.model ? s.model[2] : null;
-        if (c) { const d = s.lim / Math.abs(c); band = [s.xs - d, s.xs + d, C.ym]; }
-      }
-      if (s.xrat !== undefined && s.xrat !== s.x3) v.push([s.xrat, "rational", C.ym]);
     }
   } else if (key === "brent") {
     v.push([s.bisectX, "bisection", C.brent]);
@@ -897,31 +897,45 @@ function buildMarks(key, s, C) {
 }
 
 // ------------------------------------------------------------ panel
-function drawPanel(key, s) {
-  const P = panels[key], C = colors();
-  const { ctx, W, H } = prep(P.canvas);
-  const narrow = W < 380, fs = narrow ? 10 : 11;
-  const L = 5, R = 5, T = 5, B = 5, pw = W - L - R, ph = H - T - B;
-  const nxt = Math.max(2, Math.min(5, Math.floor(pw / 70)));
-  const col = C[key];
+const PAD = 5;   // between the canvas and the frame of the plot
 
-  let lo, hi;
-  if (state.zoom) {
-    const c = 0.5 * (s.x1 + s.x2);
-    const w = Math.max(s.x2 - s.x1, 1e-12 * Math.max(1, Math.abs(c)));
-    lo = c - 0.62 * w; hi = c + 0.62 * w;
-  } else [lo, hi] = state.full;
+// The width of the view of a method at step i, without the margins: its own bracket or, if relative,
+// the widest bracket of the methods that are still running. All their panels then have the same
+// scale, and a narrower bracket looks narrower.
+// Below the limit, the view would show only the rounding of x and f.
+const widthOf = (s) => Math.max(s.x2 - s.x1, 1e-12 * Math.max(1, Math.abs(0.5 * (s.x1 + s.x2))));
+function viewWidth(key, i) {
+  if (!state.relative) return widthOf(state.traces[key].steps[i]);
+  let w = 0;
+  for (const [k] of METHODS) {
+    const { steps } = state.traces[k];
+    if (i < steps.length) w = Math.max(w, widthOf(steps[i]));
+  }
+  return w;
+}
+// The range of x for a bracket: centred on it if the view zooms, or the whole interval.
+function viewX(x1, x2, width) {
+  if (!state.zoom) return state.full;
+  const c = 0.5 * x1 + 0.5 * x2;
+  return [c - 0.62 * width, c + 0.62 * width];
+}
 
-  const N = Math.max(200, Math.round(pw * 1.5)), xs = [], ys = [];
-  for (let i = 0; i <= N; i++) { const x = lo + ((hi - lo) * i) / N; xs.push(x); ys.push(state.F(x) - state.Y); }
+// The visible range of step s: x from lo to hi and y from ymin to ymax.
+function viewOf(key, s, M, width) {
+  const ph = panels[key].canvas.clientHeight - 2 * PAD;
+  const [lo, hi] = viewX(s.x1, s.x2, width);
 
-  const M = buildMarks(key, s, C);
+  // With zoom, only the bracket sets the range of y. The ends of a monotone f are then always at
+  // the same height, and the curve may leave the frame beyond them.
+  const [from, to] = state.zoom ? [s.x1, s.x2] : [lo, hi];
+  const N = 400, xs = [], ys = [];
+  for (let i = 0; i <= N; i++) { const x = from + ((to - from) * i) / N; xs.push(x); ys.push(state.F(x) - state.Y); }
+
   const extra = [s.f1, s.f2, 0];
   if (s.y3 !== null && s.y3 !== undefined) extra.push(s.y3);
-  if (key === "rmodab" && s.mode === "secant") extra.push(s.y1, s.y2);
-  // Only points actually inside the view may stretch the y-range: the dropped end
-  // point, and Brent's a and c, often sit far outside it.
-  for (const p of M.pts) if (isFinite(p[1]) && p[0] >= lo && p[0] <= hi) extra.push(p[1]);
+  if (key === "rmodab" && s.mode === "secant") extra.push(s.weight * s.a.y);
+  // The dropped end point, and Brent's a and c, often sit far outside and may not stretch the y-range.
+  for (const p of M.pts) if (isFinite(p[1]) && p[0] >= from && p[0] <= to) extra.push(p[1]);
   if (!state.zoom) extra.push(state.fa, state.fb);
   let kmin = Infinity, kmax = -Infinity;
   for (const v of extra) if (isFinite(v)) { if (v < kmin) kmin = v; if (v > kmax) kmax = v; }
@@ -938,6 +952,77 @@ function drawPanel(key, s) {
   const span = ymax - ymin, usable = Math.max(ph - 34, 40);
   // headroom in pixels: a marker plus its label at the top, labels and the bracket bar at the bottom
   ymax += span * 18 / usable; ymin -= span * 30 / usable;
+  return { lo, hi, ymin, ymax };
+}
+
+// The part of the way from width w0 to width w1 that is left at time t of a zoom, from 1 (t = 0)
+// to 0 (t = 1). The width changes by a constant factor per unit of time.
+function zoomLeft(w0, w1, t) {
+  const r = w1 / w0;
+  return Math.abs(1 - r) > 1e-6 ? (Math.pow(r, t) - r) / (1 - r) : 1 - t;
+}
+// The range at time t of a zoom from range p to range q.
+function zoomRange([p0, p1], [q0, q1], t) {
+  const left = zoomLeft(p1 - p0, q1 - q0, t);
+  return [q0 + (p0 - q0) * left, q1 + (p1 - q1) * left];
+}
+// The range of y at time t of a move from step s to step q, when the ends are at x1 and x2. The ends
+// go straight from their old to their new heights in the frame, so they stay still if these are the
+// same. If f between the old and the new ends does not allow this, it is a plain zoom.
+function moveY(s, q, v0, v1, bracketAt, t) {
+  const plain = () => zoomRange([v0.ymin, v0.ymax], [v1.ymin, v1.ymax], t);
+  const ends = (u) => {
+    const [x1, x2] = bracketAt(u);
+    return [x1 === s.x1 ? s.f1 : state.F(x1) - state.Y, x2 === s.x2 ? s.f2 : state.F(x2) - state.Y];
+  };
+  const d0 = s.f2 - s.f1, d1 = q.f2 - q.f1;
+  if (!(d0 * d1 > 0)) return plain();
+  const dmin = 0.5 * Math.min(Math.abs(d0), Math.abs(d1)), dmax = 2 * Math.max(Math.abs(d0), Math.abs(d1));
+  for (let i = 1; i < 32; i++) {
+    const [f1, f2] = ends(i / 32), d = (f2 - f1) * Math.sign(d0);
+    if (!(d >= dmin && d <= dmax)) return plain();
+  }
+  const height = (f, v) => (f - v.ymin) / (v.ymax - v.ymin);
+  const h1 = height(s.f1, v0) * (1 - t) + height(q.f1, v1) * t;
+  const h2 = height(s.f2, v0) * (1 - t) + height(q.f2, v1) * t;
+  const [f1, f2] = ends(t), span = (f2 - f1) / (h2 - h1);
+  return isFinite(span) && span > 0 ? [f1 - h1 * span, f1 + (1 - h1) * span] : plain();
+}
+
+// The change from step s to the next step q, at time t from 0 to 1, while the width of the view goes
+// from w0 to w1. The bracket shrinks and the view zooms at the same time and by the same law, so the
+// ends of a bracket that sets the view stay still in the frame. Then the marks of q appear.
+function drawTransition(key, s, q, w0, w1, t) {
+  const part = (from, to) => {
+    const u = Math.max(0, Math.min(1, (t - from) / (to - from)));
+    return u * u * (3 - 2 * u);
+  };
+  const C = colors(), move = part(0, 0.85), fade = part(0.85, 1);
+  const v1 = viewOf(key, q, buildMarks(key, q, C), w1);
+  const ticks = state.zoom ? Math.max(0, 1 - 5 * move, fade) : 1;   // no tick labels while the view zooms
+  if (move === 1) return drawPanel(key, q, v1, { fade, star: fade, ticks });
+  const v0 = viewOf(key, s, buildMarks(key, s, C), w0);
+  const bracketAt = (u) => zoomRange([s.x1, s.x2], [q.x1, q.x2], u);
+  const [x1, x2] = bracketAt(move), [lo, hi] = viewX(x1, x2, w0 * Math.pow(w1 / w0, move));
+  const [ymin, ymax] = state.zoom ? moveY(s, q, v0, v1, bracketAt, move)
+                                  : zoomRange([v0.ymin, v0.ymax], [v1.ymin, v1.ymax], move);
+  drawPanel(key, s, { lo, hi, ymin, ymax }, { fade: 1 - move, star: 1 - move ** 4, ticks, x1, x2 });
+}
+
+// Draws step s in the given view. During a transition, o gives the ends of the bracket on their way
+// and the opacity of the marks (fade), of the new point (star) and of the tick labels (ticks).
+function drawPanel(key, s, view, o = {}) {
+  const P = panels[key], C = colors();
+  const { ctx, W, H } = prep(P.canvas);
+  const narrow = W < 380, fs = narrow ? 10 : 11;
+  const L = PAD, T = PAD, pw = W - 2 * PAD, ph = H - 2 * PAD;
+  const nxt = Math.max(2, Math.min(5, Math.floor(pw / 70)));
+  const col = C[key];
+  const M = buildMarks(key, s, C);
+  const { lo, hi, ymin, ymax } = view, span = ymax - ymin;
+  const { x1 = s.x1, x2 = s.x2, fade = 1, star: starFade = 1 } = o;
+  const N = Math.max(200, Math.round(pw * 1.5)), xs = [], ys = [];
+  for (let i = 0; i <= N; i++) { const x = lo + ((hi - lo) * i) / N; xs.push(x); ys.push(state.F(x) - state.Y); }
   const X = (x) => L + ((x - lo) / (hi - lo)) * pw;
   const Yp = (v) => T + ((ymax - v) / (ymax - ymin)) * ph;
 
@@ -963,8 +1048,14 @@ function drawPanel(key, s) {
   ctx.save();
   ctx.beginPath(); ctx.rect(L, T, pw, ph); ctx.clip();
 
+  if (o.x1 !== undefined) {   // the part that is being cut off
+    ctx.fillStyle = rgba(C.muted, 0.16 * fade);
+    ctx.fillRect(X(s.x1), T, X(x1) - X(s.x1), ph);
+    ctx.fillRect(X(x2), T, X(s.x2) - X(x2), ph);
+  }
   ctx.fillStyle = rgba(col, 0.10);
-  ctx.fillRect(X(s.x1), T, X(s.x2) - X(s.x1), ph);
+  ctx.fillRect(X(x1), T, X(x2) - X(x1), ph);
+  ctx.globalAlpha = fade;
   if (M.band && isFinite(M.band[0]) && isFinite(M.band[1])) {
     ctx.fillStyle = rgba(M.band[2], 0.18);
     ctx.fillRect(X(M.band[0]), T, Math.max(X(M.band[1]) - X(M.band[0]), 1), ph);
@@ -994,6 +1085,7 @@ function drawPanel(key, s) {
   ctx.beginPath(); ctx.moveTo(L, Yp(0)); ctx.lineTo(L + pw, Yp(0)); ctx.stroke();
   ctx.globalAlpha = 1;
 
+  ctx.globalAlpha = fade;
   if (!s.xconv) {
     ctx.setLineDash([2, 3]); ctx.lineWidth = 1.3;
     for (const [vx, lab, c] of M.v) {
@@ -1003,6 +1095,7 @@ function drawPanel(key, s) {
     ctx.setLineDash([]);
   }
 
+  ctx.globalAlpha = 1;
   ctx.strokeStyle = C.ink; ctx.lineWidth = 1.8; ctx.beginPath();
   let pen = false;
   for (let i = 0; i <= N; i++) {
@@ -1012,6 +1105,7 @@ function drawPanel(key, s) {
   }
   ctx.stroke();
 
+  ctx.globalAlpha = fade;
   if (!s.xconv && M.chord) {
     ctx.strokeStyle = M.chord[4]; ctx.lineWidth = 1.4; ctx.setLineDash([6, 4]);
     ctx.beginPath(); ctx.moveTo(X(M.chord[0]), Yp(M.chord[1])); ctx.lineTo(X(M.chord[2]), Yp(M.chord[3])); ctx.stroke();
@@ -1055,23 +1149,29 @@ function drawPanel(key, s) {
     label(ctx, lab, X(px) + 7, Yp(py) - 5, c);
   }
 
-  for (const [i, pt] of [[s.x1, s.f1], [s.x2, s.f2]].entries()) {
+  const endY = (x, x0, f0) => (x === x0 ? f0 : state.F(x) - state.Y);   // a moving end follows the curve
+  for (const [i, pt] of [[x1, endY(x1, s.x1, s.f1)], [x2, endY(x2, s.x2, s.f2)]].entries()) {
     const xx = pt[0], ff = pt[1];
+    if (!isFinite(ff)) continue;
+    ctx.globalAlpha = 1;
     ctx.fillStyle = col; ctx.beginPath(); ctx.arc(X(xx), Yp(ff), 5, 0, 2 * Math.PI); ctx.fill();
     ctx.strokeStyle = C.surface; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.globalAlpha = fade;
     label(ctx, M.ends[i], X(xx) + (i === 0 ? -7 : 7), Yp(ff) - 6, C.ink, i === 0 ? "right" : "left");
   }
+  ctx.globalAlpha = fade;
   if (key === "rmodab" && s.mode === "secant") {
-    for (const [xx, yy, ff, lab] of [[s.x1, s.y1, s.f1, "y1*"], [s.x2, s.y2, s.f2, "y2*"]]) {
-      if (yy === ff || !isFinite(yy)) continue;
+    const xx = s.a.x, yy = s.weight * s.a.y;
+    if (yy !== s.a.y && isFinite(yy)) {
       ctx.strokeStyle = C.x3; ctx.lineWidth = 1.6; ctx.strokeRect(X(xx) - 5, Yp(yy) - 5, 10, 10);
-      ctx.textBaseline = "top"; label(ctx, lab, X(xx) + 8, Yp(yy) + 3, C.x3); ctx.textBaseline = "bottom";
+      ctx.textBaseline = "top"; label(ctx, "w·f(a)", X(xx) + 8, Yp(yy) + 3, C.x3); ctx.textBaseline = "bottom";
     }
   }
 
   if (s.xconv) {
     drawConverged(ctx, s, X, Yp, T, ph, col, C, fs);
   } else {
+    ctx.globalAlpha = starFade;
     ctx.fillStyle = C.x3; ctx.strokeStyle = C.surface; ctx.lineWidth = 1;
     star(ctx, X(s.x3), Yp(s.y3), 9, 4); ctx.fill(); ctx.stroke();
     ctx.textBaseline = "top";
@@ -1081,6 +1181,7 @@ function drawPanel(key, s) {
     ctx.fillRect(Math.min(b1, b2), T + ph - 7, Math.max(Math.abs(b2 - b1), 2), 6);
   }
 
+  ctx.globalAlpha = fade;
   const bt = badgeText(key, s);
   if (bt) {
     ctx.font = `600 ${fs + 1}px ${C.sans}`;
@@ -1093,6 +1194,7 @@ function drawPanel(key, s) {
     label(ctx, bt[0], bx + 7, T + 15, bt[1]);
     ctx.font = `${fs}px ${C.sans}`;
   }
+  ctx.globalAlpha = o.ticks ?? 1;
   drawTickLabels(ctx, tickLabels, C, fs);
   ctx.restore();
 }
@@ -1101,11 +1203,11 @@ function badgeText(key, s) {
   const C = colors();
   if (s.xconv) return null;
   if (key === "rmodab") {
-    if (s.ym !== null && s.ym !== undefined)
+    if (s.ym !== null)
       return [`k = ${fmt(s.k, 4)}  ${s.sw ? "→ A&B" : "→ bisect"}`, C.ym];
-    if (s.lastK !== null && s.lastK !== undefined)
-      return [`k = ${fmt(s.lastK, 4)} from iteration ${s.lastKit}`, C.muted];
-    return null;
+    if (s.mode === "bisection") return null;
+    return [s.outside ? "midpoint" : s.limits ? (s.four ? "4-point rational" : "3-point rational") : "A&B secant",
+      s.limits ? C.ym : C.chandr];
   }
   if (key === "brent") {
     const t = { iqi: "inverse quadratic", secant: "secant", bisection: "bisection",
@@ -1175,7 +1277,7 @@ function drawConv() {
   ctx.save(); ctx.beginPath(); ctx.rect(L, T, pw, ph); ctx.clip();
   for (const s of tr.rmodab.steps) {
     if (s.sw || s.fallback) {
-      ctx.strokeStyle = s.fallback ? C.x3 : C.sgmodab; ctx.setLineDash([5, 4]); ctx.globalAlpha = 0.7;
+      ctx.strokeStyle = s.fallback ? C.x3 : C.rmodab; ctx.setLineDash([5, 4]); ctx.globalAlpha = 0.7;
       ctx.beginPath(); ctx.moveTo(X(s.it), T); ctx.lineTo(X(s.it), T + ph); ctx.stroke();
       ctx.setLineDash([]); ctx.globalAlpha = 1;
     }
@@ -1204,7 +1306,6 @@ function drawConv() {
 
 // ------------------------------------------------------------ readouts
 // ------------------------------------------------------------ readouts
-const SIDE = { 0: "0 (none)", "-1": "RIGHT (right end moved)", 1: "LEFT (left end moved)" };
 function row(dt, dd) { return `<dt>${dt}</dt><dd>${dd}</dd>`; }
 const note = (cls, t) => `<div class="note ${cls}">${t}</div>`;
 
@@ -1212,6 +1313,8 @@ function readout(key, s, res, done) {
   const P = panels[key];
   const fin = (extra = "") => isFinite(res.root)
     ? note("ok", `Root ${full(res.root)} after ${res.iters} iterations and ${res.nfev} function evaluations.${extra}`)
+    : res.status.startsWith("no numbers")
+    ? note("warn", `Stopped after ${res.nfev} evaluations: there are no numbers left inside the bracket, and the tolerance is still not met.`)
     : note("warn", `Stopped at the limit of ${res.iters} iterations (${res.nfev} evaluations) without converging. Raise max iterations to continue.`);
 
   if (s.invalid) {
@@ -1231,7 +1334,7 @@ function readout(key, s, res, done) {
     if (key === "rmodab") {
       h += row("Width", s.xconv ? `<b>${fmt(s.width, 4)}</b> ≤ tol·max(|x3|, 1) = ${fmt(s.epsx, 4)}`
                                  : fmt(s.width, 4));
-      h += row("Returned x", `${full(s.x3)} &nbsp;(${s.mode === "bisection" ? "safe midpoint" : "rational / A&B point"})`);
+      h += row("Returned x", `${full(s.x3)} &nbsp;(${s.mode === "bisection" ? "safe midpoint" : "interpolation point"})`);
     } else if (key === "brent") {
       if (zeroExit) {
         h += row("Residual", `<b>f(b) = 0</b> exactly, so b is returned however wide the bracket still is`);
@@ -1260,88 +1363,74 @@ function bandRow(s) {
   if (Number.isNaN(s.bandLo))
     return `not comparable — f(mid) or the half-height is not finite`;
   const inside = s.bandLo < s.y3 && s.y3 < s.bandHi;
-  return `ym ± (k|ym| + k|y3|)·margin = (${fmt(s.bandLo, 5)}, ${fmt(s.bandHi, 5)})`
+  return `ym ± (k|ym| + k|y3|) = (${fmt(s.bandLo, 5)}, ${fmt(s.bandHi, 5)})`
     + ` — f(mid) is <b>${inside ? "inside" : "outside"}</b>`;
 }
 
 function readoutRModAB(P, s, res, done, fin) {
-  P.mode.innerHTML = s.switching
-    ? `Iteration <b>${s.it}</b>: <b>switching</b> step, x3 = mid, updated as A&amp;B`
-    : s.mode === "bisection"
-    ? `Iteration <b>${s.it}</b>: <b>bisection</b>, x3 = mid`
-    : s.curveSign
-    ? `Iteration <b>${s.it}</b>: <b>A&amp;B secant</b> (curvature changes sign)`
-    : s.ratNaN
-    ? `Iteration <b>${s.it}</b>: <b>A&amp;B secant</b> (the rational step was not finite)`
-    : s.four
-    ? `Iteration <b>${s.it}</b>: <b>4-point rational</b> step through both dropped ends`
-    : `Iteration <b>${s.it}</b>: <b>3-point rational</b> step through the dropped end`;
+  const kind = s.switching ? "<b>switching</b> step, x3 = mid, the last one of bisection"
+    : s.mode === "bisection" ? "<b>bisection</b>, x3 = mid"
+    : s.outside ? "<b>midpoint</b> (the interpolation step is out of range)"
+    : s.rare ? "<b>A&amp;B secant</b> (the ordinates are out of range)"
+    : s.curveSign ? "<b>A&amp;B secant</b> (the curvature changes sign)"
+    : s.ratNaN ? "<b>A&amp;B secant</b> (the rational model has no usable root)"
+    : s.four ? "<b>4-point rational</b> step through both dropped points"
+    : "<b>3-point rational</b> step through the only dropped point";
+  P.mode.innerHTML = `Iteration <b>${s.it}</b>: ${kind}`;
   let h = "<dl>";
   h += row("Bracket", bracketText(s.x1, s.x2));
   h += row("Width", fmt(s.width, 4));
-  h += row("x3", `${full(s.x3)}, f(x3) = ${fmt(s.y3, 5)}${s.clamped ? " (reused, not evaluated)" : ""}`);
-  if (s.ym !== null && s.ym !== undefined) {
-    h += row("ym", `${fmt(s.ym, 5)} &nbsp;(dy = f2 − f1 = ${fmt(s.dy, 4)})`);
+  h += row("b (last point)", `${fmt(s.b.x, 10)}, f(b) = ${fmt(s.b.y, 4)}`);
+  h += row("a (opposite end)", `${fmt(s.a.x, 10)}, f(a) = ${fmt(s.a.y, 4)}`);
+  h += row("x3", `${full(s.x3)}, f(x3) = ${fmt(s.y3, 5)}`);
+  if (s.ym !== null) {
+    h += row("ym", `${fmt(s.ym, 5)} &nbsp;(dy = f(b) − f(a) = ${fmt(s.dy, 4)})`);
     h += row("Symmetry r", `1 − |ym/dy| = ${fmt(s.r, 5)}`);
-    h += row("Deviation k", `<b>k = r² = ${fmt(s.k, 5)}</b>${s.margin !== 1 ? `, margin = ${fmt(s.margin, 4)}` : ""}`);
-    h += row("Test", `|ym − y3| = ${fmt(s.lhs, 4)} ${s.sw ? "&lt;" : "≥"} (k|ym| + k|y3|)·margin = ${fmt(s.rhs, 4)}`);
+    h += row("Deviation k", `<b>k = margin·r² = ${fmt(s.k, 5)}</b>${s.margin !== 1 ? `, margin = ${fmt(s.margin, 4)}` : ""}`);
+    h += row("Test", `|ym − y3| = ${fmt(s.lhs, 4)} ${s.sw ? "&lt;" : "≥"} k|ym| + k|y3| = ${fmt(s.rhs, 4)}`);
     h += row("Linearity band", bandRow(s));
-  } else if (s.lastK !== null && s.lastK !== undefined && s.mode === "bisection")
-    h += row("Deviation k", `${fmt(s.lastK, 5)} (from the last bisection step, iteration ${s.lastKit})`);
+  }
   if (s.mode === "secant") {
-    // The sign test only decides whether the rational step is attempted; say so, and
-    // do not promise a rational step when it turned out not to be finite.
-    const tail = s.ratNaN ? "but its step was not finite — A&amp;B secant" : "rational step";
-    const curv = s.curveSign ? "opposite signs, plain A&amp;B secant"
-      : (Number.isNaN(s.pl) || Number.isNaN(s.pr))
-        ? ((Number.isNaN(s.xl) || Number.isNaN(s.xr))
-           ? `one side has dropped no end yet, so there is nothing to compare — ${tail}`
-           : `one of them is undefined, so there is nothing to compare — ${tail}`)
-      : (s.pl === 0 || s.pr === 0) ? `one of them is zero, so the signs do not oppose — ${tail}`
-      : `same sign, ${tail}`;
-    h += row("Curvature", `pl = ${fmt(s.pl, 4)}, pr = ${fmt(s.pr, 4)} → ${curv}`);
-    if (!s.curveSign && (s.four || s.xp !== null)) {
-      if (s.four) {
-        h += row("Dropped ends", `L (${fmt(s.pts4[0][0], 8)}, ${fmt(s.pts4[0][1], 4)}) &nbsp; R (${fmt(s.pts4[1][0], 8)}, ${fmt(s.pts4[1][1], 4)})`);
-        h += row("Distances", `u = (x1 − xl)/w = ${fmt(s.uv[0], 5)}, &nbsp; v = (xr − x2)/w = ${fmt(s.uv[1], 5)}`);
-        h += row("Model", `(x − r)/(p·x² + q·x + s), 4 points — contains the 3-point model and the secant${s.ratNaN ? " (not used: its step was not finite)" : ""}`);
-      } else {
-        h += row("Dropped end", `(${fmt(s.xp, 8)}, ${fmt(s.fp, 4)}), the end the last update replaced`);
-        h += row("Model", `(x − r)/(p·x + q), 3 points — the other side has dropped none yet${s.ratNaN ? " (not used: its step was not finite)" : ""}`);
+    h += row("Weight of a", s.weight === 1 ? "w = 1" : `w = ${fmt(s.weight, 5)}, w·f(a) = ${fmt(s.weight * s.a.y, 4)}`);
+    for (const [nm, p] of [["a0", s.a0], ["b0", s.b0]])
+      h += row(`Dropped ${nm}`, isFinite(p.x) ? `${fmt(p.x, 8)}, f(${nm}) = ${fmt(p.y, 4)}` : "none yet, taken at infinity");
+    h += row("A&amp;B secant", `${fmt(s.xs, 10)}${s.rare ? "" : `, a step of ${fmt(s.sec, 4)} from ${s.from}`}`);
+    if (!s.rare) {
+      if (s.four) h += row("Curvature", `d<sub>a</sub> = ${fmt(s.da, 4)}, d<sub>b</sub> = ${fmt(s.db, 4)} → `
+        + (s.curveSign ? "not the same sign, plain A&amp;B secant" : "same sign, rational step"));
+      if (!s.curveSign) {
+        h += row("Model", s.four ? "(x − r)/(p·x² + q·x + s), 4 points" : "(x − r)/(q·x + s), 3 points");
+        if (!s.ratNaN) h += row("Rational step", `<b>${fmt(s.ratio, 5)}</b> of the secant step ${s.ratClamp ? `→ limited to ${s.used}` : "(limits 0.3 to 1.7)"}`);
       }
-      h += row("A&amp;B secant", fmt(s.xs, 10));
-      if (s.dev !== null) h += row("Clamp test", `|t·c + w·q1| = ${fmt(Math.abs(s.dev), 4)} ${Math.abs(s.dev) > s.lim ? "&gt;" : "≤"} 0.7·w·min(|q1|, 1) = ${fmt(s.lim, 4)}`);
     }
   }
-  if (s.mode === "secant" || s.switching) {
-    h += row("side", `${SIDE[s.sideIn]} → ${SIDE[s.sideOut]}`);
-    if (s.m !== null) h += row("A&amp;B", `m = 1 − y3/y<sub>moved</sub> = ${fmt(s.m, 5)}, ${s.scaled} corrected`);
-    else if (s.plateau) h += row("Plateau test", `|y3| = ${fmt(s.plateau[0], 4)} ${s.plateau[0] <= s.plateau[1] ? "≤" : "&gt;"} 0.99·|y<sub>replaced</sub>| = ${fmt(s.plateau[1], 4)}`);
-    if (s.clamped) h += row("Clamp", `step clamped to ${s.clamped}`);
-    h += row("Threshold", `${fmt(s.thrIn, 3)} → ${fmt(s.thrOut, 3)} &nbsp;(new width ${fmt(s.nx2 - s.nx1, 3)})`);
+  if (s.switching) h += row("Threshold", `${fmt(s.thrOut, 3)}, the width before this step`);
+  else if (s.mode === "secant") {
+    if (s.m !== null) h += row("A&amp;B", `m = 1 − f(x3)/f(b) = ${fmt(s.m, 5)}${s.m > 0 ? "" : " → 0.5"}, w = ${fmt(s.weightOut, 5)}`);
+    h += row("Threshold", `new width ${fmt(s.nx2 - s.nx1, 3)} ${s.shrink ? "&gt;" : "≤"} ${fmt(s.thr, 3)}, then halved to ${fmt(s.thrOut, 3)}`);
     if (s.shrink) {
-      const [ay3, best] = s.shrink, ratio = ay3 === 0 ? Infinity : best / ay3;
-      h += row("Residual test", `wider than the threshold, so: min(|yl|, |yr|)/|y3| = <b>${fmt(ratio, 4)}×</b>`
-        + ` &nbsp;(42× keeps it uncapped, 4× keeps it up to ${3 - s.resIn} more time${3 - s.resIn === 1 ? "" : "s"})`);
-      h += row("Kept steps", `${s.resIn} → ${s.resOut} of 3`);
+      const [ay3, yMin] = s.shrink;
+      h += row("Residual test", `|f| dropped <b>${fmt(yMin / ay3, 4)}</b> times (needed: 42 for up to 7 steps, or 4 for up to 3 steps)`);
     }
   }
   h += row("Evaluations", String(s.nfev));
   h += "</dl>";
-  if (s.ratClamp) h += note("plain", "The rational step left the allowed band, so it is clamped to 0.7 of the distance from the A&amp;B secant point to the nearer end.");
-  if (s.ratNaN) h += note("plain", "The rational step was not finite (a zero or subnormal y2, or a zero denominator), so the plain A&amp;B secant is used.");
-  if (s.closing) h += note("plain", "Closing step: the point landed within epsx/2 of the end just evaluated, so it is pushed epsx/2 towards the far side to close the bracket.");
-  if (s.sw) h += note("ok", "The curve is close to the chord at mid, so ModAB switches to A&amp;B: this same point becomes the first A&amp;B step, the working ordinates are reseeded to the true residuals and threshold = C(x2 − x1), C = 2.");
-  else if (s.ym !== null && s.ym !== undefined) h += note("plain", "The curve deviates from the chord, so ModAB keeps bisecting.");
-  if (s.switching && s.plateau && s.plateau[0] > s.plateau[1])
-    h += note("plain", "The midpoint cut the replaced residual by less than 1 %: a plateau, so side stays 0 and the A&amp;B phase starts afresh.");
-  if (s.keep) h += note("plain", s.tier === "fast"
-    ? "The bracket is wider than the threshold, but the residual fell by more than 42×, so A&amp;B is kept and the step costs nothing from the cap."
-    : `The bracket is wider than the threshold and the residual fell by less than 42×, but still by more than 4×, so A&amp;B is kept against the cap (${s.resOut} of 3).`);
-  if (s.fallback) h += note("warn", (s.tier === "capped"
-    ? "The residual is still falling by more than 4×, but three consecutive steps have already been kept on that alone, so the cap is spent and ModAB falls back to bisection"
-    : "The bracket is wider than the threshold and the residual fell by less than 4×, so ModAB falls back to bisection")
-    + `; the switching margin halves to ${fmt(s.marginOut, 4)}.`);
+  if (s.ratClamp) h += note("plain", "The rational step is outside the limits, so it is set to 0.3 or 1.7 of the secant step.");
+  if (s.closing) h += note("plain", "Closing step: " + {
+    b: "the point fell within eps/2 of b, so it is moved eps/2 inside from b, to get to the other side of the root.",
+    a: "the point fell on a, so it is moved eps/2 inside from a.",
+    secant: "the point fell within eps/2 of a, so it is moved inside by the step of the secant through a and a0.",
+    keep: "the point is within eps/2 of a, but it is not moved." }[s.closing]);
+  if (s.sw) h += note("ok", "The curve is close to the chord at mid, so ModAB switches to A&amp;B. The next step is an interpolation.");
+  else if (s.ym !== null) h += note("plain", "The curve deviates from the chord, so ModAB keeps bisecting.");
+  if (s.m !== null && !s.fallback) h += note("plain", "a is retained once more, so its weight is reduced. This moves the next secant towards a.");
+  if (s.keep) h += note("plain", s.keep === "fast"
+    ? `The bracket lags behind bisection, but the residual dropped more than 42 times, so A&amp;B is kept (${s.fastOut} of 7 such steps).`
+    : `The bracket lags behind bisection, but the residual dropped more than 4 times, so A&amp;B is kept (${s.slowOut} of 3 such steps).`);
+  if (s.fallback) h += note("warn", "The bracket lags behind bisection"
+    + (s.closing ? " after a closing step" : 4 * s.shrink[0] < s.shrink[1] ? " and the steps with a fast drop of the residual are used up"
+      : " and the residual did not drop enough")
+    + `, so ModAB returns to bisection. The margin of the switching test is halved to ${fmt(s.marginOut, 4)}.`);
   if (done) h += fin();
   P.readout.innerHTML = h;
 }
@@ -1408,6 +1497,36 @@ function readoutChandr(P, s, res, done, fin) {
   P.readout.innerHTML = h;
 }
 
+// Draws the plot of one method: its current step, or the transition to it while that is running.
+// After the last step of the method, the plot stays as it was then.
+function drawStep(k) {
+  const { steps } = state.traces[k], last = steps.length - 1;
+  if (last < 0) return;
+  const i = Math.min(state.i, last), s = steps[i];
+  if (state.anim && state.i <= last) drawTransition(k, steps[i - 1], s, viewWidth(k, i - 1), viewWidth(k, i), state.anim.t);
+  else drawPanel(k, s, viewOf(k, s, buildMarks(k, s, colors()), viewWidth(k, i)));
+}
+
+// Animates the last move forward by one step, for up to half of the time of a step.
+function animate() {
+  const anim = state.anim = { t: 0 }, t0 = performance.now(), time = Math.min(0.5 * state.speed, 1500);
+  const tick = (now) => {
+    if (state.anim !== anim) return;   // replaced by a later move
+    anim.t = Math.max(0, (now - t0) / time);
+    if (anim.t >= 1) state.anim = null;
+    for (const [k] of METHODS) drawStep(k);
+    if (state.anim) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+function moveTo(i) {
+  const forward = i === state.i + 1;
+  state.i = i;
+  state.anim = null;
+  if (forward && state.motion) animate();
+  render();
+}
+
 function render() {
   if (!state.traces) return;
   for (const [k] of METHODS) {
@@ -1421,7 +1540,7 @@ function render() {
     }
     const s = steps[Math.min(state.i, steps.length - 1)];
     const done = state.i >= steps.length - 1;
-    drawPanel(k, s);
+    drawStep(k);
     readout(k, s, res, done);
   }
   drawConv();
@@ -1429,21 +1548,27 @@ function render() {
 }
 
 // ------------------------------------------------------------ playback
+// If the system asks for less motion, the page starts paused and without transitions.
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+function setMotion(on) {
+  $("motion").checked = state.motion = on;
+  if (!on && state.anim) { state.anim = null; render(); }
+}
 function schedule() {
   clearTimeout(state.timer);
   if (!state.playing || !state.traces) return;
   state.timer = setTimeout(() => {
-    if (state.i < state.n - 1) { state.i++; render(); schedule(); }
+    if (state.i < state.n - 1) { moveTo(state.i + 1); schedule(); }
     else setPlaying(false);
   }, state.speed);
 }
 function setPlaying(p) {
   state.playing = p;
   $("play").textContent = p ? "Pause" : "Play";
-  if (p && state.i >= state.n - 1) { state.i = 0; render(); }
+  if (p && state.i >= state.n - 1) moveTo(0);
   schedule();
 }
-function go(i) { state.i = Math.max(0, Math.min(state.n - 1, i)); render(); schedule(); }
+function go(i) { moveTo(Math.max(0, Math.min(state.n - 1, i))); schedule(); }
 
 function readNum(id, name) {
   const t = $(id).value.trim();
@@ -1475,19 +1600,14 @@ function solve() {
         : `Nothing to animate: ${r.status}${isFinite(r.root) ? ` (root ${full(r.root)})` : ""}.`);
     }
     const lo = Math.min(a, b), hi = Math.max(a, b);
-    Object.assign(state, { F, Y, traces, fa: F(Math.min(a, b)) - Y, fb: F(Math.max(a, b)) - Y, full: [lo - 0.05 * (hi - lo), hi + 0.05 * (hi - lo)], i: 0 });
+    Object.assign(state, { F, Y, traces, fa: F(Math.min(a, b)) - Y, fb: F(Math.max(a, b)) - Y, full: [lo - 0.05 * (hi - lo), hi + 0.05 * (hi - lo)], i: 0, anim: null });
     state.n = Math.max(...METHODS.map(([k]) => traces[k].steps.length));
-    let lk = null, lkit = null;
-    for (const st of traces.rmodab.steps) {
-      if (st.k !== undefined && st.ym !== null) { lk = st.k; lkit = st.it; }
-      st.lastK = lk; st.lastKit = lkit;
-    }
     for (const [k] of METHODS) {
       const res = traces[k].res;
       panels[k].sum.textContent = `${res.iters} iterations, ${res.nfev} evaluations`;
     }
     render();
-    setPlaying(!window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    setPlaying(!reducedMotion);
   } catch (e) {
     $("error").textContent = e.message;
   }
@@ -1520,7 +1640,11 @@ $("restart").addEventListener("click", () => go(0));
 $("speed").addEventListener("input", (e) => {
   state.speed = +e.target.value; $("speedVal").textContent = `${(state.speed / 1000).toFixed(1)} s`; schedule();
 });
-$("zoom").addEventListener("change", (e) => { state.zoom = e.target.checked; render(); });
+function setZoom(on) { $("zoom").checked = state.zoom = on; $("relative").disabled = !on; render(); }
+function setRelative(on) { $("relative").checked = state.relative = on; render(); }
+$("zoom").addEventListener("change", (e) => setZoom(e.target.checked));
+$("relative").addEventListener("change", (e) => setRelative(e.target.checked));
+$("motion").addEventListener("change", (e) => setMotion(e.target.checked));
 $("conv").addEventListener("click", (e) => {
   if (!state.convMap) return;
   const r = $("conv").getBoundingClientRect(), { L, pw, maxIt } = state.convMap;
@@ -1529,16 +1653,22 @@ $("conv").addEventListener("click", (e) => {
 });
 document.addEventListener("keydown", (e) => {
   if (["INPUT", "SELECT", "TEXTAREA", "BUTTON"].includes(document.activeElement.tagName) && e.key !== "Escape") return;
+  if (e.key === " " && document.activeElement.tagName === "SUMMARY") return; // folds the text
   if (e.key === " ") { e.preventDefault(); setPlaying(!state.playing); }
   else if (e.key === "ArrowRight") { setPlaying(false); go(state.i + 1); }
   else if (e.key === "ArrowLeft") { setPlaying(false); go(state.i - 1); }
   else if (e.key === "Home") go(0);
-  else if (e.key.toLowerCase() === "z") { $("zoom").checked = state.zoom = !state.zoom; render(); }
+  else if (e.key.toLowerCase() === "z") setZoom(!state.zoom);
+  else if (e.key.toLowerCase() === "w" && !e.ctrlKey && !e.metaKey && state.zoom) setRelative(!state.relative);
+  else if (e.key.toLowerCase() === "a" && !e.ctrlKey && !e.metaKey) setMotion(!state.motion);
 });
 let rt;
 new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(render, 60); }).observe(document.querySelector("main"));
 window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
 
+setMotion(!reducedMotion);
+setZoom($("zoom").checked);   // a reload may keep the boxes as they were
+setRelative($("relative").checked);
 $("preset").value = String(OPEN_AT);
 loadPreset(OPEN_AT);
 solve();

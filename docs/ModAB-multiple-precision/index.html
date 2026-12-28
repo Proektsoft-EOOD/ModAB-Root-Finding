@@ -41,7 +41,7 @@
 body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.35 var(--sans); }
 main { max-width: 1280px; margin: 0 auto; padding: 10px clamp(12px, 3vw, 44px) 12px; }
 header h1 { font-size: 1.25rem; font-weight: 600; margin: 0; line-height: 1.2; letter-spacing: -0.01em; }
-header p { margin: 2px 0 0; color: var(--muted); font-size: 0.86rem; max-width: 95ch; }
+header .more { margin: 2px 0 0; color: var(--muted); font-size: 0.86rem; max-width: 95ch; }
 
 .bar { display: flex; flex-wrap: wrap; align-items: end; gap: 6px 10px; margin: 8px 0 4px; }
 .field { display: flex; flex-direction: column; gap: 3px; font-size: 0.78rem; color: var(--muted); }
@@ -68,7 +68,7 @@ button:disabled { opacity: 0.5; cursor: default; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
   padding: 6px clamp(8px, 1.2vw, 16px) 10px; margin-top: 10px; }
 .card h2 { font-size: 1rem; font-weight: 600; margin: 0 0 2px; line-height: 1.2; }
-.card p.cap { margin: 0 0 4px; font-size: 0.8rem; color: var(--muted); max-width: 110ch; }
+.card .cap { margin: 0 0 4px; font-size: 0.8rem; color: var(--muted); max-width: 110ch; }
 
 .summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px 14px; margin: 10px 0 2px; }
 .stat { display: flex; flex-direction: column; }
@@ -101,6 +101,9 @@ td.l, th.l { text-align: left; }
 td .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
 tr.used td { background: var(--ok-bg); }
 details > summary { cursor: pointer; font-size: 0.85rem; color: var(--muted); }
+details.more > summary { font-size: inherit; }
+details.more p { margin: 2px 0 0; }
+details.more:not([open]) > summary { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .site-footer { margin-top: 14px; padding: 10px 0 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.8rem; line-height: 1.45; }
 .site-footer p { margin: 0 0 5px; max-width: 110ch; }
 .site-footer a { color: inherit; }
@@ -111,10 +114,11 @@ details > summary { cursor: pointer; font-size: 0.85rem; color: var(--muted); }
 <main>
   <header>
     <h1>Rational ModAB in arbitrary precision with MPFR</h1>
-    <p>Finds a root of f on the bracket [a, b] to any number of digits. The solver is a line-by-line port of
+    <details class="more"><summary>Finds a root of f on the bracket [a, b] to any number of digits.</summary>
+      <p>The solver is a line-by-line port of
       <code>MPFR/src/modab_mpfr.c</code> and runs on GNU MPFR, compiled to WebAssembly, in your browser.
       It evaluates f at the same points, bit for bit, as the C version. While the bracket is still wide, f is evaluated
-      at a lower precision, and the result is confirmed at the working precision.</p>
+      at a lower precision, and the result is confirmed at the working precision.</p></details>
   </header>
 
   <div class="bar">
@@ -147,25 +151,29 @@ details > summary { cursor: pointer; font-size: 0.85rem; color: var(--muted); }
 
   <section class="card" id="cCard" hidden>
     <h2>Convergence</h2>
-    <p class="cap">The error of every evaluated point, log₁₀|xₖ − x*|, in the order of evaluation.
-      x* is a reference root, solved again with 64 more bits. The dashed band is the precision floor, 2¹⁰ units
-      in the last place of the working precision: errors below it are rounding, not convergence, and are not used for the order.</p>
+    <details class="more cap"><summary>The error of every evaluated point, log₁₀|xₖ − x*|, in the order of evaluation.</summary>
+      <p>x* is a reference root, solved again with 64 more bits. The dashed band is the precision floor, 2¹⁰ units
+      in the last place of the working precision: errors below it are rounding, not convergence, and are not used for the order.</p></details>
     <div class="legend" id="cLegend"></div>
     <canvas id="cplot" aria-label="Convergence plot: log10 of the error of each point"></canvas>
   </section>
 
   <section class="card" id="qCard" hidden>
     <h2>Order of convergence <span id="qHead" style="font-weight:400;color:var(--muted)"></span></h2>
-    <p class="cap">qₖ = log(eₖ/eₖ₋₁) / log(eₖ₋₁/eₖ₋₂) from three consecutive errors, for interpolation steps above the precision floor.
-      qₖ depends on the sides of the last points and repeats in cycles with them, so the measured order is the geometric mean of qₖ
-      over the last whole cycle, but at least 3 steps. If the sides do not repeat, it is the mean over the last run of such steps.
+    <details class="more cap"><summary>qₖ = 1 for bisection steps, and log(eₖ/eₖ₋₁) / log(eₖ₋₁/eₖ₋₂) from three consecutive errors for interpolation steps.</summary>
+      <p>Bisection halves the bracket at each step, so its order is 1. It cannot be measured from the errors, since those of the midpoints go
+      up and down. The measured qₖ depends on the sides of the last points and repeats in cycles with them, so the measured order is the
+      geometric mean of qₖ over the last whole cycle, but at least 3 steps. If the sides do not repeat, it is the mean over the last run of
+      interpolation steps. If the search ends with bisection, its order is 1. The mean over all steps is also given, but it depends on the
+      number of digits, since the bisection steps at the start weigh less when there are more digits. It leaves out the interpolation steps
+      without a qₖ: the first ones after a bisection, those that do not reduce the error, and those below the precision floor.
       Reference lines: 1.618 (golden ratio: new points on one side only), 1.870 (sides LLR or LRR, the typical case) and
       1.928 (sides alternate; LLRR gives almost the same, 1.932). √3 ≈ 1.732 and 1.839 are the orders of the 3-point step
       for LLRR and for alternating sides.
       They hold for a simple root and a fixed precision of f. From 51 digits, the precision is incremental, and the residuals are only as accurate as
       needed. This keeps the typical order, 1.87 at 1000 digits, but for a single function the measured value can differ,
       mostly by less than 0.05. It can cost another
-      evaluation, but most of them are much cheaper. Select “Fixed precision of f” to see the order of the method itself.</p>
+      evaluation, but most of them are much cheaper. Select “Fixed precision of f” to see the order of the method itself.</p></details>
     <canvas id="qplot" aria-label="Order of convergence at each point"></canvas>
     <div id="qNotes"></div>
   </section>
@@ -795,7 +803,7 @@ function search(f, x1, x2, prec, isFull, record, calls) {
       B.mpfr_div(s, s, den, RND);
       B.mpfr_neg(s, s, RND);
       kind = 'secant';
-      if (!B.mpfr_nan_p(s)) {
+      if (B.mpfr_number_p(s)) {
         kind = is3 ? 'rat3' : 'rat4';
         if (B.mpfr_cmp(s, sMin) < 0) { B.mpfr_mul(w, w, sMin, RND); kind += 'c'; }
         else if (B.mpfr_cmp(s, sMax) > 0) { B.mpfr_mul(w, w, sMax, RND); kind += 'c'; }
@@ -1164,7 +1172,26 @@ const KIND = {
   rat4: ['rational, 4 points', '--rat4'], rat4c: ['rational, 4 points, clamped', '--rat4'], closing: ['closing step', '--close'],
 };
 const INTERP = new Set(['secant', 'inflect', 'rat3', 'rat3c', 'rat4', 'rat4c']);
+// The order at the end of the search: q over points m to n, measured from the errors of the last run
+// of interpolation steps, or 1 if the search ends with bisection. mean is the geometric mean of q
+// over all steps: nb of bisection, with q = 1, and ni of interpolation, with a measured q.
 function analyse(r) {
+  const T = r.trace, run = measure(r);
+  for (const e of T) if (e.kind === 'bisect') e.q = 1; // the bracket is halved, but the errors go up and down
+  const all = T.filter((e) => e.q !== null), nb = all.filter((e) => e.kind === 'bisect').length, ni = all.length - nb;
+  // Does the search end with 3 or more bisection steps, apart from those below the precision floor?
+  let n = T.length - 1;
+  const counts = (e) => isFinite(e.el) && e.el > r.floorL && (e.kind === 'bisect' || INTERP.has(e.kind));
+  while (n >= 0 && !counts(T[n])) n--;
+  let m = n;
+  while (m >= 0 && T[m].kind === 'bisect') m--;
+  const bisection = n - m >= 3;
+  if (!ni && !bisection) return null;
+  const mean = Math.exp(all.reduce((s, e) => s + Math.log(e.q), 0) / all.length);
+  return { ...(bisection ? { q: 1, m: m + 1, n } : run), bisection, mean, nb, ni };
+}
+// The order from the errors of the last run of interpolation steps
+function measure(r) {
   const T = r.trace;
   const ok = (i) => i >= 0 && isFinite(T[i].el) && T[i].el > r.floorL;
   for (const e of T) e.q = null;
@@ -1465,7 +1492,7 @@ function drawC(r, C) {
 }
 
 // ---------------------------------------------------------------- order plot
-const QREF = [[1.618, '1.618'], [Math.sqrt(3), '√3'], [1.839, '1.839'], [1.870, '1.870'], [1.928, '1.928']];
+const QREF = [[1, '1'], [1.618, '1.618'], [Math.sqrt(3), '√3'], [1.839, '1.839'], [1.870, '1.870'], [1.928, '1.928']];
 function drawQ(r, C, A) {
   const cv = $('qplot');
   const { ctx, w, h } = prep(cv);
@@ -1487,7 +1514,7 @@ function drawQ(r, C, A) {
     ctx.fillRect(P.X(A.m + 1 - 0.5), P.t, P.X(A.n + 1 + 0.5) - P.X(A.m + 1 - 0.5), P.b - P.t);
     ctx.strokeStyle = C.rat4; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(P.X(A.m + 1 - 0.5), P.Y(A.q)); ctx.lineTo(P.X(A.n + 1 + 0.5), P.Y(A.q)); ctx.stroke();
-    const qlab = 'q̄ = ' + A.q.toFixed(3), qx = P.X(A.n + 1 + 0.5) - 2, qy = P.Y(A.q) - 3;
+    const qlab = A.bisection ? 'q = 1' : 'q̄ = ' + A.q.toFixed(3), qx = P.X(A.n + 1 + 0.5) - 2, qy = P.Y(A.q) - 3;
     ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
     ctx.fillStyle = C.surface; ctx.fillRect(qx - ctx.measureText(qlab).width - 2, qy - 12, ctx.measureText(qlab).width + 4, 12);
     ctx.fillStyle = C.rat4;
@@ -1507,7 +1534,7 @@ function drawQ(r, C, A) {
   for (let i = 0; i < N; i++) {
     const q = T[i].q;
     if (q === null) continue;
-    ctx.beginPath(); ctx.arc(P.X(i + 1), P.Y(Math.max(y0, Math.min(y1, q))), 3.6, 0, 2 * Math.PI);
+    ctx.beginPath(); ctx.arc(P.X(i + 1), P.Y(Math.max(y0, Math.min(y1, q))), N > 120 ? 2.4 : 3.6, 0, 2 * Math.PI);
     ctx.fillStyle = C[T[i].kind]; ctx.fill();
   }
   ctx.restore();
@@ -1544,7 +1571,7 @@ function render() {
   const extra = r.restarted ? ` (${r.nf - shown} in the first search)` : repeated ? ` (${repeated} repeated)` : '';
   const stat = (label, value, big) => `<div class="stat"><span>${label}</span><b${big ? ' class="big"' : ''}>${value}</b></div>`;
   $('summary').innerHTML = [
-    stat('Measured order', A ? A.q.toFixed(3) : '—', true),
+    stat(A && A.bisection ? 'Order (bisection)' : 'Measured order', !A ? '—' : A.bisection ? '1' : A.q.toFixed(3), true),
     stat('Function evaluations', r.nf + extra),
     stat('Iterations', r.k),
     stat('Digits correct', r.refOk ? (correct >= r.digits ? `${r.digits} (all)` : correct) : '—'),
@@ -1574,17 +1601,22 @@ function render() {
   drawQ(r, C, A);
 
   let qn = '';
+  const steps = (n, what = '') => `${n} ${what}step${n === 1 ? '' : 's'}`;
   if (A) {
-    $('qHead').textContent = `≈ ${A.q.toFixed(3)}`;
-    qn = `<div class="note ok">Measured order <b>${A.q.toFixed(3)}</b>: the geometric mean of qₖ over points ${A.m + 1}–${A.n + 1}
-      (${A.count} step${A.count > 1 ? 's' : ''}${A.isCycle ? ', whole cycles of the sides' : ', the whole run, since the sides do not repeat in a cycle'}).
+    $('qHead').textContent = A.bisection ? '= 1' : `≈ ${A.q.toFixed(3)}`;
+    if (A.bisection) qn = `<div class="note ok">Order <b>1</b> (linear): the search ends with ${steps(A.n - A.m + 1, 'bisection ')}
+      in a row, points ${A.m + 1}–${A.n + 1}, and each halves the bracket.`;
+    else qn = `<div class="note ok">Measured order <b>${A.q.toFixed(3)}</b>: the geometric mean of qₖ over points ${A.m + 1}–${A.n + 1}
+      (${steps(A.count)}${A.isCycle ? ', whole cycles of the sides' : ', the whole run, since the sides do not repeat in a cycle'}).
       Sides of the new points in the run: <code>${A.sides}</code>` +
       (A.pattern ? ` — ${A.pattern[0]}, for which the asymptotic order of the 4-point rational step at a simple root, with a fixed precision, is ${A.pattern[1].toFixed(3)}.` : '.') +
-      ` ${repeated ? 'Apart from the repeated ones, there is one evaluation' : 'One evaluation'} per step, so this is also the efficiency index.</div>`;
-    if (A.count < 3) qn += `<div class="note warn">Only ${A.count} usable step${A.count > 1 ? 's' : ''}: the method reaches the precision floor before the asymptotic regime settles. Use more digits for a better estimate.</div>`;
+      ` ${repeated ? 'Apart from the repeated ones, there is one evaluation' : 'One evaluation'} per step, so this is also the efficiency index.`;
+    if (A.nb && A.ni) qn += ` The mean over all steps is ${A.mean.toFixed(3)}: ${steps(A.nb, 'bisection ')} with qₖ = 1 and ${steps(A.ni, 'interpolation ')} with a measured qₖ.`;
+    qn += '</div>';
+    if (A.count < 3) qn += `<div class="note warn">Only ${steps(A.count, 'usable ')}: the method reaches the precision floor before the asymptotic regime settles. Use more digits for a better estimate.</div>`;
   } else {
     $('qHead').textContent = '';
-    qn = `<div class="note warn">No order could be measured: there are not three consecutive interpolation steps above the precision floor (the root was found by bisection, exactly, or with too few digits).</div>`;
+    qn = `<div class="note warn">No order could be measured: there are not three consecutive interpolation steps above the precision floor (the root was found exactly, or with too few digits).</div>`;
   }
   $('qNotes').innerHTML = qn;
 
@@ -1593,7 +1625,7 @@ function render() {
     const inRun = A && i >= A.m && i <= A.n;
     const dot = `<span class="dot" style="background:${C[e.kind]}"></span>`;
     return `<tr${inRun ? ' class="used"' : ''}><td>${i + 1}</td><td>${e.precs.join(' → ')}</td><td class="l">${dot}${KIND[e.kind][0]}${e.switched ? ' → A&amp;B' : ''}${e.fallback ? ' → bisection' : ''}</td>` +
-      `<td>${e.side}</td><td class="l">${esc(e.xs)}</td><td>${lg(e.el, 2)}</td><td>${lg(e.yl, 2)}</td><td>${e.wl === undefined ? '' : lg(e.wl, 2)}</td><td>${e.q === null ? '' : e.q.toFixed(3)}</td></tr>`;
+      `<td>${e.side}</td><td class="l">${esc(e.xs)}</td><td>${lg(e.el, 2)}</td><td>${lg(e.yl, 2)}</td><td>${e.wl === undefined ? '' : lg(e.wl, 2)}</td><td>${e.q === null ? '' : e.kind === 'bisect' ? '1' : e.q.toFixed(3)}</td></tr>`;
   }).join('');
   $('table').innerHTML = `<thead><tr><th>k</th><th>bits of f</th><th class="l">step</th><th>side</th><th class="l">xₖ (24 digits)</th>` +
     `<th>log₁₀|xₖ − x*|</th><th>log₁₀|f(xₖ)|</th><th>log₁₀ width</th><th>qₖ</th></tr></thead><tbody>${rows}</tbody>`;

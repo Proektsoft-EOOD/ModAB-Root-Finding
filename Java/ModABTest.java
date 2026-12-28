@@ -133,7 +133,7 @@ public class ModABTest {
         problems.add(new Problem("f77", x -> x != 1.0 / 21 ? 1 / (21 * x - 1) : 0, -1, 1));
         problems.add(new Problem("f78", x -> x * x / 4 + Math.ceil(x / 2) - 0.5, -1, 1));
         problems.add(new Problem("f79", x -> Math.ceil(10 * x - 1) + 0.5, -1, 1));
-        problems.add(new Problem("f80", x -> x + Math.sin(x * 1e6) / 10 + 1e-3, -1, 1));
+        problems.add(new Problem("f80", x -> x + Math.sin(x * 1e6) / 10 + 1e-3, -1, 0.9));
         problems.add(new Problem("f81", x -> x > -1 ? 1 + Math.sin(1 / (x + 1)) : -1, -1, 1));
         problems.add(new Problem("f82", x -> 202 * x - 2 * Math.floor((2 * x + 1e-2) / 2e-2) - 0.1, -1, 1));
         problems.add(new Problem("f83", x -> Math.pow(202 * x - 2 * Math.floor((2 * x + 1e-2) / 2e-2) - 0.1, 3), -1, 1));

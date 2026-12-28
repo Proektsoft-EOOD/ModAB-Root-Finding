@@ -12,14 +12,21 @@
    "XTolerance" (default 1.*^-14, relative to max(|x|, 1)), "YTolerance" (default 0.,
    relative to max(|y|, 1)) and "MaxIterations" (default 200).
    Returns the root, or Indeterminate if there is no sign change, f gives NaN, or the
-   iterations run out.
+   tolerance is not reached within the iterations.
+
+   The method starts with bisection and switches to interpolation when the function is
+   close to linear within the bracket (nearLinearQ). An interpolation step is the root of a
+   rational model through four points (rationalStep). When a is retained, its ordinate gets
+   an Anderson-Bjorck weight. A step too close to an end of the bracket is moved inside
+   (closingStep). The method returns to bisection when the bracket lags behind, unless the
+   residual drops fast. In all functions, (xb, yb) is the point evaluated last, (xa, ya) is
+   the opposite end of the bracket, and (xa0, ya0), (xb0, yb0) are the points dropped last
+   beyond a and b. A side that has none yet takes it at infinity.
 
    The steps are the same as in ModAB.py, in machine doubles. The Wolfram Language compares
    machine reals with a tolerance of a few ulps by default; the solver turns that off
    (Internal`$EqualTolerance = 0), so that every comparison is the IEEE one, as in C# and
-   Python. It does not need the overflow guards of the double version where the Wolfram
-   Language switches to arbitrary precision, but keeps them, so the logic stays line by
-   line the same. *)
+   Python. *)
 
 BeginPackage["RModAB`"];
 
@@ -34,136 +41,147 @@ Options[RModAB] = {"Target" -> 0., "XTolerance" -> 1.*^-14, "YTolerance" -> 0.,
 
 nan = Indeterminate;
 finiteQ[x_] := NumberQ[x];
-nanQ[x_] := ! (NumberQ[x] || MatchQ[x, DirectedInfinity[1 | -1]]);
 infQ[x_] := MatchQ[x, DirectedInfinity[1 | -1]];
+nanQ[x_] := ! (NumberQ[x] || infQ[x]);
 sameSign[x_, y_] := TrueQ[(x < 0. && y < 0.) || (x > 0. && y > 0.)];
 
-safeMidpoint[x1_, x2_] := 0.5 x1 + 0.5 x2;
+(* x is within the bracket, ends included; False for NaN *)
+insideQ[x_, xa_, xb_] := finiteQ[x] && If[xa < xb, xa <= x <= xb, xb <= x <= xa];
 
-safeSecant[x1_, y1_, x2_, y2_] := Module[{a = Abs[y1], b = Abs[y2], den, x},
-   den = a + b;
-   Which[
-    ! TrueQ[den > 0.], safeMidpoint[x1, x2],
-    infQ[den] && (infQ[a] || infQ[b]), safeMidpoint[x1, x2],
-    True,
-    If[infQ[den], a *= 0.5; b *= 0.5; den = a + b];
-    x = (b/den) x1 + (a/den) x2;
-    Which[x < x1, x1, x > x2, x2, True, x]]];
+(* Compares the midpoint value y3 with that of the chord. The more symmetric the bracket, the
+   larger the allowed deviation. Infinite values fail the test. *)
+nearLinearQ[y1_, y2_, y3_, margin_] := Module[{dy = y2 - y1, ym, r, k},
+   If[! finiteQ[dy] || ! finiteQ[y3], Return[False, Module]];
+   ym = 0.5 (y1 + y2);
+   r = 1. - Abs[ym/dy];
+   k = margin r r;
+   TrueQ[Abs[ym - y3] < k Abs[ym] + k Abs[y3]]];
 
-abFactor[y3_, ymoved_] := With[{m = 1. - y3/ymoved}, If[TrueQ[m > 0.], m, 0.5]];
+(* Root of f(x) = (x - r)/(p x^2 + q x + s) through a, b (with the weight of a) and the dropped
+   points a0, b0. A point at infinity turns it into the 3-point model with p = 0. Distances
+   are relative to the bracket width and ordinates to fa - fb, so the scale does not matter.
+   The result can be NaN, or outside the bracket. *)
+rationalStep[xa1_, ya1_, xb1_, yb1_, xa01_, ya01_, xb01_, yb01_, weight_] :=
+  Module[{xa = xa1, ya = ya1, xb = xb1, yb = yb1, xa0 = xa01, ya0 = ya01, xb0 = xb01,
+    yb0 = yb01, fa = ya1 weight, fb = yb1, w, k, gb, step, t, u, v, dy, da, db, ga, ga0, gb0,
+    ca, cb, dga, den, s},
+   If[Abs[fa] < Abs[fb], (* measure from the end with the smaller ordinate *)
+    {xa, ya, xb, yb} = {xb, yb, xa, ya};
+    {xa0, ya0, xb0, yb0} = {xb0, yb0, xa0, ya0};
+    {fa, fb} = {fb, fa}];
+   w = xa - xb;
+   If[! finiteQ[fa] || fa - fb == 0., Return[nan, Module]]; (* bisection *)
+   k = 1./(fa - fb);
+   gb = fb k; (* within [-1/2, 0) *)
+   step = w gb; (* the secant step *)
+   If[Abs[gb] < $MinMachineNumber, (* fb k has underflowed: multiply by the width first *)
+    t = w k;
+    If[finiteQ[t], step = t fb]];
+   u = w/(xb - xb0); (* 0 for a point at infinity *)
+   v = w/(xa0 - xa);
+   dy = ya - yb;
+   db = dy - (yb - yb0) u;
+   da = (ya0 - ya) v - dy;
+   (* The curvature does not change sign: da and db have the same sign *)
+   If[u == 0. || v == 0. || sameSign[da, db],
+    ga = fa k; ga0 = ya0 k; gb0 = yb0 k;
+    ca = ga0 u (1. + v);
+    cb = gb0 v (1. + u);
+    dga = ga - ga0;
+    den = cb (gb dga v + ga0) + ca (ga (gb0 - gb) u + gb0);
+    If[finiteQ[den] && den != 0.,
+     s = -(cb dga (1. + v) + ca (ga - gb0))/den; (* in units of the secant step *)
+     If[finiteQ[s], step *= Which[s < 0.3, 0.3, s > 1.7, 1.7, True, s]]]];
+   xb - step];
 
-RModAB[f_, x1in_?NumericQ, x2in_?NumericQ, OptionsPattern[]] :=
+(* The next machine number after x in the direction of y *)
+nextAfter[x_, y_] := If[x == 0., Sign[y] $MinMachineNumber,
+   x + Sign[y - x] (0.5 $MachineEpsilon (1. + $MachineEpsilon)) Abs[x]];
+
+(* Closing step: x falls within eps/2 of an end of the bracket. Step inside from that end, to
+   get to the other side of the root. At b, the step is eps/2. Gives the new x and threshold.
+   x is an end of the bracket if there are no numbers inside. *)
+closingStep[x1_, xa_, ya_, xb_, xa0_, ya0_, eps_, threshold1_] :=
+  Module[{x = x1, threshold = threshold1, h = 0.5 eps, dx = xa - xb, dy, u = 0.},
+   If[Abs[x - xa] <= h,
+    (* At the retained end a, it is the step of the secant through a and the point dropped
+       beyond it, if that is longer and ends at least eps/2 before b. Otherwise only a step
+       that falls on a itself is moved. *)
+    dy = Abs[ya0] - Abs[ya];
+    If[finiteQ[xa0] && finiteQ[dy] && dy > 0., u = Abs[xa - xa0] (Abs[ya]/dy)];
+    If[h < u < Abs[dx] - h, h = u, If[x != xa, Return[{x, threshold}, Module]]];
+    x = xa - Sign[dx] h;
+    threshold = Min[threshold, eps], (* if a is just flat: bisect *)
+    x = xb + Sign[dx] h];
+   (* If eps/2 is lost to rounding: take the next number inside *)
+   Which[x == xa, x = nextAfter[xa, xb], x == xb, x = nextAfter[xb, xa]];
+   {x, threshold}];
+
+RModAB[f_, x1_?NumericQ, x2_?NumericQ, OptionsPattern[]] :=
   Block[{Internal`$EqualTolerance = 0., Internal`$SameQTolerance = 0},
-   Module[{x1 = N[x1in], x2 = N[x2in], y = N@OptionValue["Target"],
-     xtol = N@OptionValue["XTolerance"], ytol = N@OptionValue["YTolerance"],
-     maxiter = OptionValue["MaxIterations"], epsy, y1, y2, f1, f2, side = 0,
-     bisection = True, threshold, cc = 2., plateauRatio = 0.99, margin = 1.,
-     maxResidualSteps = 3, residualSteps = 0, last = 0, xl = nan, fl = nan, xr = nan,
-     fr = nan, dx, x3, epsx, df, pl, pr, t, k, q1, c, ql, qr, s, u, v, ga, gb, gc, qr1,
-     u1, v1, den, xp, fp, qp, a, lim, dev, h, switching, y3, dy, ym, r, kk, ay3, yl, yr,
-     ymin},
-    If[x2 < x1, {x1, x2} = {x2, x1}];
+   Module[{y = N@OptionValue["Target"], xtol = N@OptionValue["XTolerance"],
+     ytol = N@OptionValue["YTolerance"], maxiter = OptionValue["MaxIterations"],
+     xa = Min[N[x1], N[x2]], xb = Max[N[x1], N[x2]], ya, yb, xa0 = -Infinity, ya0,
+     xb0 = Infinity, yb0, bisection = True, weight = 1., margin = 1., threshold = 0.,
+     slowSteps = 0, fastSteps = 0, epsy, eps, width, closing, switching, x, xs, y3, ay3,
+     m, ymin},
+    If[! (finiteQ[xa] && finiteQ[xb]), Return[nan, Module]];
     epsy = ytol Max[Abs[y], 1.];
     Catch[
-     y1 = f[x1] - y;
-     If[TrueQ[Abs[y1] <= epsy], Throw[x1]];
-     y2 = f[x2] - y;
-     If[TrueQ[Abs[y2] <= epsy], Throw[x2]];
+     ya = f[xa] - y;
+     If[TrueQ[Abs[ya] <= epsy], Throw[xa]];
+     yb = f[xb] - y;
+     If[TrueQ[Abs[yb] <= epsy], Throw[xb]];
      (* NaN has no usable sign *)
-     If[nanQ[y1] || nanQ[y2] || sameSign[y1, y2], Throw[nan]];
-     f1 = y1; f2 = y2; (* true residuals, kept unmodified by the A&B corrections *)
-     threshold = x2 - x1;
+     If[nanQ[ya] || nanQ[yb] || sameSign[ya, yb], Throw[nan]];
+     ya0 = ya; yb0 = yb;
      Do[
-      dx = x2 - x1;
-      If[bisection,
-       x3 = safeMidpoint[x1, x2];
-       epsx = xtol Max[Abs[x3], 1.],
-       (* A&B phase: rational step through both dropped endpoints (4 points), or through
-          the one dropped last (3 points), or the A&B secant across an inflection *)
-       df = f2 - f1;
-       pl = df (x1 - xl) - (f1 - fl) dx;
-       pr = (fr - f2) dx - df (xr - x2);
-       If[TrueQ[pl < 0. < pr] || TrueQ[pr < 0. < pl],
-        x3 = safeSecant[x1, y1, x2, y2],
-        t = nan;
-        If[TrueQ[y2 != 0.],
-         k = 1./y2;
-         If[finiteQ[k],
-          q1 = y1 k; c = 1. - q1;
-          If[! (nanQ[xl] || nanQ[xr]),
-           (* 4-point model *)
-           ql = fl k; qr = fr k; s = 1./dx;
-           u = (x1 - xl) s; v = (xr - x2) s;
-           ga = qr (ql c u + (ql - q1));
-           qr1 = 1. - qr; u1 = 1. + u; v1 = 1. + v;
-           gb = ql (q1 qr1 + qr c v);
-           gc = q1 (ql qr1 u1 + qr (1. - ql) v);
-           den = gb u u1 + ga v v1;
-           If[finiteQ[den] && TrueQ[den != 0.], t = dx gc u v1/den],
-           (* 3-point model *)
-           If[last == 1, xp = xl; fp = fl, xp = xr; fp = fr];
-           qp = fp k; u = xp - x1;
-           den = dx (qp - q1) - u qp c;
-           If[finiteQ[den] && TrueQ[den != 0.], t = dx u q1 (qp - 1.)/den]]]];
-        If[finiteQ[t],
-         a = Abs[q1];
-         lim = 0.7 If[a < 1., dx a, dx];
-         dev = t c + dx q1;
-         If[Abs[dev] > lim, t = (If[dev < 0., -lim, lim] - dx q1)/c];
-         t += x1;
-         x3 = If[t < x2, t, x2],
-         x3 = safeSecant[x1, y1, x2, y2]]];
-       epsx = xtol Max[Abs[x3], 1.];
-       (* Closing step: keep the A&B point at least epsx/2 from the endpoint just evaluated *)
-       h = 0.5 epsx;
-       If[last == 1,
-        If[x3 - x1 < h && x1 + h < x2, x3 = x1 + h],
-        If[x2 - x3 < h && x2 - h > x1, x3 = x2 - h]]];
-      If[dx <= epsx, Throw[x3]]; (* x-convergence *)
-      switching = False;
-      If[bisection,
-       y3 = f[x3] - y;
-       dy = f2 - f1;
-       If[finiteQ[dy],
-        ym = (f1 + f2) 0.5; (* chord ordinate at the midpoint *)
-        r = 1. - Abs[ym/dy]; (* symmetry factor *)
-        kk = r r; (* deviation factor *)
-        If[TrueQ[Abs[ym - y3] < (kk Abs[ym] + kk Abs[y3]) margin],
-         bisection = False; switching = True;
-         threshold = cc dx;
-         y1 = f1; y2 = f2]],
-       (* reuse the stored true residual if x3 was clamped onto an endpoint *)
-       y3 = Which[x3 == x1, f1, x3 == x2, f2, True, f[x3] - y];
-       threshold *= 0.5];
+      x = 0.5 xa + 0.5 xb;
+      If[! bisection,
+       xs = rationalStep[xa, ya, xb, yb, xa0, ya0, xb0, yb0, weight];
+       If[insideQ[xs, xa, xb], x = xs]]; (* otherwise keep the midpoint *)
+      eps = xtol Max[Abs[x], 1.];
+      width = Abs[xa - xb];
+      If[width <= eps, Throw[x]]; (* x-convergence *)
+      closing = Min[Abs[x - xa], Abs[x - xb]] <= 0.5 eps;
+      If[closing,
+       {x, threshold} = closingStep[x, xa, ya, xb, xa0, ya0, eps, threshold];
+       If[x == xa || x == xb, Break[]]]; (* no numbers left inside the bracket *)
+      y3 = f[x] - y;
       ay3 = Abs[y3];
       If[! TrueQ[ay3 > epsy],
-       If[TrueQ[ay3 <= epsy], Throw[x3]];
+       If[TrueQ[ay3 <= epsy], Throw[x]];
        Throw[nan]]; (* NaN residual *)
-      If[bisection,
-       If[sameSign[f1, y3],
-        xl = x1; fl = f1; x1 = x3; f1 = y3; last = 1,
-        xr = x2; fr = f2; x2 = x3; f2 = y3; last = -1],
-       yl = f1; yr = f2; (* true residuals of the bracket before the update *)
-       If[sameSign[f1, y3],
-        Which[side == 1, y2 *= abFactor[y3, y1],
-         ! switching || ay3 <= plateauRatio Abs[yl], side = 1];
-        If[x3 != x1, xl = x1; fl = f1];
-        x1 = x3; y1 = y3; f1 = y3; last = 1,
-        Which[side == -1, y1 *= abFactor[y3, y2],
-         ! switching || ay3 <= plateauRatio Abs[yr], side = -1];
-        If[x3 != x2, xr = x2; fr = f2];
-        x2 = x3; y2 = y3; f2 = y3; last = -1];
-       (* Fallback to bisection if A&B does not shrink the bracket, unless the residual
-          drops more than 42 times, or more than 4 times for at most 3 steps in a row *)
-       If[x2 - x1 > threshold,
-        ymin = Min[Abs[yl], Abs[yr]];
+      switching = bisection && nearLinearQ[ya, yb, y3, margin];
+      If[sameSign[yb, y3],
+       If[! bisection, (* a is retained once more: Anderson-Bjorck *)
+        m = 1. - y3/yb;
+        weight *= If[TrueQ[m > 0.], m, 0.5]];
+       xb0 = xb; yb0 = yb,
+       xa0 = xb0; ya0 = yb0;
+       xb0 = xa; yb0 = ya;
+       xa = xb; ya = yb;
+       weight = 1.];
+      xb = x; yb = y3;
+      Which[
+       switching, bisection = False; threshold = width,
+       ! bisection,
+       (* Return to bisection if the bracket lags behind, unless the residual drops 42 times
+          for up to 7 steps, or 4 times for up to 3 steps. A closing step that lags behind
+          always returns. Each return makes the next switch stricter. *)
+       If[Abs[xb - xa] <= threshold,
+        slowSteps = fastSteps = 0,
+        ymin = Min[Abs[ya], Abs[yb0]];
         Which[
-         42 ay3 < ymin, Null,
-         residualSteps < maxResidualSteps && 4 ay3 < ymin, residualSteps++,
-         True, bisection = True; side = 0; margin *= 0.5; residualSteps = 0],
-        residualSteps = 0]],
+         ! closing && 42. ay3 < ymin && fastSteps < 7, fastSteps++,
+         ! closing && 4. ay3 < ymin && slowSteps < 3, slowSteps++,
+         True, bisection = True; weight = 1.; margin *= 0.5; slowSteps = fastSteps = 0]];
+       threshold *= 0.5],
       {maxiter}];
-     nan]]];
+     (* Out of iterations, or of numbers inside the bracket. The tolerance is out of reach,
+        unless the end that is larger in size meets it. *)
+     x = If[Abs[xa] > Abs[xb], xa, xb];
+     If[Abs[xa - xb] <= xtol Max[Abs[x], 1.], x, nan]]]];
 
 End[];
 EndPackage[];

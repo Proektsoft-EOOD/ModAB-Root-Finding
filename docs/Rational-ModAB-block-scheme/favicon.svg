@@ -10,7 +10,7 @@
     }
   </style>
   <rect class="bg" width="64" height="64" rx="12"/>
-  <path class="ln" d="M32 17v5M20 31h-8v13M44 31h8v13" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path class="ln" d="M32 11v20M12 51V31h40v20" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
   <rect class="b" x="18" y="5" width="28" height="12" rx="3"/>
   <polygon class="a" points="32,22 44,31 32,40 20,31"/>
   <rect class="b" x="4" y="44" width="17" height="14" rx="3"/>

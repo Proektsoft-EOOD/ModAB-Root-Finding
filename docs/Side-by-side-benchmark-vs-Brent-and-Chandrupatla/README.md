@@ -5,13 +5,37 @@ running side by side on the same interval, over a 101-problem benchmark set.
 
 * **Rational ModAB** — ported line by line from `Python/Native/ModAB.py`
   in [ModAB-Root-Finding](https://github.com/Proektsoft-EOOD/ModAB-Root-Finding).
+  It evaluates f at the same points, bit for bit: 1844 evaluations on the 101 problems
+  with the brackets of `ModAB_test.py`. The page has 1849, because it starts f01 from
+  [0, 1.5]. With the original [0.5, 1.5], the first midpoint is the root.
 * **Brent** — ported from `C#/Root/Solvers/Brent.cs` there, the Numerical Recipes
   *zbrent* form of Brent (1971).
 * **Chandrupatla** — the published 1997 algorithm.
 
 Each panel draws the model its method actually interpolates with: the
-linear-fractional model for Rational ModAB, the inverse quadratic (as `x = Q(y)`)
+rational model (x − r)/(p·x² + q·x + s) for Rational ModAB, the inverse quadratic (as `x = Q(y)`)
 for Brent and Chandrupatla.
+
+In the Rational ModAB panel, b is the point evaluated last and a is the opposite end of
+the bracket. a0 and b0 are the points dropped last beyond them, at infinity until they
+exist (then the model goes through 3 points and p = 0). The square is the ordinate of a
+with its Anderson–Björck weight, and the band shows the allowed step: 0.3 to 1.7 of the
+secant step.
+
+Each step forward animates the reduction of the bracket: its ends close in on the next
+bracket, and the part that is cut off is grey. After a method has finished, its plot does not
+change. The options are:
+
+* *Zoom to the bracket* (Z) — the view zooms in while the bracket shrinks, so the ends of the
+  bracket stay still. The y axis follows the bracket too. With it off, the view stays on the whole
+  interval, and only the bracket shrinks.
+* *Relative to the widest* (W) — the view of each running method is as wide as the widest bracket
+  of them. They then have the same scale, and the narrower brackets look as narrow as they are in
+  comparison. It is off at first.
+* *Animate the bracket* (A) — with it off, the plots change at once. It is off at first if the
+  system asks for reduced motion, as Windows does when its animation effects are off.
+
+The other keys are space, arrows and Home.
 
 ## Files
 
@@ -34,7 +58,7 @@ are in `docs/` on `main`. Commit and push them, then go to *Settings → Pages* 
 set **Source** to *Deploy from a branch*, branch `main`, folder `/docs`. The site
 then appears at
 
-> https://proektsoft-eood.github.io/ModAB-Root-Finding/
+> https://proektsoft-eood.github.io/ModAB-Root-Finding/Side-by-side-benchmark-vs-Brent-and-Chandrupatla/
 
 **Option B — a repository of its own.** Create a repository, put these files at
 its root, push, then set *Settings → Pages* to branch `main`, folder `/ (root)`.

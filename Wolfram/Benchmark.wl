@@ -91,9 +91,9 @@ pair[j_] := Module[{idx = solvedBy[{1, j}], e1, ej, d},
    {Length[idx], Total[e1], Total[ej], fmt2[Total[ej]/Total[e1]],
     fmt2[Total[e1]/Length[idx]], fmt2[Total[ej]/Length[idx]],
     Count[d, _?Positive], Count[d, 0], Count[d, _?Negative]}];
-pairLabels = {"problems both solve", "evals, RModAB", "evals, method",
-   "method relative to RModAB", "average per problem, RModAB",
-   "average per problem, method", "RModAB needs fewer", "same", "method needs fewer"};
+pairLabels = {"Problems that both solve", "Evaluations, RModAB", "Evaluations, FindRoot method",
+   "FindRoot method relative to RModAB", "Average per problem, RModAB",
+   "Average per problem, FindRoot method", "RModAB needs fewer", "Same", "Method needs fewer"};
 pairwise = Join[
    {"| | " <> StringRiffle[Rest[names], " | "] <> " |", sep[nm - 1]},
    MapThread[row[Prepend[#2, #1]] &, {pairLabels, Transpose[pair /@ Range[2, nm]]}]];

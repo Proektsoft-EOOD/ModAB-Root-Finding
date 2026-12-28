@@ -11,10 +11,13 @@ A page that finds a root of f(x) on a bracket [a, b] to any number of digits
   3- or 4-point rational step, closing step);
 * the convergence curve: log₁₀|xₖ − x*| and the bracket width against the
   number of the point, with the tolerance and the precision floor;
-* the measured order of convergence, qₖ = log(eₖ/eₖ₋₁) / log(eₖ₋₁/eₖ₋₂) for
-  each step above the precision floor, and its geometric mean over the last
-  whole cycle of the sides of the new points (e.g. LRR), or over the last run of
-  interpolation steps if the sides do not repeat, with the reference values 1.618, √3, 1.839, 1.870 and 1.928;
+* the order of convergence: qₖ = 1 for bisection steps, which halve the bracket, and
+  the measured qₖ = log(eₖ/eₖ₋₁) / log(eₖ₋₁/eₖ₋₂) for interpolation steps above the
+  precision floor. The measured order is the geometric mean of qₖ over the last whole
+  cycle of the sides of the new points (e.g. LRR), or over the last run of interpolation
+  steps if the sides do not repeat. It can be compared with the reference values 1.618,
+  √3, 1.839, 1.870 and 1.928. If the search ends with bisection, its order is 1. The
+  mean over all steps is also given, but it depends on the number of digits;
 * a table of the iterations, with the precision of f at each point, in bits.
 
 Open it at

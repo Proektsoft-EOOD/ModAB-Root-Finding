@@ -43,6 +43,15 @@
     integer,parameter :: name_len = 32  !! max length of the method names
     real(wp),parameter,private :: golden_ratio = (1.0_wp + sqrt(5.0_wp))/2.0_wp !! golden ratio `phi`
 
+    ! Infinity is made from its bits, since `ieee_arithmetic` slows down the procedures that use it (see [[ModAB]])
+#ifdef REAL32
+    real(wp),parameter,private :: infinity = transfer(int(z'7F800000',int32),1.0_wp)
+#elif REAL128
+    real(wp),parameter,private :: infinity = transfer(shiftl(int(z'7FFF',selected_int_kind(38)),112),1.0_wp)
+#else
+    real(wp),parameter,private :: infinity = transfer(int(z'7FF0000000000000',int64),1.0_wp)
+#endif
+
     type,public :: root_method
         !! a type to define enums for the different methods
         private
@@ -98,6 +107,7 @@
         !! abstract class for the root solver methods
         private
         procedure(func),pointer :: f => null()  !! user function to find the root of
+        procedure(func2),pointer,nopass :: f_scalar => null() !! user function passed to [[root_scalar]]
         real(wp) :: ftol = 0.0_wp       !! absolute tolerance for `f=0`
         real(wp) :: rtol = 1.0e-6_wp    !! relative tol for x
         real(wp) :: atol = 1.0e-12_wp   !! absolute tol for x [not used by all methods]
@@ -364,21 +374,24 @@
     type(root_method) :: r !! the [[root_method]] enum type for that method
 
     integer :: i !! counter
-    character(len=len(name)) :: name_lowercase !! lowercase version of `name`
+    character(len=name_len) :: name_lowercase !! lowercase version of `name`
+
+    r = root_method_null
+    if (len_trim(name) > name_len) return ! longer than any of the names
 
     ! convert to lowercase:
-    name_lowercase = lowercase(name)
+    name_lowercase = name
+    name_lowercase = lowercase(name_lowercase)
 
     ! find the name in the list:
     do i = 1, size(set_of_root_methods)
+        ! the first letters are compared inline, without a library call
+        if (name_lowercase(1:1) /= set_of_root_methods(i)%name(1:1)) cycle
         if (name_lowercase == set_of_root_methods(i)%name) then
             r = set_of_root_methods(i)
             return
         end if
     end do
-
-    ! if the name was not found
-    r = root_method_null
 
     end function root_name_to_method
 !*****************************************************************************************
@@ -457,51 +470,68 @@
                                                         !! to `maxiter` additional function evaluations.
     logical,intent(out),optional  :: bisect_used  !! if the bisection method was used after failure
 
-    class(root_solver),allocatable :: s
-
     select case (method%id)
 
-    case(root_method_brent%id);                allocate(brent_solver                :: s)
-    case(root_method_bisection%id);            allocate(bisection_solver            :: s)
-    case(root_method_regula_falsi%id);         allocate(regula_falsi_solver         :: s)
-    case(root_method_illinois%id);             allocate(illinois_solver             :: s)
-    case(root_method_anderson_bjorck%id);      allocate(anderson_bjorck_solver      :: s)
-    case(root_method_ridders%id);              allocate(ridders_solver              :: s)
-    case(root_method_pegasus%id);              allocate(pegasus_solver              :: s)
-    case(root_method_bdqrf%id);                allocate(bdqrf_solver                :: s)
-    case(root_method_muller%id);               allocate(muller_solver               :: s)
-    case(root_method_brenth%id);               allocate(brenth_solver               :: s)
-    case(root_method_brentq%id);               allocate(brentq_solver               :: s)
-    case(root_method_chandrupatla%id);         allocate(chandrupatla_solver         :: s)
-    case(root_method_toms748%id);              allocate(toms748_solver              :: s)
-    case(root_method_zhang%id);                allocate(zhang_solver                :: s)
-    case(root_method_anderson_bjorck_kroger%id); allocate(anderson_bjorck_kroger_solver :: s)
-    case(root_method_blendtf%id);              allocate(blendtf_solver              :: s)
-    case(root_method_barycentric%id);          allocate(barycentric_solver          :: s)
-    case(root_method_itp%id);                  allocate(itp_solver                  :: s)
-    case(root_method_rbp%id);                  allocate(rbp_solver                  :: s)
-    case(root_method_modab%id);                allocate(modab_solver                :: s)
+    case(root_method_brent%id);                block; type(brent_solver)               :: s; call run(s); end block
+    case(root_method_bisection%id);            block; type(bisection_solver)           :: s; call run(s); end block
+    case(root_method_regula_falsi%id);         block; type(regula_falsi_solver)        :: s; call run(s); end block
+    case(root_method_illinois%id);             block; type(illinois_solver)            :: s; call run(s); end block
+    case(root_method_anderson_bjorck%id);      block; type(anderson_bjorck_solver)     :: s; call run(s); end block
+    case(root_method_ridders%id);              block; type(ridders_solver)             :: s; call run(s); end block
+    case(root_method_pegasus%id);              block; type(pegasus_solver)             :: s; call run(s); end block
+    case(root_method_bdqrf%id);                block; type(bdqrf_solver)               :: s; call run(s); end block
+    case(root_method_muller%id);               block; type(muller_solver)              :: s; call run(s); end block
+    case(root_method_brenth%id);               block; type(brenth_solver)              :: s; call run(s); end block
+    case(root_method_brentq%id);               block; type(brentq_solver)              :: s; call run(s); end block
+    case(root_method_chandrupatla%id);         block; type(chandrupatla_solver)        :: s; call run(s); end block
+    case(root_method_toms748%id);              block; type(toms748_solver)             :: s; call run(s); end block
+    case(root_method_zhang%id);                block; type(zhang_solver)               :: s; call run(s); end block
+    case(root_method_anderson_bjorck_kroger%id); block; type(anderson_bjorck_kroger_solver) :: s; call run(s); end block
+    case(root_method_blendtf%id);              block; type(blendtf_solver)             :: s; call run(s); end block
+    case(root_method_barycentric%id);          block; type(barycentric_solver)         :: s; call run(s); end block
+    case(root_method_itp%id);                  block; type(itp_solver)                 :: s; call run(s); end block
+    case(root_method_rbp%id);                  block; type(rbp_solver)                 :: s; call run(s); end block
+    case(root_method_modab%id);                block; type(modab_solver)               :: s; call run(s); end block
 
     case default
         iflag = -999    ! invalid method
         return
     end select
 
-    call s%initialize(func_wrapper,ftol,rtol,atol,maxiter)
-    call s%solve(ax,bx,xzero,fzero,iflag,fax,fbx,&
-                 bisect_on_failure,bisect_used)
-
     contains
 
-        function func_wrapper(me,x) result(f)
-            implicit none
-            class(root_solver),intent(inout) :: me
-            real(wp),intent(in) :: x
-            real(wp) :: f
-            f = fun(x)
-        end function func_wrapper
+    subroutine run(s)
+        !! solves with a local solver object of the selected class, so nothing is allocated on the heap
+        implicit none
+        class(root_solver),intent(inout) :: s
+        call s%initialize(call_f_scalar,ftol,rtol,atol,maxiter)
+        s%f_scalar => fun
+        call s%solve(ax,bx,xzero,fzero,iflag,fax,fbx,&
+                     bisect_on_failure,bisect_used)
+    end subroutine run
 
     end subroutine root_scalar_by_type
+!*****************************************************************************************
+
+!*****************************************************************************************
+!>
+!  Calls the user function passed to [[root_scalar]].
+!
+!  This is a module procedure and not an internal one of [[root_scalar_by_type]], because gfortran
+!  passes an internal procedure through a trampoline on the stack. Making it executable is a
+!  system call on Windows, which takes about 3 us: 10 times longer than most solutions.
+
+    function call_f_scalar(me,x) result(f)
+
+    implicit none
+
+    class(root_solver),intent(inout) :: me
+    real(wp),intent(in) :: x
+    real(wp) :: f
+
+    f = me%f_scalar(x)
+
+    end function call_f_scalar
 !*****************************************************************************************
 
 !*****************************************************************************************
@@ -574,11 +604,11 @@
                         ! can't bisect after failed bisection
                     class default
                         if (bisect_on_failure) then
-                            ! use the wrapper routine for that with the input class
-                            call root_scalar(root_method_bisection,&
-                                             func_wrapper,ax,bx,xzero,fzero,iflag,&
-                                             me%ftol,me%rtol,me%atol,me%maxiter,fa,fb,&
-                                             bisect_on_failure = .false.)
+                            if (ax<bx) then
+                                call bisect_root(me,ax,bx,fa,fb,xzero,fzero,iflag)
+                            else
+                                call bisect_root(me,bx,ax,fb,fa,xzero,fzero,iflag)
+                            end if
                             if (present(bisect_used)) bisect_used = .true.
                         end if
                     end select
@@ -588,16 +618,6 @@
         end if
 
     end if
-
-    contains
-
-    function func_wrapper(x) result(f)
-        !! wrapper function to use bisection
-        implicit none
-        real(wp),intent(in) :: x
-        real(wp) :: f
-        f = me%f(x)
-    end function func_wrapper
 
     end subroutine solve
 !*****************************************************************************************
@@ -779,6 +799,29 @@
     real(wp),intent(out)   :: fzero   !! value of `f` at the root (`f(xzero)`)
     integer,intent(out)    :: iflag   !! status flag (`0`=root found, `-2`=max iterations reached)
 
+    call bisect_root(me,ax,bx,fax,fbx,xzero,fzero,iflag)
+
+    end subroutine bisection
+!*****************************************************************************************
+
+!*****************************************************************************************
+!>
+!  The bisection method for a solver of any class. [[solve]] calls it directly when another
+!  method fails, so that no wrapper of the user function is needed (see [[call_f_scalar]]).
+
+    subroutine bisect_root(me,ax,bx,fax,fbx,xzero,fzero,iflag)
+
+    implicit none
+
+    class(root_solver),intent(inout) :: me
+    real(wp),intent(in)    :: ax      !! left endpoint of initial interval
+    real(wp),intent(in)    :: bx      !! right endpoint of initial interval
+    real(wp),intent(in)    :: fax     !! `f(ax)`
+    real(wp),intent(in)    :: fbx     !! `f(ax)`
+    real(wp),intent(out)   :: xzero   !! abscissa approximating a zero of `f` in the interval `ax`,`bx`
+    real(wp),intent(out)   :: fzero   !! value of `f` at the root (`f(xzero)`)
+    integer,intent(out)    :: iflag   !! status flag (`0`=root found, `-2`=max iterations reached)
+
     real(wp) :: x1,x2,x3,f1,f2,f3
     integer :: i !! iteration counter
     logical :: root_found !! convergence in x
@@ -824,7 +867,7 @@
 
     end do
 
-    end subroutine bisection
+    end subroutine bisect_root
 !*****************************************************************************************
 
 !*****************************************************************************************
@@ -2753,7 +2796,8 @@
 
 !*****************************************************************************************
 !>
-!  Ganchovski & Traykov "Modified Anderson-Bjork" method (with 2026 improvements)
+!  Rational version of the modified Anderson-Bjorck method (RModAB). It combines bisection,
+!  Anderson-Bjorck and rational interpolation.
 !
 !### See also
 !  * N Ganchovski and A Traykov, "Modified Anderson-Bjork's method for solving
@@ -2762,18 +2806,32 @@
 !  * Ganchovski, N.; Smith, O.; Rackauckas, C.; Tomov, L.; Traykov, A.
 !    Improvements to the Modified Anderson-Björck (modAB) Root-Finding Algorithm.
 !    Algorithms 2026, 19, 332. https://doi.org/10.3390/a19050332
-!  * Includes additional fixes proposed by L. Tomov, as follows:
-!    1. The secant point is clamped to the interval [p1.X, p2.X] before the X-convergence exit
-!    2. The original function values y1 and y2 (without A&B corrections) are stored for later use in bisection fallback
-!  * The A&B phase adds two changes:
-!    1. Rational correction: the A&B secant is corrected for curvature by a 4-point rational
-!       model through the A&B-corrected bracket and the endpoints last dropped on each side
-!       ([[rational_step4]]; 3 points, with the endpoint most recently dropped, while one side
-!       has none yet, [[rational_step]]), with the step kept within 0.7 of the distance from
-!       the A&B secant point to the nearer endpoint. The plain A&B secant is used when the
-!       correction is NaN or the curvature changes sign within the bracket.
-!    2. Closing step: an A&B point is kept at least half the x-tolerance away from the endpoint
-!       that was just evaluated, so that one-sided convergence still closes the bracket.
+!
+!### How it works
+!  * The bracket is kept as `b`, the point evaluated last, and `a`, the opposite end. `a0` and
+!    `b0` are the points dropped last beyond `a` and `b`. A side that has none yet takes it at
+!    infinity.
+!  * It starts with bisection and switches to interpolation when the midpoint is close enough to
+!    the chord ([[is_near_linear]]).
+!  * An interpolation step is the root of a rational model through the four points
+!    ([[rational_step]]). When `a` is retained, its ordinate gets an Anderson-Bjorck weight.
+!  * It returns to bisection when the bracket lags behind what bisection would have reached,
+!    unless the residual drops fast. Each return makes the next switch stricter.
+!  * A step within half the x-tolerance of an end is moved inside, to get to the other side
+!    of the root and close the bracket ([[closing_step]]).
+!
+!  This is the Fortran form of the C# reference implementation in
+!  https://github.com/Proektsoft-EOOD/ModAB-Root-Finding (`C#/Root/Solvers/RModAB.cs`). The
+!  helpers have the same names and the same order of operations, so both versions evaluate `f`
+!  at the same points. The differences are that the x-tolerance is `max(atol, rtol*|x|)`, as
+!  in [[converged]], and that the better end of the final bracket is returned, since its
+!  function value is known.
+!
+!@note NaN and infinity are detected with ordered comparisons rather than `ieee_arithmetic`. A
+!      procedure that uses that module must save and restore the floating-point environment on
+!      every call, which cost 1.3 us per solve (5x the run time) with gfortran on Windows.
+!      Ordered comparisons are exact under IEEE semantics; they would only break under
+!      `-ffast-math` / `-ffinite-math-only`, which no fpm profile uses.
 
     subroutine ModAB(me,ax,bx,fax,fbx,xzero,fzero,iflag)
 
@@ -2786,220 +2844,320 @@
     real(wp),intent(in)    :: fbx     !! `f(bx)`
     real(wp),intent(out)   :: xzero   !! abscissa approximating a zero of `f` in the interval `ax`,`bx`
     real(wp),intent(out)   :: fzero   !! value of `f` at the root (`f(xzero)`)
-    integer,intent(out)    :: iflag   !! status flag (`0`=root found, `-1`=NaN residual, `-2`=max iterations reached)
+    integer,intent(out)    :: iflag   !! status flag (`0`=root found, `-1`=invalid interval or NaN residual,
+                                      !! `-2`=max iterations reached or no numbers left inside the bracket)
 
-    real(wp) :: x1,x2,x3,y1,y2,y3,f1,f2,yl,yr,ym,r,k,dy,h
-    real(wp) :: threshold !! threshold to fall back to bisection if AB fails to shrink the interval enough
-    real(wp) :: xl,fl,xr,fr !! last endpoints dropped on the left and on the right
-    logical :: have_l,have_r !! whether `xl` and `xr` are set
-    logical :: bends !! the curvature changes sign within the bracket
-    integer :: last !! endpoint set by the last evaluation: `1` = `x1`, `2` = `x2`, `0` = none
-    integer :: i  !! iteration counter
-    logical :: root_found, bis
-    integer :: side !! for tracking the side
-    logical :: switching !! this bisection switches to A&B
-    real(wp) :: margin !! margin factor of the switching test
-    integer,parameter :: max_residual_steps = 3 !! max consecutive A&B steps kept by a 4x residual reduction alone
-    integer :: residual_steps !! consecutive A&B steps kept by the residual reduction alone
-    real(wp) :: y_min !! best true residual of the bracket before the update
-    real(wp),parameter :: plateau_ratio = 0.99_wp
-        !! A switching bisection whose midpoint reduces the residual of the replaced endpoint by less
-        !! than 1 % lies on a plateau; the first A&B step is then not rescaled.
+    procedure(func),pointer :: f !! local copy of `me%f`
+    real(wp) :: xa,ya            !! the end of the bracket opposite to `b`
+    real(wp) :: xb,yb            !! the point evaluated last
+    real(wp) :: xa0,ya0,xb0,yb0  !! the points dropped last beyond `a` and `b`
+    real(wp) :: x,y              !! the new point
+    real(wp) :: weight           !! Anderson-Bjorck weight of `a`. The latest point `b` is never scaled.
+    real(wp) :: margin           !! reduces the deviation allowed by the switching test: halved on each return to bisection
+    real(wp) :: threshold        !! bracket width that bisection would have reached, times 4
+    integer  :: slow_steps       !! steps in a row that lag behind, with the residual dropping 4 times
+    integer  :: fast_steps       !! the same, dropping 42 times
+    logical  :: is_ab            !! interpolation (true) or bisection (false)
+    logical  :: switching        !! this bisection switches to interpolation
+    logical  :: closing          !! this is a closing step
+    real(wp) :: atol,rtol,ftol,xs,eps,h,width,m,y_abs,y_min
+    integer  :: i                !! iteration counter
 
-    iflag = 0
-    side = 0
-    x1 = ax; y1 = fax; f1 = y1   ! f1, f2: true residuals, kept unmodified by A&B corrections
-    x2 = bx; y2 = fbx; f2 = y2
-    bis = .true.
-    ! Each return from A&B to bisection halves the margin of the switching test, so that
-    ! borderline switches are rejected after unsuccessful A&B phases.
+    ! The ends must be finite and the residuals must have opposite signs. Written so that NaN fails too.
+    if (.not. (is_finite(ax) .and. is_finite(bx) .and. &
+        ((fax <= 0.0_wp .and. fbx >= 0.0_wp) .or. (fax >= 0.0_wp .and. fbx <= 0.0_wp)))) then
+        xzero = ax
+        fzero = fax
+        iflag = -1
+        return
+    end if
+
+    f => me%f
+    atol = me%atol
+    rtol = me%rtol
+    ftol = max(me%ftol, 0.0_wp)
+    xa = ax; ya = fax; xa0 = -infinity; ya0 = fax
+    xb = bx; yb = fbx; xb0 =  infinity; yb0 = fbx
+    is_ab = .false.
+    weight = 1.0_wp
     margin = 1.0_wp
-    residual_steps = 0
-    threshold = x2-x1
-    last = 0
-    have_l = .false.; have_r = .false.
-    xl = 0.0_wp; fl = 0.0_wp; xr = 0.0_wp; fr = 0.0_wp
+    threshold = 0.0_wp
+    slow_steps = 0
+    fast_steps = 0
+
     do i = 1, me%maxiter
+
+        x = safe_midpoint(xa,xb)
+        if (is_ab) then
+            xs = rational_step(xa,ya,xb,yb,xa0,ya0,xb0,yb0,weight)
+            if (is_inside(xs,xa,xb)) x = xs
+            ! Otherwise, the step has overflowed or underflowed: keep the midpoint
+        end if
+
+        eps = max(atol, rtol*abs(x))
+        width = abs(xa - xb)
+        if (width <= eps) exit
+
+        h = 0.5_wp*eps
+        closing = min(abs(x - xa), abs(x - xb)) <= h
+        if (closing) then
+            call closing_step(x,xa,ya,xb,xa0,ya0,eps,threshold)
+            if (x == xa .or. x == xb) exit ! There are no numbers left inside the bracket
+        end if
+
+        y = f(me,x)
+        y_abs = abs(y)
+        if (.not. (y_abs > ftol)) then ! A root or NaN, with a single branch on the hot path
+            xzero = x
+            fzero = y
+            iflag = merge(0, -1, y_abs <= ftol)
+            return
+        end if
+
         switching = .false.
-        if (bis) then
-            x3 = safe_midpoint(x1,x2)
-            y3 = me%f(x3)
-            if (me%solution(x3,y3,xzero,fzero)) return
-            dy = f2-f1
-            if (is_finite(dy)) then           ! avoids overflow in the calculations below
-                ym = (f1+f2)*0.5_wp            ! chord ordinate at the midpoint; f1, f2 have opposite signs
-                r = 1.0_wp - abs(ym/dy)        ! symmetry factor
-                k = r*r                        ! deviation factor
-                ! k*|ym| + k*|y3| cannot overflow; an infinite y3 fails the test.
-                if (abs(ym-y3) < (k*abs(ym) + k*abs(y3))*margin) then
-                    bis = .false.
-                    switching = .true.
-                    threshold = 2.0_wp*(x2-x1)   ! safety factor
-                    y1 = f1; y2 = f2             ! A&B starts from the true residuals
-                end if
+        if (.not. is_ab) switching = is_near_linear(ya,yb,y,margin)
+
+        if ((yb < 0.0_wp) .eqv. (y < 0.0_wp)) then ! The same sign: neither of them is zero or NaN
+            if (is_ab) then ! a is retained once more: Anderson-Bjorck
+                m = 1.0_wp - y/yb
+                if (.not. (m > 0.0_wp)) m = 0.5_wp
+                weight = weight*m
             end if
+            xb0 = xb; yb0 = yb
         else
-            ! Rational correction through both dropped endpoints (4 points), or through the
-            ! one dropped by the last update while the other side has none yet (3 points), or
-            ! the A&B secant when the curvature changes sign within the bracket. `have_l` and
-            ! `have_r` tell which dropped endpoints exist; the curvature test needs both. The
-            ! 4-point model can follow an inflection, but using it across one (even with a
-            ! tighter clamp) helped atan/tanh/cubic by 1-2 % and cost more on sign(x)|x|^q
-            ! roots and on random sub-brackets.
-            bends = .false.
-            if (have_l .and. have_r) bends = curvature_changes_sign(xl,fl,x1,f1,x2,f2,xr,fr)
-            if (bends) then
-                x3 = safe_secant(x1,y1,x2,y2)
-            else if (have_l .and. have_r) then
-                x3 = rational_step4(x1,y1,x2,y2,xl,fl,xr,fr)
-            else if (last == 1 .and. have_l) then
-                x3 = rational_step(x1,y1,x2,y2,xl,fl)
-            else if (last == 2 .and. have_r) then
-                x3 = rational_step(x1,y1,x2,y2,xr,fr)
-            else
-                x3 = safe_secant(x1,y1,x2,y2)
-            end if
-            ! Closing step: when A&B converges from one side, its next point lands within half
-            ! the x-tolerance of the endpoint just evaluated and the bracket does not shrink.
-            ! A step of that size towards the far side then crosses the root and closes the bracket.
-            h = 0.5_wp*max(me%atol, me%rtol*abs(x3))
-            if (last == 1) then
-                if (x3-x1 < h .and. x1+h < x2) x3 = x1+h
-            else if (x2-x3 < h .and. x2-h > x1) then
-                x3 = x2-h
-            end if
-            ! If x3 got clamped, reuse the true residual stored at the endpoint.
-            if (x3 == x1) then
-                y3 = f1
-            else if (x3 == x2) then
-                y3 = f2
-            else
-                y3 = me%f(x3)  ! not clamped: evaluate y3
-                if (me%solution(x3,y3,xzero,fzero)) return
-            end if
-            threshold = 0.5_wp * threshold
+            xa0 = xb0; ya0 = yb0
+            xb0 = xa;  yb0 = ya
+            xa = xb;   ya = yb
+            weight = 1.0_wp
         end if
+        xb = x; yb = y
 
-        ! convergence check:
-        root_found = me%converged(x1,x2)
-
-        ! A NaN residual has no usable sign, so the bracket cannot be updated
-        ! and [[same_sign]] must not be reached with it. It is tested before the
-        ! convergence exit, so that a successful exit never reports a NaN residual:
-        ! if the bracket has already converged, its better endpoint is returned.
-        if (is_nan(y3)) then
-            if (root_found) then
-                if (abs(f1) <= abs(f2)) then
-                    xzero = x1; fzero = f1
+        if (switching) then
+            is_ab = .true.
+            threshold = min(width, huge(1.0_wp))
+        else if (is_ab) then
+            ! Return to bisection if the bracket lags behind, unless the residual drops 42
+            ! times for up to 7 steps, or 4 times for up to 3 steps. A closing step that lags
+            ! behind always returns. Each return makes the next switch stricter.
+            if (abs(xb - xa) <= threshold) then
+                slow_steps = 0
+                fast_steps = 0
+            else
+                ! The smaller residual of the bracket before this step. Its ends are now a and b0.
+                y_min = min(abs(ya), abs(yb0))
+                if (.not. closing .and. 42.0_wp*y_abs < y_min .and. fast_steps < 7) then
+                    fast_steps = fast_steps + 1
+                else if (.not. closing .and. 4.0_wp*y_abs < y_min .and. slow_steps < 3) then
+                    slow_steps = slow_steps + 1
                 else
-                    xzero = x2; fzero = f2
-                end if
-            else
-                xzero = x3
-                fzero = y3
-                iflag = -1   ! error: the function returned NaN
-            end if
-            exit
-        end if
-
-        if (root_found .or. i==me%maxiter) then
-            xzero = x3
-            fzero = y3
-            if (.not. root_found) iflag = -2  ! max iterations reached
-            exit
-        end if
-
-        ! The sign tests use the true residual f1: the auxiliary y1 may have
-        ! underflowed to zero after repeated A&B corrections.
-        if (bis) then ! Bisection step: only the true residuals are tracked
-            if (same_sign(f1,y3)) then
-                xl = x1; fl = f1; have_l = .true.
-                x1 = x3; f1 = y3; last = 1
-            else
-                xr = x2; fr = f2; have_r = .true.
-                x2 = x3; f2 = y3; last = 2
-            end if
-        else ! Anderson-Bjork step
-            yl = f1; yr = f2   ! true residuals of the bracket before the update
-            if (same_sign(f1,y3)) then
-                if (side == 1) then
-                    y2 = y2*ab_factor(y3,y1) ! A&B correction of the right side
-                else if (.not. switching .or. abs(y3) <= plateau_ratio*abs(yl)) then
-                    side = 1 ! a switching bisection on a plateau starts the A&B phase afresh
-                end if
-                if (x3 /= x1) then
-                    xl = x1; fl = f1; have_l = .true.
-                end if
-                x1 = x3; y1 = y3; f1 = y3; last = 1
-            else
-                if (side == 2) then
-                    y1 = y1*ab_factor(y3,y2) ! A&B correction of the left side
-                else if (.not. switching .or. abs(y3) <= plateau_ratio*abs(yr)) then
-                    side = 2 ! a switching bisection on a plateau starts the A&B phase afresh
-                end if
-                if (x3 /= x2) then
-                    xr = x2; fr = f2; have_r = .true.
-                end if
-                x2 = x3; y2 = y3; f2 = y3; last = 2
-            end if
-            ! if Anderson-Bjork is not shrinking the interval fast enough, fall back to bisection,
-            ! unless it still shrinks the residual more than 42 times
-            ! (2^(1074/200) = 41.4: at this rate the residual underflows within 200 steps from |y| = 1),
-            ! or more than 4 times for no more than max_residual_steps consecutive steps. Near a root
-            ! where |f| grows as x^2, a 4x smaller residual halves the distance to the root, as bisection does.
-            if (x2-x1 > threshold) then
-                y_min = min(abs(yl),abs(yr))
-                if (42.0_wp*abs(y3) < y_min) then
-                    ! fast residual progress: needs no cap
-                else if (residual_steps < max_residual_steps .and. 4.0_wp*abs(y3) < y_min) then
-                    residual_steps = residual_steps + 1
-                else
-                    bis  = .true. ! reset to bisection.
-                    side = 0
+                    is_ab = .false.
+                    weight = 1.0_wp
                     margin = 0.5_wp*margin
-                    residual_steps = 0
+                    slow_steps = 0
+                    fast_steps = 0
                 end if
-            else
-                residual_steps = 0
             end if
+            threshold = 0.5_wp*threshold
         end if
 
     end do
+
+    ! The bracket has converged, or it is out of iterations or of numbers inside
+    call choose_best(xa,xb,ya,yb,xzero,fzero)
+    iflag = merge(0, -2, abs(xa - xb) <= max(atol, rtol*max(abs(xa), abs(xb))))
 
     end subroutine ModAB
 !*****************************************************************************************
 
 !*****************************************************************************************
 !>
-!  Shared safeguards for the bracketing solvers.
+!  Root of `f(x) = (x - r)/(p*x^2 + q*x + s)` through `a`, `b` (with the weight of `a`) and the
+!  dropped points `a0`, `b0`. A point at infinity turns it into the 3-point model with `p = 0`.
+!  Distances are relative to the bracket width and ordinates to `fa - fb`, so the scale does
+!  not matter. The step is kept within 0.3 and 1.7 of the secant step. When the curvature
+!  changes sign within the bracket, it is the secant step.
 !
-!  These helpers carry the overflow/NaN postconditions that [[ModAB]] relies on.
-!  They are the Fortran form of the C# reference implementation in
-!  https://github.com/Proektsoft-EOOD/ModAB-Root-Finding (`C#/Root/Node.cs` and
-!  `C#/Root/Solvers/{Solver,RModAB}.cs`), so a change to the numerics belongs
-!  in one place rather than inline in the solver.
-!
-!  NaN and infinity are detected with ordered comparisons ([[is_nan]],
-!  [[is_finite]]) rather than `ieee_arithmetic`. A procedure that uses that
-!  module must save and restore the floating-point environment on every call,
-!  which cost ModAB 1.3 us per solve (5x its run time) with gfortran on Windows.
-!  Ordered comparisons are exact under IEEE semantics; they would only break
-!  under `-ffast-math` / `-ffinite-math-only`, which no fpm profile uses.
+!  The result can be outside the bracket or NaN after overflow or underflow, so the caller
+!  must check it with [[is_inside]].
+
+    pure function rational_step(x1,y1,x2,y2,x10,y10,x20,y20,weight) result(x)
+
+    implicit none
+
+    real(wp),intent(in) :: x1,y1    !! `a`
+    real(wp),intent(in) :: x2,y2    !! `b`
+    real(wp),intent(in) :: x10,y10  !! `a0`
+    real(wp),intent(in) :: x20,y20  !! `b0`
+    real(wp),intent(in) :: weight   !! Anderson-Bjorck weight of `a`
+    real(wp) :: x
+
+    real(wp) :: xa,ya,fa,xb,yb,fb,xa0,ya0,xb0,yb0
+    real(wp) :: w,k,step,t,u,v,dy,da,db,ra,rb,ra0,rb0,dra,ca,cb,s
+
+    fa = y1*weight
+    if (abs(fa) < abs(y2)) then ! Measure from the end with the smaller ordinate
+        xa = x2; ya = y2; xa0 = x20; ya0 = y20
+        xb = x1; yb = y1; xb0 = x10; yb0 = y10
+        fb = fa
+        fa = y2
+    else
+        xa = x1; ya = y1; xa0 = x10; ya0 = y10
+        xb = x2; yb = y2; xb0 = x20; yb0 = y20
+        fb = y2
+    end if
+
+    w = xa - xb
+    k = 1.0_wp/(fa - fb)
+    rb = fb*k      ! Within [-1/2, 0)
+    step = w*rb    ! The secant step. It cannot overflow.
+    if (.not. (abs(rb) >= tiny(1.0_wp) .and. is_finite(rb))) then ! fa - fb or fb*k is out of range
+        if (k == 0.0_wp) then ! fa - fb is infinite: halve the ordinates. An infinite one gives bisection.
+            if (is_finite(fa)) then
+                x = xb - w*(0.5_wp*fb/(0.5_wp*fa - 0.5_wp*fb))
+            else
+                x = safe_midpoint(xa,xb)
+            end if
+            return
+        end if
+        if (.not. is_finite(k)) then ! fa - fb is subnormal: plain secant
+            x = xb - w*(fb/(fa - fb))
+            return
+        end if
+        t = w*k ! fb*k has underflowed: multiply by the width first
+        if (is_finite(t)) step = t*fb
+    end if
+
+    u = w/(xb - xb0)
+    v = w/(xa0 - xa) ! 0 for a point at infinity
+    dy = ya - yb
+    db = dy - (yb - yb0)*u
+    da = (ya0 - ya)*v - dy
+    ! The curvature does not change sign: da and db have the same sign
+    if (u == 0.0_wp .or. v == 0.0_wp .or. same_sign(da,db)) then
+        ra = fa*k
+        ra0 = ya0*k
+        rb0 = yb0*k
+        ca = ra0*u*(1.0_wp + v)
+        cb = rb0*v*(1.0_wp + u)
+        dra = ra - ra0
+        ! The step in units of the secant step
+        s = -(cb*dra*(1.0_wp + v) + ca*(ra - rb0)) / &
+             (cb*(rb*dra*v + ra0) + ca*(ra*(rb0 - rb)*u + rb0))
+        if (is_finite(s)) then
+            if (s < 0.3_wp) then
+                s = 0.3_wp
+            else if (s > 1.7_wp) then
+                s = 1.7_wp
+            end if
+            step = step*s
+        end if
+    end if
+    x = xb - step
+
+    end function rational_step
+!*****************************************************************************************
 
 !*****************************************************************************************
 !>
-!  Returns true only when `x` is NaN: every ordered comparison with NaN is false.
+!  Closing step: `x` falls within `eps/2` of an end of the bracket. Step inside from that end,
+!  to get to the other side of the root. At `b`, the step is `eps/2`. Returns an end of the
+!  bracket if there are no numbers inside.
 
-    elemental function is_nan(x) result(nan)
+    pure subroutine closing_step(x,xa,ya,xb,xa0,ya0,eps,threshold)
+
+    implicit none
+
+    real(wp),intent(inout) :: x          !! the step to move
+    real(wp),intent(in)    :: xa,ya      !! the retained end
+    real(wp),intent(in)    :: xb         !! the latest point
+    real(wp),intent(in)    :: xa0,ya0    !! the point dropped beyond `a`
+    real(wp),intent(in)    :: eps        !! x-tolerance
+    real(wp),intent(inout) :: threshold  !! of the bracket width
+
+    real(wp) :: h,dx,u,dy
+    logical :: is_longer
+
+    h = 0.5_wp*eps
+    dx = xa - xb
+    if (abs(x - xa) <= h) then
+        ! At the retained end a, it is the step of the secant through a and the point dropped
+        ! beyond it, if that is longer and ends at least eps/2 before b. Otherwise only a step
+        ! that falls on a itself is moved.
+        is_longer = .false.
+        u = h
+        dy = abs(ya0) - abs(ya)
+        if (dy > 0.0_wp) then ! No division by zero while there is no such point
+            u = abs(xa - xa0)*(abs(ya)/dy)
+            is_longer = u > h .and. u < abs(dx) - h
+        end if
+        if (.not. is_longer) then
+            if (x /= xa) return
+            u = h
+        end if
+        x = xa - sign(u,dx)
+        if (eps < threshold) threshold = eps ! If a is just flat: bisect
+    else
+        x = xb + sign(h,dx)
+    end if
+    if (x /= xa .and. x /= xb) return
+
+    ! eps/2 is lost to rounding: take the next number inside
+    if (x == xa) then
+        x = nearest(x, -dx)
+    else
+        x = nearest(x, dx)
+    end if
+
+    end subroutine closing_step
+!*****************************************************************************************
+
+!*****************************************************************************************
+!>
+!  Compares the midpoint value `y3` with that of the chord. The more symmetric the bracket, the
+!  larger the allowed deviation. Infinite values fail the test.
+
+    pure function is_near_linear(y1,y2,y3,margin) result(near)
+
+    implicit none
+
+    real(wp),intent(in) :: y1
+    real(wp),intent(in) :: y2
+    real(wp),intent(in) :: y3
+    real(wp),intent(in) :: margin !! `1`, halved on each return to bisection
+    logical :: near
+
+    real(wp) :: dy,ym,r,k
+
+    dy = y2 - y1
+    ym = 0.5_wp*(y1 + y2)
+    r = 1.0_wp - abs(ym/dy)
+    k = margin*r*r
+    near = is_finite(dy) .and. abs(ym - y3) < k*abs(ym) + k*abs(y3)
+
+    end function is_near_linear
+!*****************************************************************************************
+
+!*****************************************************************************************
+!>
+!  Checks if `x` is within the bracket, ends included. The order of `a` and `b` does not
+!  matter. False for NaN.
+
+    pure function is_inside(x,a,b) result(inside)
 
     implicit none
 
     real(wp),intent(in) :: x
-    logical :: nan
+    real(wp),intent(in) :: a
+    real(wp),intent(in) :: b
+    logical :: inside
 
-    nan = .not. (abs(x) >= 0.0_wp)
+    if (a < b) then
+        inside = a <= x .and. x <= b
+    else
+        inside = b <= x .and. x <= a
+    end if
 
-    end function is_nan
+    end function is_inside
 !*****************************************************************************************
 
 !*****************************************************************************************
@@ -3020,10 +3178,7 @@
 
 !*****************************************************************************************
 !>
-!  Returns true only when both values have the same non-zero sign.
-!
-!  Comparisons with NaN are false, so a caller must reject NaN before using this
-!  predicate to update a bracket.
+!  Returns true only when both values have the same non-zero sign. False for NaN.
 
     pure function same_sign(x,y) result(same)
 
@@ -3040,11 +3195,8 @@
 
 !*****************************************************************************************
 !>
-!  Midpoint without first forming `x1 + x2`, which can overflow for finite
-!  endpoints of the same sign.
-!
-!  For finite ordered endpoints the result lies in the closed bracket, so
-!  callers need no extra clamp.
+!  Midpoint without first forming `x1 + x2`, which can overflow for finite endpoints of the
+!  same sign.
 
     pure function safe_midpoint(x1,x2) result(xm)
 
@@ -3057,264 +3209,6 @@
     xm = 0.5_wp*x1 + 0.5_wp*x2
 
     end function safe_midpoint
-!*****************************************************************************************
-
-!*****************************************************************************************
-!>
-!  Safeguarded false-position/secant point for an ordered bracket `[x1,x2]`.
-!
-!  The textbook formula `(x1*y2 - x2*y1)/(y2 - y1)` may overflow although the
-!  mathematical intersection is finite. With opposite-sign ordinates, writing
-!  `a = |y1|` and `b = |y2|` gives the equivalent convex combination
-!
-!  `x = (b/(a+b))*x1 + (a/(a+b))*x2`
-!
-!  whose weights lie in `[0,1]` and sum to 1. This helper owns the complete
-!  postcondition every caller needs: the returned point is finite and lies in
-!  `[x1,x2]`. Where the secant geometry cannot deliver that, the safe midpoint
-!  is returned instead.
-
-    pure function safe_secant(x1,y1,x2,y2) result(x)
-
-    implicit none
-
-    real(wp),intent(in) :: x1
-    real(wp),intent(in) :: y1
-    real(wp),intent(in) :: x2
-    real(wp),intent(in) :: y2
-    real(wp) :: x
-
-    real(wp) :: a,b,den
-
-    a = abs(y1)
-    b = abs(y2)
-    den = a + b
-
-    ! One test on the denominator covers every unusable case: a NaN ordinate
-    ! propagates into it, two zero ordinates make it zero, and an infinite
-    ! ordinate or an overflowing sum makes it infinite. A zero magnitude does
-    ! NOT indicate a root here, because the ordinates may be Anderson-Bjorck
-    ! auxiliary values, so bisection is the safe and neutral fallback.
-    if (.not. (den > 0.0_wp)) then
-        x = safe_midpoint(x1,x2)
-        return
-    end if
-
-    if (.not. is_finite(den)) then
-        ! An infinite ordinate carries no usable slope. Otherwise a + b merely
-        ! overflowed, and halving both restores it without changing the ratio
-        ! that defines the weights.
-        if (.not. is_finite(a) .or. .not. is_finite(b)) then
-            x = safe_midpoint(x1,x2)
-            return
-        end if
-        a = 0.5_wp*a
-        b = 0.5_wp*b
-        den = a + b
-    end if
-
-    x = (b/den)*x1 + (a/den)*x2
-
-    ! In exact arithmetic the convex combination is strictly inside the bracket;
-    ! the projection only corrects a possible last-ulp excursion.
-    x = min(max(x,x1),x2)
-
-    end function safe_secant
-!*****************************************************************************************
-
-!*****************************************************************************************
-!>
-!  Root of the linear-fractional model `f(x) = (x - r)/(p*x + q)` through the bracket
-!  `(x1,y1)`, `(x2,y2)` and a third point `(x3,f3)` outside it. The bracket ordinates are
-!  the A&B-corrected residuals and `f3` is the true residual of the dropped endpoint. The
-!  model fits both nearly-quadratic shapes and functions with a pole; for a straight line
-!  it gives the secant point. With `w = x2 - x1`, `u = x3 - x1` and the residuals relative
-!  to `y2`, `q1 = y1/y2` and `q3 = f3/y2` (so the step does not depend on the scale of
-!  `f`), and `c = 1 - q1 > 1`, the root is
-!
-!  `r = x1 + t`,   `t = w*u*q1*(q3 - 1)/(w*(q3 - q1) - u*q3*c)`,
-!
-!  two divisions per step, `1/y2` and this one. The A&B secant point is `xs = x1 - w*q1/c`
-!  and its distance to the nearer endpoint is `d = w*min(|q1|, 1)/c`. The step is kept
-!  within `0.7*d` of `xs` (on a plateau the model degenerates towards a step function), so
-!  it stays at least `0.3*d` inside the bracket. Multiplied by `c`, the test reads
-!  `|t*c + w*q1| <= 0.7*w*min(|q1|, 1)`, with no division. A step outside it is clamped to
-!  `xs +- 0.7*d` on the side the model points to; this did better than the A&B secant in
-!  randomized-bracket tests and on 200,000 random functions, where factors 0.6 to
-!  0.9 differed little.
-!  A non-finite `1/y2` (a zero or subnormal `y2`) or a non-finite `t` (overflow in its
-!  terms) returns the A&B secant point, and so does a step that rounds onto `x2`.
-
-    pure function rational_step(x1,y1,x2,y2,x3,f3) result(x)
-
-    implicit none
-
-    real(wp),intent(in) :: x1
-    real(wp),intent(in) :: y1
-    real(wp),intent(in) :: x2
-    real(wp),intent(in) :: y2
-    real(wp),intent(in) :: x3
-    real(wp),intent(in) :: f3
-    real(wp) :: x
-
-    real(wp) :: k,q1,q3,c,w,u,t,lim,dev
-
-    k = 1.0_wp/y2
-    if (.not. is_finite(k)) then
-        x = safe_secant(x1,y1,x2,y2)
-        return
-    end if
-    q1 = y1*k
-    q3 = f3*k
-    c = 1.0_wp - q1
-    w = x2 - x1
-    u = x3 - x1
-    t = w*u*q1*(q3 - 1.0_wp)/(w*(q3 - q1) - u*q3*c)
-    if (.not. is_finite(t)) then
-        x = safe_secant(x1,y1,x2,y2)
-        return
-    end if
-    lim = 0.7_wp*w*min(abs(q1),1.0_wp)   ! c*0.7*d
-    dev = t*c + w*q1                     ! c*(x - xs)
-    ! Clamp: t = ts +- 0.7*d.
-    if (abs(dev) > lim) t = (sign(lim,dev) - w*q1)/c
-    x = x1 + t
-    ! Rounding can put x on x2 when the bracket is a few ulps wide.
-    if (x < x2) return
-    x = safe_secant(x1,y1,x2,y2)
-
-    end function rational_step
-!*****************************************************************************************
-
-!*****************************************************************************************
-!>
-!  Root of the model `f(x) = (x - r)/(p*x^2 + q*x + s)` through the bracket `(x1,y1)`,
-!  `(x2,y2)` and the endpoints dropped on each side, `(xl,fl)` left of it and `(xr,fr)`
-!  right of it. The bracket ordinates are the A&B-corrected residuals and `fl`, `fr` are
-!  true residuals, as in [[rational_step]]. The model contains the 3-point one (`p = 0`) and
-!  the secant, so it is exact for them too. Through the four latest iterates such a model
-!  has order 1.928 (`t^4 = t^3 + t^2 + t + 1`) against 1.839 for three; here the dropped
-!  endpoints can be older. With `h = 1/f`, the condition that `(x - r)*h` is a quadratic
-!  gives
-!
-!  `r = x1 + h[x2,xl,xr]/h[x1,x2,xl,xr]`.
-!
-!  The root does not change when all `h` are multiplied by one factor. With the residuals
-!  relative to `y2` as in [[rational_step]] (`q1 = y1/y2`, `ql = fl/y2`, `qr = fr/y2`,
-!  `c = 1 - q1`) and `h` multiplied by `q1*ql*qr`, every `h` becomes a product of `q`'s and
-!  needs no division. With the distances `u = (x1 - xl)/w` and `v = (xr - x2)/w` in units
-!  of `w = x2 - x1`, this is `r = x1 + t`,
-!
-!  `ga = qr*(ql*c*u + ql - q1)`,   `gb = ql*(q1*(1 - qr) + qr*c*v)`,
-!  `gc = q1*(ql*(1 - qr)*(1 + u) + qr*(1 - ql)*v)`,
-!  `t = w*gc*u*(1 + v)/(gb*u*(1 + u) + ga*v*(1 + v))`,
-!
-!  where `-ga` and `gb` are the left and right second divided differences of `h`, scaled.
-!  Three divisions: `1/y2` and `1/w`, which are independent, and the one for `t`. The
-!  distances are taken in units of `w` so that the products of up to four of them do not
-!  underflow or overflow for brackets far from 1 in size (with `w` itself, the step broke
-!  when `x` was scaled by `2^+-300`). The step is clamped as in [[rational_step]], within
-!  0.7 of the distance from the A&B secant point to the nearer endpoint.
-!  On the 101 benchmark problems (C#): 1844 evaluations against 1870 with three points; on
-!  200,000 random functions -0.76 %, with no failures, and on random sub-brackets -1.2 %.
-!  A non-finite `1/y2` or `t` (a zero or subnormal `y2` after A&B scaling, or overflow)
-!  returns the A&B secant point, and so does a step that rounds onto `x2`.
-!  The dropped endpoints can lie from 1e-16 to 1e15 bracket widths away (`u`, `v`). A point
-!  very close to the bracket makes the divided difference sensitive to errors in `f`, but
-!  the 3-point step has the same exposure through the same point, and the clamp bounds the
-!  damage; a very distant point fixes only the model's far-field behaviour (`p -> 0` as
-!  `xr -> infinity` while `f(xr)` stays away from 0), so the step tends to the 3-point one
-!  through the other dropped endpoint. Guards that skip such points (`u` or `v` outside
-!  `[1e-8, inf)`, `[1e-4, inf)`, `[0, 1e4]`, `[1e-6, 1e6]`, ...) were neutral or worse on the
-!  benchmark, on random brackets and functions, and on the benchmark with noise of 1e-14
-!  to 1e-8 added to `f`.
-
-    pure function rational_step4(x1,y1,x2,y2,xl,fl,xr,fr) result(x)
-
-    implicit none
-
-    real(wp),intent(in) :: x1,y1,x2,y2,xl,fl,xr,fr
-    real(wp) :: x
-
-    real(wp) :: k,q1,ql,qr,c,w,s,u,v,ga,gb,gc,qr1,u1,v1,t,lim,dev
-
-    k = 1.0_wp/y2
-    if (.not. is_finite(k)) then
-        x = safe_secant(x1,y1,x2,y2)
-        return
-    end if
-    q1 = y1*k
-    ql = fl*k
-    qr = fr*k
-    c = 1.0_wp - q1
-    w = x2 - x1
-    s = 1.0_wp/w
-    u = (x1 - xl)*s
-    v = (xr - x2)*s
-    ga = qr*(ql*c*u + (ql - q1))
-    qr1 = 1.0_wp - qr
-    u1 = 1.0_wp + u
-    v1 = 1.0_wp + v
-    gb = ql*(q1*qr1 + qr*c*v)
-    gc = q1*(ql*qr1*u1 + qr*(1.0_wp - ql)*v)
-    t = w*gc*u*v1/(gb*u*u1 + ga*v*v1)
-    if (.not. is_finite(t)) then
-        x = safe_secant(x1,y1,x2,y2)
-        return
-    end if
-    lim = 0.7_wp*w*min(abs(q1),1.0_wp)   ! c*0.7*d, see rational_step
-    dev = t*c + w*q1                     ! c*(x - xs)
-    if (abs(dev) > lim) t = (sign(lim,dev) - w*q1)/c
-    x = x1 + t
-    if (x < x2) return
-    x = safe_secant(x1,y1,x2,y2)
-
-    end function rational_step4
-!*****************************************************************************************
-
-!*****************************************************************************************
-!>
-!  True if the second divided differences on the left `(xl,x1,x2)` and on the right
-!  `(x1,x2,xr)` have opposite signs: an inflection within the bracket, where a model with
-!  one-signed curvature does worse than the secant. Scaled by positive factors, they are
-!  `pl = (f2 - f1)*(x1 - xl) - (f1 - fl)*(x2 - x1)` and
-!  `pr = (fr - f2)*(x2 - x1) - (f2 - f1)*(xr - x2)`,
-!  so only their signs are compared, with no division or product of the two.
-
-    pure function curvature_changes_sign(xl,fl,x1,f1,x2,f2,xr,fr) result(changes)
-
-    implicit none
-
-    real(wp),intent(in) :: xl,fl,x1,f1,x2,f2,xr,fr
-    logical :: changes
-
-    real(wp) :: df,w,pl,pr
-
-    df = f2 - f1
-    w = x2 - x1
-    pl = df*(x1 - xl) - (f1 - fl)*w
-    pr = (fr - f2)*w - df*(xr - x2)
-    changes = (pl < 0.0_wp .and. pr > 0.0_wp) .or. (pl > 0.0_wp .and. pr < 0.0_wp)
-
-    end function curvature_changes_sign
-!*****************************************************************************************
-
-!*****************************************************************************************
-!>
-!  The Anderson-Bjorck contraction factor for the ordinate that did not move.
-
-    pure function ab_factor(y3,y_moved) result(m)
-
-    implicit none
-
-    real(wp),intent(in) :: y3
-    real(wp),intent(in) :: y_moved
-    real(wp) :: m
-
-    m = 1.0_wp - y3/y_moved
-    if (.not. (m > 0.0_wp)) m = 0.5_wp
-
-    end function ab_factor
 !*****************************************************************************************
 
 !*****************************************************************************************
@@ -3523,16 +3417,13 @@
     character(len=(len(str)))   :: s_lower  !! lowercase version of the string
 
     integer :: i  !! counter
-    integer :: j  !! index of uppercase character
-
-    character(len=*),parameter :: upper = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' !! uppercase characters
-    character(len=*),parameter :: lower = 'abcdefghijklmnopqrstuvwxyz' !! lowercase characters
+    integer :: j  !! ASCII code of a character
 
     s_lower = str
 
     do i = 1, len_trim(str)
-        j = index(upper,s_lower(i:i))
-        if (j>0) s_lower(i:i) = lower(j:j)
+        j = iachar(str(i:i))
+        if (j>=iachar('A') .and. j<=iachar('Z')) s_lower(i:i) = achar(j+32)
     end do
 
     end function lowercase
