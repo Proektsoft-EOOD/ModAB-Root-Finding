@@ -38,6 +38,8 @@ class ModAB:
     the bracket.  In the Anderson-Björck phase the secant point is corrected
     for curvature by a rational model through the bracket and the endpoints
     last dropped on each side (4 points, or 3 while one side has none yet).
+    At a multiple root, it finds the multiplicity m from the Bisection steps
+    and solves for sign(f)*|f|^(1/m), which has a simple root.
 
     Pro:
     * Robust and guaranteed to converge (like Bisection)
@@ -254,6 +256,15 @@ def get_evaluation_count_mp():
 _CONSTANTS = 0.5, 42.0, 0.3, 1.7  # half, c42, s_min, s_max
 
 
+def _ratio_power(pow_int, root):
+    """x^(n/d) for x > 0, rounded to a number of bits"""
+    def power(x, n, d, bits):
+        if n > 1:
+            x = pow_int(x, n, bits)
+        return root(x, d, bits) if d > 1 else x
+    return power
+
+
 class _MpNumbers:
     """
     The raw values (_mpf_ tuples) of an mpmath MPContext. They are 1.6-1.9
@@ -263,7 +274,9 @@ class _MpNumbers:
     def __init__(self, ctx, prec):
         from mpmath.libmp import (mpf_add, mpf_sub, mpf_mul, mpf_div, mpf_abs,
                                   mpf_shift, mpf_sign, mpf_lt, mpf_le,
+                                  mpf_pow, mpf_pow_int, to_float,
                                   from_float, fzero, fone, finf, fninf, fnan)
+        from mpmath.libmp.libelefun import mpf_nthroot
         self.ctx, self.prec = ctx, prec
         self.zero, self.one, self.nan = fzero, fone, fnan
         self.half, self.c42, self.s_min, self.s_max = map(from_float, _CONSTANTS)
@@ -281,6 +294,15 @@ class _MpNumbers:
         self.is_regular = lambda x: bool(x[1])
         self.exponent = lambda x: x[2] + x[3]
         self.mpf, self.wrap = ctx.mpf, ctx.make_mpf
+        self.from_float = from_float
+
+        def rounded(op):
+            # The last bits of these can be wrong, so they are taken with more bits
+            return lambda x, y, bits: self.round(op(x, y, bits + 32), bits)
+
+        self.pow, pow_int = rounded(mpf_pow), rounded(mpf_pow_int)
+        self.pow_ratio = _ratio_power(pow_int, rounded(mpf_nthroot))
+        self.mantissa = lambda x: to_float(mpf_shift(x, -x[2] - x[3]), rnd='n')
 
     @staticmethod
     def unwrap(x):
@@ -324,6 +346,20 @@ class _Gmpy2Numbers:
         self.is_regular = gmpy2.is_regular
         self.exponent = gmpy2.get_exp
         self.wrap = self.unwrap = lambda x: x
+        self.from_float = mpfr
+
+        def rounded(op):  # op(x, y) to a number of bits
+            def call(x, y, bits):
+                own.precision = bits
+                try:
+                    return op(x, y)
+                finally:
+                    own.precision = prec
+            return call
+
+        self.pow = rounded(own.pow)
+        self.pow_ratio = _ratio_power(self.pow, rounded(own.rootn))
+        self.mantissa = lambda x: float(self.ldexp(x, -gmpy2.get_exp(x)))
 
     def set_prec(self, prec):
         self.current.precision = prec
@@ -364,6 +400,16 @@ class _CtxNumbers:
         self.sign = lambda x: (x > 0) - (x < 0)
         self.exponent = ctx.mag
         self.wrap = self.unwrap = lambda x: x
+        self.from_float = ctx.convert
+        self.pow = lambda x, y, bits: self._pow(x, y)
+        self.pow_ratio = lambda x, n, d, bits: self._pow(x, n/d)
+        self.mantissa = lambda x: math.ldexp(float(x), -int(ctx.mag(x)))
+
+    def _pow(self, x, y):
+        try:
+            return x**y
+        except OverflowError:
+            return self.inf
 
     def set_prec(self, prec):
         pass
@@ -381,10 +427,11 @@ def _numbers(ctx, prec):
 
 # --------------------------------------------------------------------------
 # The solver: a port of MPFR/src/modab_mpfr.c, with the same names, operations
-# and roundings. A point is a tuple (x, y, prec), with y = f(x) evaluated at the
-# precision prec. In all functions, b is the point evaluated last, a is the
-# opposite end of the bracket, and a0, b0 are the points dropped last beyond a
-# and b. A side that has none yet takes it at infinity.
+# and roundings. A point is a tuple (x, y, prec, e), with y = f(x) evaluated at the
+# precision prec. e is the exponent of f(x), also when y is a power of it, or None if it
+# is not needed. In all functions, b is the point evaluated last, a is the opposite end
+# of the bracket, and a0, b0 are the points dropped last beyond a and b. A side that
+# has none yet takes it at infinity.
 
 # The precision of f, in bits
 _VARY_FROM = 192  # the least working precision for incremental precision
@@ -425,6 +472,165 @@ def _is_near_linear(num, y1, y2, y3, halvings):
     r = sub(num.one, fabs(num.div(ym, sub(y2, y1))))
     s = mul(mul(r, r), add(fabs(ym), fabs(y3)))
     return num.lt(fabs(sub(ym, y3)), ldexp(s, -halvings))
+
+
+def _can_be_flat(num, y1, y2, y3):
+    """
+    Checks if the fit through the ends of the bracket and its midpoint y3 has m > 1.
+    Then, the end on the side of y3 exceeds the opposite one by more than 2*|y3|.
+    """
+    if not (num.is_finite(y1) and num.is_finite(y2) and num.is_finite(y3)):
+        return False
+    ym = num.halve(num.add(y1, y2))
+    return num.sign(ym) == num.sign(y3) and num.lt(num.abs(y3), num.abs(ym))
+
+
+# The next three take p and q as logarithms, lnp = ln(p) and lnq = ln(q).
+
+def _fit_exponent(lnp, lnq):
+    """
+    Solves p^h - q^h = 2 for h = 1/m, which places the root of the power function in
+    the bracket. The product h*ln(p) depends only on r = ln(q)/ln(p), so a rational
+    function of r replaces the iterations. Its error is below 0.12 % for r <= 0.98.
+    For larger r, the root is within 3.5 % of the half width from the midpoint. The
+    error grows there, but the result remains positive and finite.
+    """
+    r = lnq/lnp
+    return ((1.09811 + r*(-1.562382 + r*(0.553924 + r*(-0.09719 + r*0.03509)))) /
+            (lnp*(1.0 + r*(-1.752531 + r*(0.849116 + r*(-0.141262 + r*0.050565))))))
+
+
+def _refine_exponent(lnp, lnq, h):
+    """
+    Makes the exponent from _fit_exponent more exact, with one step of Halley's method
+    for ln(2 + q^h) - h*ln(p) = 0. The step is limited to 10 times that of Newton's.
+    """
+    qh = math.exp(lnq*h)
+    t = 2.0 + qh
+    g = math.log(t) - lnp*h
+    d = lnp*t - lnq*qh  # The first derivative times -t
+    d2 = d*d
+    k = g*lnq*lnq*qh    # From the second derivative
+    return h + g*t*d/(d2 - min(k, 0.9*d2))
+
+
+def _exact_exponent(lnp, lnq):
+    """The exponent to nearly all digits of a float: each step triples the right ones"""
+    try:
+        h = _fit_exponent(lnp, lnq)
+        for _ in range(2):
+            h = _refine_exponent(lnp, lnq, h)
+        return h
+    except ArithmeticError:
+        return math.nan
+
+
+def _log_ratio(a, b):
+    """ln|a/b|, for a and b as pairs (d, e) = d*2^e"""
+    return math.log(abs(a[0]/b[0])) + 0.6931471805599453*(a[1] - b[1])
+
+
+class _FlatRootDetector:
+    """
+    Checks if the root is flat, f(x) ~ c*(x - r)^m, by fitting this model to the
+    bisection steps: to both ends of the bracket and its midpoint. This needs no other
+    evaluations of f.
+    """
+
+    def __init__(self, num):
+        self.num = num
+        self.steps = 0           # steps in a row that look flat
+        self.failures = 0        # exponents that turned out to be wrong
+        self.interpolations = 0  # steps with the last exponent
+        self.first = None        # the first step in the row: both ends and the midpoint
+        self.h1 = self.h2 = 0.0  # exponents fitted to the last two steps
+
+    def ordinate(self, y):
+        """y as d*2^e: the fit needs only ratios of ordinates, in floats"""
+        d, e = math.frexp(self.num.mantissa(y))
+        return d, e + self.num.exponent(y)
+
+    def fit(self, ya, yb, y):
+        """The exponent for the ends ya, yb of a bracket and its midpoint y"""
+        if (ya[0] < 0.0) != (y[0] < 0.0):
+            ya, yb = yb, ya  # ya is on the same side as the midpoint
+        return _exact_exponent(_log_ratio(ya, y), _log_ratio(yb, y))
+
+    def add_step(self, ya, yb, yb0, y, halvings):
+        """
+        Called for each step that looks flat, from the ends a and b to y. The end dropped
+        by the previous step is b0. Finds the power 1/m that makes the function linear at
+        the root, as (num, den, h) for m = num/den and h = 1/m, or (0, 0, h). None if it is
+        not certain: the last three exponents must settle within 5 % (less after each
+        return to bisection). Those of a function like x^3 - c, which looks flat only from
+        far away, drift.
+        """
+        self.steps += 1
+        if self.steps == 1:
+            self.first = tuple(map(self.ordinate, (ya, yb, y)))
+        if self.steps < 3:
+            return None
+
+        ya, yb, y = map(self.ordinate, (ya, yb, y))
+        if self.steps == 3:
+            self.h1 = 0.0  # Fitted only if the next two agree
+            self.h2 = self.fit(self.ordinate(yb0), ya, yb)
+        h = self.fit(ya, yb, y)
+        limit = math.ldexp(0.05, -halvings)*h
+        d2 = abs(h - self.h2)
+        if self.h1 == 0.0 and d2 <= limit:
+            self.h1 = self.fit(*self.first)
+        d1 = abs(self.h2 - self.h1)
+        self.h1, self.h2 = self.h2, h
+        # Not settled, also for NaN, or flatter than any power
+        if not (d2 <= limit and d2 <= d1 + 3e-3*h and h > 1e-6):
+            return None
+
+        # A smooth function that changes its sign has an odd m. After each wrong exponent,
+        # m must be closer to it. For any other, also try the multiples of 1, 1/2 and 1/3
+        # that are as close to m as the last two fits, since an error in m limits the
+        # digits won per step.
+        m = 1.0/h
+        odd = 2*round(0.5*(m - 1.0)) + 1
+        if abs(m - odd) <= math.ldexp(0.1, -self.failures)*odd + 1e-9:
+            return (odd, 1, 1.0/odd) if odd > 1 else None
+        power = 0, 0, h
+        for den in 3, 2, 1:
+            n = round(m*den)
+            if abs(m*den - n) <= (d2/h + 1e-3)*n:
+                power = n, den, den/n
+        return power if power[2] < 1.0 else None
+
+
+def _signed_power(num, y, bits, power, inverse=False):
+    """
+    sign(y)*|y|^(1/m), or sign(y)*|y|^m if inverse, to the given bits. For a rational m,
+    integer powers and roots are faster than a general power and use the exact m.
+    """
+    if not num.is_regular(y):
+        return y
+    z = num.abs(y)
+    n, d, h = power
+    if d:
+        z = num.pow_ratio(z, n, d, bits) if inverse else num.pow_ratio(z, d, n, bits)
+    else:
+        h = num.from_float(h)
+        z = num.pow(z, num.div(num.one, h) if inverse else h, bits)
+    return z if num.sign(y) > 0 else num.sub(num.zero, z)
+
+
+def _overshoot(num, b, b0):
+    """
+    The point past the root at twice the step of the secant through b0 and b, the last two
+    points on one side of it. With a power that is not exact, the points approach the root
+    from one side and the other end of the bracket stays far away. This point brings it
+    close, so the next exponent is fitted near the root and is much more exact.
+    """
+    d = num.sub(b0[1], b[1])
+    if d == num.zero:
+        return num.nan
+    step = num.mul(num.div(b[1], d), num.sub(b[0], b0[0]))
+    return num.add(b[0], num.ldexp(step, 1))
 
 
 def _rational_step(num, a, b, a0, b0, weight):
@@ -532,6 +738,8 @@ class _Function:
     L grow as L[n+1] = L[n] - L[n-1] + factor*L[n-2], which has the order q,
     q^3 = q^2 - q + factor. That is 2 for the factor 6, above the order of the method,
     1.87. The factor 5 gives 1.87 here, but a little less in the tests, 1.81.
+    At a flat root, the lost bits are those of f, not of its power, so the bits are more
+    than enough.
 
     The estimate can be wrong, for example if f hides a cancellation, so a residual
     that is too small for its precision is evaluated again, and at the end the
@@ -542,9 +750,10 @@ class _Function:
         self.num, self.f = num, f
         self.is_full = is_full  # evaluate at the working precision only
         self.scale = None       # exponent of the largest residual so far
+        self.power = None       # 1/m of the ordinates, only while solving for a flat root
 
     def eval(self, x, prec):
-        """The point (x, f(x), prec)"""
+        """The point (x, f(x), prec, e), with the power of f(x) at a flat root"""
         num = self.num
         if prec == num.prec:
             y = num.call(self.f, x)
@@ -558,21 +767,24 @@ class _Function:
                 y = num.nan
             finally:
                 num.set_prec(num.prec)
+        e = None
         if not self.is_full and num.is_regular(y):
             e = num.exponent(y)
             if self.scale is None or e > self.scale:
                 self.scale = e
-        return x, y, prec
+        if self.power:
+            y = _signed_power(num, y, prec, self.power)
+        return x, y, prec, e
 
-    def lost_bits(self, y):
-        """The number of bits by which y is smaller than the largest residual"""
-        return self.scale - self.num.exponent(y) if self.num.is_regular(y) else 0
+    def lost_bits(self, c):
+        """The number of bits by which f(x) at c is smaller than the largest residual"""
+        return 0 if c[3] is None else self.scale - c[3]
 
     def eval_new(self, x, a, b, is_ab):
         """Evaluates f at x inside the bracket, rounded to the precision of f."""
         num = self.num
         wprec = num.prec
-        lost = max(self.lost_bits(a[1]), self.lost_bits(b[1]))
+        lost = max(self.lost_bits(a), self.lost_bits(b))
         bits = (_AB_FACTOR*lost if is_ab else lost) + _MARGIN
         prec = _round_prec(bits, wprec)
         if prec < wprec and num.is_regular(x):
@@ -587,7 +799,7 @@ class _Function:
         c = self.eval(x, prec)
         while c[2] < wprec:
             is_regular = num.is_regular(c[1])
-            lost = self.lost_bits(c[1])
+            lost = self.lost_bits(c)
             if is_regular and c[2] >= lost + _SURE_BITS:
                 break
             # Too few bits are right. Zero, infinity and NaN are also not to be
@@ -608,7 +820,7 @@ class _Function:
         """
         num = self.num
         ends = [b, a]
-        for i, (x, y, prec) in enumerate(ends):
+        for i, (x, y, prec, _) in enumerate(ends):
             if prec < num.prec:
                 ends[i] = self.eval(x, num.prec)
                 z = ends[i][1]
@@ -617,6 +829,12 @@ class _Function:
                 if num.is_nan(z) or num.sign(z) != num.sign(y):
                     return ends[1], ends[0], False, None
         return ends[1], ends[0], True, None
+
+
+def _transform(num, points, power, inverse=False):
+    """The points with the powers 1/m of their ordinates, or m if inverse"""
+    return tuple((x, _signed_power(num, y, prec, power, inverse), prec, e)
+                 for x, y, prec, e in points)
 
 
 def _search(num, f, xa, xb, tol, vary):
@@ -646,14 +864,14 @@ def _search(num, f, xa, xb, tol, vary):
         a, b = f.eval(xa, wprec), f.eval(xb, wprec)
     if num.is_nan(a[1]) or num.is_nan(b[1]):
         raise ValueError("Function returned NaN at interval boundaries.")
-    for x, y, _ in (a, b):
+    for x, y, *_ in (a, b):
         if y == zero:
             yield x, zero
             return
     if sign(a[1]) == sign(b[1]):
         raise ValueError("Function must have opposite signs at interval boundaries.")
 
-    a0, b0 = (num.minus_inf, a[1], wprec), (num.inf, b[1], wprec)
+    a0, b0 = (num.minus_inf, a[1], wprec, None), (num.inf, b[1], wprec, None)
     is_ab = False
     threshold = zero
     weight = None   # Anderson-Björck weight of a. The latest point b is never scaled.
@@ -665,12 +883,18 @@ def _search(num, f, xa, xb, tol, vary):
     max_fast_steps = 7
     if wprec > 53:
         max_fast_steps += math.ceil(math.log(wprec/53)/math.log(1.618))
+    shot = None     # a point to evaluate instead of the midpoint, after a wrong power
+    flat_root = _FlatRootDetector(num)  # finds the power from the bisection steps in a row
     width = fabs(sub(a[0], b[0]))
     while True:
         if is_ab:
             x = _rational_step(num, a, b, a0, b0, weight)
-        if not is_ab or not _is_inside(num, x, a, b):
+        is_shot = shot is not None and _is_inside(num, shot, a, b)
+        if is_shot:
+            x = shot
+        elif not is_ab or not _is_inside(num, x, a, b):
             x = halve(add(a[0], b[0]))
+        shot = None
         eps = tol
         ax = fabs(x)
         if lt(one, ax):
@@ -683,7 +907,7 @@ def _search(num, f, xa, xb, tol, vary):
             return
 
         closing = False
-        if is_ab or not is_coarse or le(width, ldexp(eps, 1)):
+        if is_ab or is_shot or not is_coarse or le(width, ldexp(eps, 1)):
             h = halve(eps)
             at_a = le(fabs(sub(x, a[0])), h)
             closing = at_a or le(fabs(sub(x, b[0])), h)
@@ -702,9 +926,12 @@ def _search(num, f, xa, xb, tol, vary):
 
         if f.is_full:
             y = call(func, x)
-            c = x, y, wprec
+            if f.power:
+                y = _signed_power(num, y, wprec, f.power)
+            c = x, y, wprec, None
         else:
-            c = x, y, _ = f.eval_new(x, a, b, is_ab)
+            c = f.eval_new(x, a, b, is_ab)
+            x, y, *_ = c
             if f.is_full:
                 # The residuals so far may be wrong: confirm the bracket at once
                 a, b, same_signs, x0 = f.confirm(a, b)
@@ -719,7 +946,18 @@ def _search(num, f, xa, xb, tol, vary):
         if num.is_nan(y):
             raise ValueError(f"Function returned NaN at {num.wrap(x)}.")
 
-        switching = not is_ab and _is_near_linear(num, a[1], b[1], y, halvings)
+        switching = False
+        if is_ab:
+            pass  # y already has the power of a flat root
+        elif is_shot:
+            flat_root.steps = 0  # Not a midpoint
+        elif _is_near_linear(num, a[1], b[1], y, halvings):
+            switching = True
+        elif _can_be_flat(num, a[1], b[1], y):
+            f.power = flat_root.add_step(a[1], b[1], b0[1], y, halvings)
+            switching = f.power is not None
+        else:
+            flat_root.steps = 0
         if sign(y) == sign(b[1]):
             if is_ab:  # a is retained once more: Anderson-Björck, m = 1 - y/b.y
                 m = sub(one, num.div(y, b[1]))
@@ -734,30 +972,46 @@ def _search(num, f, xa, xb, tol, vary):
         width = fabs(sub(b[0], a[0]))
         if switching:
             is_ab = True
+            flat_root.steps = flat_root.interpolations = 0
             threshold = old_width  # What bisection would have reached, times 4
+            if f.power:
+                a, b, a0, b0 = _transform(num, (a, b, a0, b0), f.power)
         elif is_ab:
             # Return to bisection if the bracket lags behind, unless the residual
             # drops 42 times for up to max_fast_steps, or 4 times for up to 3 steps.
             # A closing step that lags behind always returns. Each return makes the
             # next switch stricter.
-            if le(width, threshold):
+            # At a flat root, also return if the residual does not even halve, since the
+            # power is wrong, or if it takes too many steps, since it is not exact. The
+            # limits apply to the transformed residuals there.
+            # The smaller residual of the bracket before this step, now a and b0
+            y_min, y_b0, ay = fabs(a[1]), fabs(b0[1]), fabs(y)
+            if lt(y_b0, y_min):
+                y_min = y_b0
+            is_wrong_power = False
+            if f.power:
+                flat_root.interpolations += 1
+                is_wrong_power = (flat_root.interpolations > max_fast_steps
+                                  or lt(y_min, ldexp(ay, 1)))
+            can_go_on = not (closing or is_wrong_power)
+            if le(width, threshold) and not is_wrong_power:
                 slow_steps = fast_steps = 0
+            elif can_go_on and lt(mul(ay, num.c42), y_min) and fast_steps < max_fast_steps:
+                fast_steps += 1
+            elif can_go_on and lt(ldexp(ay, 2), y_min) and slow_steps < 3:
+                slow_steps += 1
             else:
-                # The smaller residual of the bracket before this step, now a and b0
-                y_min, y_b0, ay = fabs(a[1]), fabs(b0[1]), fabs(y)
-                if lt(y_b0, y_min):
-                    y_min = y_b0
-                if (not closing and lt(mul(ay, num.c42), y_min)
-                        and fast_steps < max_fast_steps):
-                    fast_steps += 1
-                elif (not closing and lt(ldexp(ay, 2), y_min)
-                        and slow_steps < 3):
-                    slow_steps += 1
-                else:
-                    is_ab = False
-                    weight = None
-                    halvings += 1
-                    slow_steps = fast_steps = 0
+                is_ab = False
+                weight = None
+                halvings += 1
+                slow_steps = fast_steps = 0
+                if f.power:
+                    if sign(b[1]) == sign(b0[1]):
+                        shot = _overshoot(num, b, b0)
+                    flat_root.failures += 1
+                    # Restore the ordinates
+                    a, b, a0, b0 = _transform(num, (a, b, a0, b0), f.power, True)
+                    f.power = None
             threshold = halve(threshold)
 
 

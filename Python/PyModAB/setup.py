@@ -45,6 +45,8 @@ class BuildExt(build_ext):
         if self.compiler.compiler_type != "msvc":
             for ext in self.extensions:
                 ext.extra_compile_args += ["-O2"]
+                if sys.platform != "win32":
+                    ext.libraries += ["m"]  # exp and log
         super().build_extensions()
 
     def get_libraries(self, ext):

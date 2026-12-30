@@ -11,12 +11,16 @@
 
 // The helpers of the solver are always inlined, as in C#. With "inline" alone, Clang leaves them
 // as calls, which makes the solver about 4 % slower.
+// The search for flat roots is rarely needed and NO_INLINE keeps it out of the main loop.
 #if defined(_MSC_VER)
     #define FORCE_INLINE static __forceinline
+    #define NO_INLINE static __declspec(noinline)
 #elif defined(__GNUC__) || defined(__clang__)
     #define FORCE_INLINE static inline __attribute__((always_inline))
+    #define NO_INLINE static __attribute__((noinline))
 #else
     #define FORCE_INLINE static inline
+    #define NO_INLINE static
 #endif
 
 // Static variable to store evaluation count
@@ -101,6 +105,91 @@ FORCE_INLINE bool is_near_linear(double y1, double y2, double y3, double margin)
            fabs(ym - y3) < k * fabs(ym) + k * fabs(y3);
 }
 
+// Checks if the fit through the ends of the bracket and its midpoint y3 has m > 1. Then, the end on
+// the side of y3 exceeds the opposite one by more than 2*|y3|.
+FORCE_INLINE bool can_be_flat(double y1, double y2, double y3) {
+    return copysign(1.0, y3) * (y1 + y2) > 2.0 * fabs(y3);
+}
+
+// sign(y)*|y|^p for y != 0. It is faster than pow and exact enough here.
+static inline double signed_power(double y, double p) {
+    return copysign(exp(p * log(fabs(y))), y);
+}
+
+// Solves p^h - q^h = 2 for h = 1/m, which places the root of the power function in the bracket.
+// The product h*ln(p) depends only on r = ln(q)/ln(p), so a rational function of r replaces the
+// iterations. Its error is below 0.12 % for r <= 0.98. For larger r, the root is within 3.5 % of the half
+// width from the midpoint. The error grows there, but the result remains positive and finite.
+static double fit_exponent(double p, double q) {
+    double lnp = log(p);
+    double r = log(q) / lnp;
+    return (1.09811 + r * (-1.562382 + r * (0.553924 + r * (-0.09719 + r * 0.03509)))) /
+        (lnp * (1.0 + r * (-1.752531 + r * (0.849116 + r * (-0.141262 + r * 0.050565)))));
+}
+
+// Makes the exponent from fit_exponent more exact, with one step of Halley's method for
+// ln(2 + q^h) - h*ln(p) = 0. The step is limited to 10 times that of Newton's method.
+static double refine_exponent(double p, double q, double h) {
+    double lnp = log(p), lnq = log(q);
+    double qh = exp(lnq * h);
+    double t = 2.0 + qh;
+    double g = log(t) - lnp * h;
+    double d = lnp * t - lnq * qh; // The first derivative times -t
+    double d2 = d * d;
+    double k = g * lnq * lnq * qh; // From the second derivative
+    return h + g * t * d / (d2 - (k < 0.9 * d2 ? k : 0.9 * d2));
+}
+
+// Checks if the root is flat, f(x) ~ c*(x - r)^m, by fitting this model to the bisection steps:
+// to both ends of the bracket and its midpoint. This needs no other evaluations of f.
+typedef struct {
+    int steps; // Steps in a row that look flat
+    int unsettled; // Steps with exponents that did not settle. At the limit, the fits stop.
+    double y1, y2, y3; // The first step in the row: both ends and the midpoint
+    double h1, h2; // Exponents fitted to the last two steps
+} FlatRootDetector;
+
+// Called for the third step in a row that looks flat and the next ones, from a and b to y. The end
+// dropped by the previous step is b0. Returns the exponent 1/m that makes the function linear at the
+// root, or 1 if it is not certain: the last three exponents must settle within 5 % (less after each
+// return to bisection). Those of a function like x^3 - c, which looks flat only from far away, drift.
+NO_INLINE double flat_root_power(FlatRootDetector *s, double ya, double yb, double yb0, double y, double margin) {
+    bool is_a = (ya < 0.0) == (y < 0.0);
+    double p = (is_a ? ya : yb) / y; // The end on the same side as the midpoint
+    double q = -(is_a ? yb : ya) / y; // The opposite end
+    if (!(p - q > 2.0 && q > 0.0 && isfinite(p))) // Out of range
+        return 1.0;
+
+    if (s->steps == 3) {
+        s->h1 = 0.0; // Fitted only if the next two agree
+        s->h2 = fit_exponent(yb0 / yb, -ya / yb);
+    }
+    double h = fit_exponent(p, q);
+    double limit = 0.05 * margin * h;
+    double d2 = fabs(h - s->h2);
+    if (s->h1 == 0.0 && d2 <= limit) {
+        bool is_1 = (s->y1 < 0.0) == (s->y3 < 0.0);
+        s->h1 = fit_exponent((is_1 ? s->y1 : s->y2) / s->y3, -(is_1 ? s->y2 : s->y1) / s->y3);
+    }
+    double d1 = fabs(s->h2 - s->h1);
+    s->h1 = s->h2; s->h2 = h;
+    // For a pure power, both differences are just errors of the fit
+    if (!(d2 <= limit && d2 <= d1 + 3e-3 * h)) { // Not settled. Also for NaN, if the ratios overflow.
+        ++s->unsettled;
+        return 1.0;
+    }
+    // A smooth function that changes its sign has an odd m. After each return to bisection, m must
+    // be closer to it. Otherwise, m is often a multiple of 1/2, as for x*|x|. If not, it needs a more
+    // exact fit.
+    double m = 1.0 / h;
+    double odd = 2.0 * nearbyint(0.5 * (m - 1.0)) + 1.0;
+    if (fabs(m - odd) <= 0.1 * margin * odd)
+        return 1.0 / odd;
+
+    double halves = nearbyint(2.0 * m);
+    return fabs(2.0 * m - halves) <= (d2 / h + 2e-3) * halves ? 2.0 / halves : refine_exponent(p, q, h);
+}
+
 // Root of f(x) = (x - r)/(p*x^2 + q*x + s) through a, b (with the weight of a) and the dropped
 // points a0, b0. A point at infinity turns it into the 3-point model with p = 0. Distances
 // are relative to the bracket width and ordinates to fa - fb, so the scale does not matter.
@@ -152,7 +241,8 @@ FORCE_INLINE double rational_step(Node a, Node b, Node a0, Node b0, double weigh
 // Finds the root of "f(x) = 0" within the interval [x1, x2]
 // with the specified precisions - absolute: aTol and relative: rTol,
 // using the rational version of the modified Anderson-Bjorck method (RModAB).
-// It combines bisection, Anderson-Bjorck and rational interpolation:
+// It combines bisection, Anderson-Bjorck and rational interpolation. At a flat (multiple) root,
+// f ~ c*(x - r)^m, it finds m and solves for sign(f)*|f|^(1/m), which has a simple root there.
 //     Ganchovski, N.; Smith, O.; Rackauckas, C.; Tomov, L.; Traykov, A.
 //     Improvements to the Modified Anderson-Bjorck (modAB) Root-Finding Algorithm.
 //     Algorithms 2026, 19, 332. https://doi.org/10.3390/a19050332
@@ -184,6 +274,8 @@ EXPORT double modAB_find_root(double (*f)(double), double x1, double x2, double 
     double threshold = 0.0; // Bracket width that bisection would have reached, times 4
     int slow_steps = 0; // Steps in a row that lag behind, with the residual dropping 4 times
     int fast_steps = 0; // The same, dropping 42 times
+    double power = 1.0; // Exponent 1/m of the ordinates. It is less than 1 only while solving for a flat root.
+    FlatRootDetector flat_root = { 0 }; // Finds this exponent from the bisection steps in a row
     for (int i = 1; i <= maxIter; ++i) {
         double x = 0.5 * a.x + 0.5 * b.x; // Evaluate bracket midpoint
         if (is_ab) {
@@ -209,7 +301,22 @@ EXPORT double modAB_find_root(double (*f)(double), double x1, double x2, double 
         if (!(fabs(y) > 0.0)) // Exit on zero or NaN with a single branch on the hot path
             return y == 0.0 ? x : NAN;
 
-        bool switching = !is_ab && is_near_linear(a.y, b.y, y, margin);
+        bool switching = false;
+        if (is_ab) {
+            if (power < 1.0)
+                y = signed_power(y, power);
+        } else if (is_near_linear(a.y, b.y, y, margin)) {
+            switching = true;
+        } else if (can_be_flat(a.y, b.y, y)) {
+            if (++flat_root.steps == 1) {
+                flat_root.y1 = a.y; flat_root.y2 = b.y; flat_root.y3 = y;
+            } else if (flat_root.steps >= 3 && flat_root.unsettled < 12) {
+                power = flat_root_power(&flat_root, a.y, b.y, b0.y, y, margin);
+                switching = power < 1.0;
+            }
+        } else {
+            flat_root.steps = 0;
+        }
         if ((b.y < 0.0) == (y < 0.0)) { // The same sign: neither of them is zero or NaN
             if (is_ab) { // a is retained once more: Anderson-Bjorck
                 double m = 1.0 - y / b.y;
@@ -223,25 +330,40 @@ EXPORT double modAB_find_root(double (*f)(double), double x1, double x2, double 
         b.x = x; b.y = y;
         if (switching) {
             is_ab = true;
+            flat_root.steps = 0;
             threshold = width < DBL_MAX ? width : DBL_MAX;
+            if (power < 1.0) {
+                a.y = signed_power(a.y, power); a0.y = signed_power(a0.y, power);
+                b.y = signed_power(b.y, power); b0.y = signed_power(b0.y, power);
+            }
         } else if (is_ab) {
             // Return to bisection if the bracket lags behind, unless the residual drops 42
             // times for up to 7 steps, or 4 times for up to 3 steps. A closing step that lags
             // behind always returns. Each return makes the next switch stricter.
-            if (fabs(b.x - a.x) <= threshold) {
+            // At a flat root, also return if the residual does not even halve: the power is wrong.
+            // The limits apply to the transformed residuals there. The true ones drop m times faster in
+            // digits, so they would let the bracket lag for too long.
+            // The smaller residual of the bracket before this step. Its ends are now a and b0.
+            double ya = fabs(a.y), yb = fabs(b0.y);
+            double y_min = ya < yb ? ya : yb;
+            double y_abs = fabs(y);
+            bool is_wrong_power = power < 1.0 && 2.0 * y_abs > y_min;
+            if (fabs(b.x - a.x) <= threshold && !is_wrong_power) {
                 slow_steps = fast_steps = 0;
             } else {
-                // The smaller residual of the bracket before this step. Its ends are now a and b0.
-                double ya = fabs(a.y), yb = fabs(b0.y);
-                double y_min = ya < yb ? ya : yb;
-                double y_abs = fabs(y);
-                if (closing ||
+                if (closing || is_wrong_power ||
                     !((42.0 * y_abs < y_min && ++fast_steps <= 7) ||
                       (4.0 * y_abs < y_min && ++slow_steps <= 3))) {
                     is_ab = false;
                     weight = 1.0;
                     margin *= 0.5;
                     slow_steps = fast_steps = 0;
+                    if (power < 1.0) { // Restore the ordinates
+                        double m = 1.0 / power;
+                        a.y = signed_power(a.y, m); a0.y = signed_power(a0.y, m);
+                        b.y = signed_power(b.y, m); b0.y = signed_power(b0.y, m);
+                        power = 1.0;
+                    }
                 }
             }
             threshold *= 0.5;

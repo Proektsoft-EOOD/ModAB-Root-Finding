@@ -68,12 +68,13 @@ pymodab uses the Rational Modified Anderson-Björck method (RModAB). It is a bra
 1. It starts with bisection.
 2. When the function is close enough to linear within the bracket, it switches to interpolation. The new point is the root of the rational model `(x - r)/(p·x² + q·x + s)` through the two ends of the bracket and the points dropped last on each side. The end that is retained gets an Anderson-Björck weight, so that it does not get stuck. The step is limited to 0.3-1.7 of the secant step, so it stays inside the bracket.
 3. If a new point falls within half the tolerance of an end of the bracket, it is moved inside, to get to the other side of the root and close the bracket.
-4. If the bracket lags behind the one that bisection would have reached, and `|f|` does not drop fast enough, it returns to bisection.
+4. If the bisection steps show that `f(x)` behaves as `c·(x - r)^m` near the root, it interpolates `sign(f)·|f|^(1/m)` instead of `f`.
+5. If the bracket lags behind the one that bisection would have reached, and `|f|` does not drop fast enough, it returns to bisection.
 
 Main properties:
 
 * **Simple roots**: the order of convergence is typically 1.870 per function evaluation. It is 1.618 for the secant method and at most 1.839 for the inverse quadratic interpolation in Brent's and Chandrupatla's methods.
-* **Flat (multiple) roots**: it recognizes that interpolation does not help and works as bisection.
+* **Flat (multiple) roots**: it finds the multiplicity `m` from its bisection steps, without other evaluations of `f`, and solves for `sign(f)·|f|^(1/m)`, which has a simple root.
 * **Worst case**: the bracket is halved at least once per 14 evaluations on average, for any continuous function with a sign change.
 
 The full description, with the convergence analysis, is in the [main README](../README.md#-how-it-works).
@@ -110,28 +111,28 @@ RModAB is benchmarked against the available algorithms in Python/SciPy in respec
 
   Func|   bisect|   brentq|   brenth|   ridder|  toms748|   chandr| cybrentq| modAB_ct| <mark>**RModAB**</mark>|
 ----- | ------: | ------: | ------: | ------: | ------: | ------: | ------: | ------: | ------: |
-   SUM|     4883|     2811|     2769|     3425|     3015|     2105|     2811|     1987| <mark>**1840**</mark>| 
-   AVG|       48|       28|       27|       34|       30|       21|       28|       20| <mark>**18**</mark>| 
-MEDIAN|       49|       13|       12|       16|       14|       12|       13|       13| <mark>**11**</mark>| 
+   SUM|     4883|     2811|     2769|     3425|     3015|     2105|     2811|     1987| <mark>**1335**</mark>| 
+   AVG|       48|       28|       27|       34|       30|       21|       28|       20| <mark>**13**</mark>| 
+MEDIAN|       49|       13|       12|       16|       14|       12|       13|       13| <mark>**10**</mark>| 
    MIN|        3|        4|        4|        3|        5|        3|        4|        3| <mark>**3**</mark>| 
-   MAX|       53|      102|      102|      202|      141|       70|      102|       78| <mark>**56**</mark>| 
-FACTOR|   2.654x|   1.528x|   1.505x|   1.861x|   1.655x|   1.144x|   1.528x|   1.080x| <mark>**1.000x**</mark>| 
+   MAX|       53|      102|      102|      202|      141|       70|      102|       78| <mark>**55**</mark>| 
+FACTOR|   3.658x|   2.106x|   2.074x|   2.566x|   2.281x|   1.577x|   2.106x|   1.488x| <mark>**1.000x**</mark>| 
 
 
 #### Execution times  (ms per problem, 200 iterations)
 
   Func|   bisect|   brentq|   brenth|   ridder|  toms748|   chandr| cybrentq| modAB_ct| <mark>**RModAB**</mark>|
 ----- | ------: | ------: | ------: | ------: | ------: | ------: | ------: | ------: | ------: |
-   SUM|  1392.20|   842.25|   849.58|   991.28| 29839.80| 55779.40|   113.01|   168.37| <mark>**83.15**</mark>| 
-   AVG|  13.7841|   8.3391|   8.4117|   9.8146| 298.3980| 552.2713|   1.1189|   1.6671| <mark>**0.8232**</mark>| 
-MEDIAN|  13.8936|   4.3129|   4.1344|   5.3961| 153.9694| 315.4765|   0.6217|   1.2754| <mark>**0.6053**</mark>| 
-   MIN|   1.2068|   1.5369|   1.5228|   1.1958|  20.5550|  67.1131|   0.2060|   0.5663| <mark>**0.2090**</mark>| 
-   MAX|  21.0633|  30.8362|  40.9354|  55.0810| 1215.4489| 2858.9175|   5.6018|   6.4487| <mark>**2.8912**</mark>| 
-FACTOR|  16.744x|  10.130x|  10.218x|  11.922x| 362.471x| 670.856x|   1.359x|   2.025x| <mark>**1.000x**</mark>| 
+   SUM|  1457.31|   870.68|   868.16|  1018.98| 31347.65| 58086.03|   117.82|   172.61| <mark>**65.67**</mark>| 
+   AVG|  14.4288|   8.6206|   8.5956|  10.0889| 313.4765| 575.1092|   1.1665|   1.7090| <mark>**0.6502**</mark>| 
+MEDIAN|  14.2560|   4.4377|   4.4777|   5.5666| 174.6517| 345.2138|   0.6510|   1.3883| <mark>**0.5851**</mark>| 
+   MIN|   1.2012|   1.5832|   1.5664|   1.2263|  19.8396|  69.5508|   0.2061|   0.5496| <mark>**0.1846**</mark>| 
+   MAX|  24.2350|  42.1405|  41.1483|  54.5320| 1547.0458| 2538.2001|   6.9424|   5.7984| <mark>**2.5223**</mark>| 
+FACTOR|  22.192x|  13.259x|  13.221x|  15.517x| 482.142x| 884.545x|   1.794x|   2.629x| <mark>**1.000x**</mark>| 
 
 #### Notes:
 
-Last Run on: 27.12.2026  
+Last Run on: 30.12.2026  
 Intel(R) Core(TM) i7-1065G7 CPU @ 1.30GHz (1.50 GHz) with 16.0 GB RAM  
 Windows 11 Home  
 Python Version: 3.14.11  
@@ -139,7 +140,7 @@ numpy Version: 2.5.5
 scipy Version: 1.18.1  
 cybrentq Version: 0.2.1 - by Gledis Caushaj (https://github.com/gledi-ai/cybrentq)  
 modAB_ct: pymodab version 1.0.5 from PyPI - the previous implementation with ctypes  
-RModAB: pymodab version 1.2.8, with the simplified rational modab (RModAB), as native C extension  
+RModAB: pymodab version 1.2.9, with the step for flat roots, as native C extension  
 toms748: fails on f100 (ERR), since it raises an error when f is not finite at an endpoint, and f(0) = −∞. Its sum and factor cover the other 100 problems  
 toms748 and chandr are implemented in Python and the other methods in C or Cython, so their execution times are mostly interpreter overhead  
 
