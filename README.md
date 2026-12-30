@@ -1,6 +1,6 @@
 # ModAB Root-Finding Algorithm
 
-This repository provides the **Rational Modified Anderson-Björck method (RModAB)**: a bracketing algorithm that finds a root of a continuous function `f(x) = 0` in an interval `[x1, x2]`, where `f(x1)` and `f(x2)` have opposite signs. It needs only values of `f`, one per iteration, and no derivatives.
+This is the official repository of the **Rational Modified Anderson-Björck method (RModAB)**: a robust and efficient bracketing algorithm that finds a root of a continuous function `f(x) = 0` in an interval `[x1, x2]`, where `f(x1)` and `f(x2)` have opposite signs. It needs only one value of `f` per iteration, and no derivatives.
 
 Available in [**C**](C), [**C#**](C%23), [**Python**](Python) ([`pip install pymodab`](https://pypi.org/project/pymodab/)), [**Cython**](Cython), [**Julia**](Julia), [**Fortran**](Fortran), [**Rust**](Rust), [**Zig**](Zig), [**Java**](Java), [**TypeScript**](TypeScript), [**MATLAB/Octave**](MATLAB), [**Wolfram Language**](Wolfram), [**Excel/VBA**](VBA) and [**C++ for ROOT.CERN**](ROOT.CERN-CXX), and in arbitrary precision with [**MPFR**](MPFR) and [**mpmath/gmpy2**](Python/mpmath).
 
@@ -9,7 +9,7 @@ Available in [**C**](C), [**C#**](C%23), [**Python**](Python) ([`pip install pym
 ## ✨ Main properties
 
 - **Always converges** - The root stays inside a bracket that keeps shrinking, for any continuous function with a sign change.
-- **Fast at simple roots** - The order of convergence is typically **1.870 per function evaluation**, against 1.618 for the secant method and at most 1.839 for the inverse quadratic interpolation in Brent's and Chandrupatla's methods.
+- **Fast at simple roots** - The order of convergence is typically **1.870 per function evaluation**, against 1.618 for the secant method and at most 1.839 for inverse quadratic interpolation based methods like Brent and Chandrupatla.
 - **Efficient at flat (multiple) roots** - Interpolation does not help there. RModAB recognizes this and bisects, while other hybrid methods can lose many evaluations on useless steps.
 - **Bounded worst case** - The bracket is halved at least once per 14 evaluations on average, however bad the function is. On the test set, the maximum is 58 evaluations, against 53 for bisection.
 - **Fewer evaluations** - 41 % fewer than Brent's method and 62 % fewer than bisection on the [101 test problems](#%EF%B8%8F-benchmarks).
