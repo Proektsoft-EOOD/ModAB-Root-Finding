@@ -53,6 +53,8 @@ pymodab = ["*.c"]
 # Two abi3 wheels per platform: cp38-abi3 for CPython 3.8 and later, built with 3.9, and
 # cp312-abi3 for 3.12 and later, which calls f faster. setup.py selects the level and the tag
 # by the Python that builds the wheel, and pip takes the cp312 one where both fit.
+# The workflow builds each in its own run (CIBW_BUILD): one run with both would skip cp312,
+# because the cp38-abi3 wheel it has just built fits Python 3.12 too.
 build = "cp39-* cp312-*"
 skip = "*-win32 *_i686"
 build-frontend = "build"
