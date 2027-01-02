@@ -253,7 +253,13 @@ def get_evaluation_count_mp():
 # does not depend on the precision that is set for f. The divisor of div is
 # never zero.
 
-_CONSTANTS = 0.5, 42.0, 0.3, 1.7  # half, c42, s_min, s_max
+_CONSTANTS = 0.5, 42.0, 0.3, 1.7, 6.0  # half, c42, s_min, s_max, c6
+
+
+class _Unbounded:
+    """Numbers with a practically unlimited exponent range"""
+    is_bounded = False
+    scale = None  # see _CtxNumbers
 
 
 def _ratio_power(pow_int, root):
@@ -265,7 +271,7 @@ def _ratio_power(pow_int, root):
     return power
 
 
-class _MpNumbers:
+class _MpNumbers(_Unbounded):
     """
     The raw values (_mpf_ tuples) of an mpmath MPContext. They are 1.6-1.9
     times faster than mpf objects.
@@ -279,7 +285,9 @@ class _MpNumbers:
         from mpmath.libmp.libelefun import mpf_nthroot
         self.ctx, self.prec = ctx, prec
         self.zero, self.one, self.nan = fzero, fone, fnan
-        self.half, self.c42, self.s_min, self.s_max = map(from_float, _CONSTANTS)
+        (self.half, self.c42, self.s_min, self.s_max,
+         self.c6) = map(from_float, _CONSTANTS)
+        self.least = None  # A power of a regular number is never 0 here
         self.minus_inf, self.inf = fninf, finf
         self.add = lambda x, y: mpf_add(x, y, prec, 'n')
         self.sub = lambda x, y: mpf_sub(x, y, prec, 'n')
@@ -320,7 +328,7 @@ class _MpNumbers:
         return y._mpf_
 
 
-class _Gmpy2Numbers:
+class _Gmpy2Numbers(_Unbounded):
     """
     The mpfr numbers of gmpy2. The solver has its own context, so the traps
     in the context of the user affect only f.
@@ -333,7 +341,8 @@ class _Gmpy2Numbers:
         own = gmpy2.context(precision=prec, emin=gmpy2.get_emin_min(),
                             emax=gmpy2.get_emax_max())
         self.zero, self.one, self.nan = mpfr(0), mpfr(1), gmpy2.nan()
-        self.half, self.c42, self.s_min, self.s_max = map(mpfr, _CONSTANTS)
+        self.half, self.c42, self.s_min, self.s_max, self.c6 = map(mpfr, _CONSTANTS)
+        self.least = own.next_above(mpfr(0))  # the smallest positive number
         self.minus_inf, self.inf = gmpy2.inf(-1), gmpy2.inf()
         self.add, self.sub, self.mul, self.div = own.add, own.sub, own.mul, own.div
         self.round = mpfr
@@ -383,10 +392,17 @@ class _CtxNumbers:
     floats). They have a single precision.
     """
 
+    # Floats have a limited range, so at a steep root the power of an ordinate can
+    # overflow or underflow. There, the ordinates are divided by scale first.
+    is_bounded = True
+    scale = None
+
     def __init__(self, ctx, prec):
         self.convert, self.prec = ctx.convert, prec
         self.zero, self.one, self.nan = ctx.zero, ctx.one, ctx.nan
-        self.half, self.c42, self.s_min, self.s_max = map(ctx.convert, _CONSTANTS)
+        (self.half, self.c42, self.s_min, self.s_max,
+         self.c6) = map(ctx.convert, _CONSTANTS)
+        self.least = ctx.convert(5e-324)  # the smallest positive float
         self.minus_inf, self.inf = ctx.ninf, ctx.inf
         self.add, self.sub = operator.add, operator.sub
         self.mul, self.div = operator.mul, operator.truediv
@@ -474,15 +490,21 @@ def _is_near_linear(num, y1, y2, y3, halvings):
     return num.lt(fabs(sub(ym, y3)), ldexp(s, -halvings))
 
 
-def _can_be_flat(num, y1, y2, y3):
+def _can_be_power(num, y1, y2, y3):
     """
-    Checks if the fit through the ends of the bracket and its midpoint y3 has m > 1.
-    Then, the end on the side of y3 exceeds the opposite one by more than 2*|y3|.
+    Checks if c*(x - r)^m, with any m > 0, can pass through the ends of the bracket and
+    its midpoint y3. Then, the end on the side of y3 exceeds both y3 and the opposite end.
     """
     if not (num.is_finite(y1) and num.is_finite(y2) and num.is_finite(y3)):
         return False
-    ym = num.halve(num.add(y1, y2))
-    return num.sign(ym) == num.sign(y3) and num.lt(num.abs(y3), num.abs(ym))
+    sign = num.sign(y3)
+    if num.sign(num.add(y1, y2))*sign <= 0:
+        return False
+    return num.lt(num.abs(y3), num.abs(y1 if num.sign(y1) == sign else y2))
+
+
+# Exponents above this belong to jumps, or to functions like a logarithm
+_MAX_EXPONENT = 12.0
 
 
 # The next three take p and q as logarithms, lnp = ln(p) and lnq = ln(q).
@@ -525,30 +547,59 @@ def _exact_exponent(lnp, lnq):
         return math.nan
 
 
+def _ordinate(num, y):
+    """y as a pair (d, e) = d*2^e: the fits need only ratios, in floats"""
+    if not num.is_regular(y):
+        return float(num.wrap(y)), 0
+    d, e = math.frexp(num.mantissa(y))
+    return d, e + num.exponent(y)
+
+
 def _log_ratio(a, b):
-    """ln|a/b|, for a and b as pairs (d, e) = d*2^e"""
-    return math.log(abs(a[0]/b[0])) + 0.6931471805599453*(a[1] - b[1])
+    """ln|a/b|, for a and b as pairs (d, e) = d*2^e, with b not 0"""
+    r = abs(a[0]/b[0])
+    return (math.log(r) if r else -math.inf) + 0.6931471805599453*(a[1] - b[1])
+
+
+def _snap_exponent(h, error, failures):
+    """
+    Makes the exponent h = 1/m exact, if m (at a flat root) or 1/m (at a steep one) is close
+    to a simple fraction. A smooth function that changes its sign has an odd m, and its
+    inverse an odd 1/m. After each wrong exponent, it must be closer to an odd number. For
+    any other, also try the multiples of 1, 1/2 and 1/3 that are within the error of the
+    fit, since an error in m limits the digits won per step. Returns the power as
+    (num, den, h) for m = num/den and h = 1/m, or (0, 0, h). None if the root is simple.
+    """
+    is_steep = h > 1.0
+    k = h if is_steep else 1.0/h  # m or 1/m, the one above 1
+    odd = 2*round(0.5*(k - 1.0)) + 1
+    num = den = 0
+    if abs(k - odd) <= math.ldexp(0.1, -failures)*odd + 1e-9:
+        num, den = odd, 1
+    else:
+        for d in 3, 2, 1:
+            n = round(k*d)
+            if abs(k*d - n) <= (error + 1e-3)*n:
+                num, den = n, d
+    if not den:
+        return 0, 0, h
+    if num == den:
+        return None
+    return (den, num, num/den) if is_steep else (num, den, den/num)
 
 
 class _FlatRootDetector:
     """
     Checks if the root is flat, f(x) ~ c*(x - r)^m, by fitting this model to the
     bisection steps: to both ends of the bracket and its midpoint. This needs no other
-    evaluations of f.
+    evaluations of f. It finds a steep root too, if the bisection steps get to it first.
     """
 
     def __init__(self, num):
         self.num = num
-        self.steps = 0           # steps in a row that look flat
-        self.failures = 0        # exponents that turned out to be wrong
-        self.interpolations = 0  # steps with the last exponent
+        self.steps = 0           # steps in a row that look flat or steep
         self.first = None        # the first step in the row: both ends and the midpoint
         self.h1 = self.h2 = 0.0  # exponents fitted to the last two steps
-
-    def ordinate(self, y):
-        """y as d*2^e: the fit needs only ratios of ordinates, in floats"""
-        d, e = math.frexp(self.num.mantissa(y))
-        return d, e + self.num.exponent(y)
 
     def fit(self, ya, yb, y):
         """The exponent for the ends ya, yb of a bracket and its midpoint y"""
@@ -556,25 +607,26 @@ class _FlatRootDetector:
             ya, yb = yb, ya  # ya is on the same side as the midpoint
         return _exact_exponent(_log_ratio(ya, y), _log_ratio(yb, y))
 
-    def add_step(self, ya, yb, yb0, y, halvings):
+    def add_step(self, ya, yb, yb0, y, halvings, failures):
         """
-        Called for each step that looks flat, from the ends a and b to y. The end dropped
-        by the previous step is b0. Finds the power 1/m that makes the function linear at
-        the root, as (num, den, h) for m = num/den and h = 1/m, or (0, 0, h). None if it is
-        not certain: the last three exponents must settle within 5 % (less after each
-        return to bisection). Those of a function like x^3 - c, which looks flat only from
-        far away, drift.
+        Called for each step that looks flat or steep, from the ends a and b to y. The end
+        dropped by the previous step is b0. Finds the power 1/m that makes the function
+        linear at the root. None if it is not certain: the last three exponents must settle
+        within 5 % (less after each return to bisection). Those of a function like x^3 - c,
+        which looks flat only from far away, drift. failures is the number of exponents that
+        turned out to be wrong.
         """
+        num = self.num
         self.steps += 1
         if self.steps == 1:
-            self.first = tuple(map(self.ordinate, (ya, yb, y)))
+            self.first = tuple(_ordinate(num, v) for v in (ya, yb, y))
         if self.steps < 3:
             return None
 
-        ya, yb, y = map(self.ordinate, (ya, yb, y))
+        ya, yb, y = (_ordinate(num, v) for v in (ya, yb, y))
         if self.steps == 3:
             self.h1 = 0.0  # Fitted only if the next two agree
-            self.h2 = self.fit(self.ordinate(yb0), ya, yb)
+            self.h2 = self.fit(_ordinate(num, yb0), ya, yb)
         h = self.fit(ya, yb, y)
         limit = math.ldexp(0.05, -halvings)*h
         d2 = abs(h - self.h2)
@@ -582,40 +634,123 @@ class _FlatRootDetector:
             self.h1 = self.fit(*self.first)
         d1 = abs(self.h2 - self.h1)
         self.h1, self.h2 = self.h2, h
-        # Not settled, also for NaN, or flatter than any power
-        if not (d2 <= limit and d2 <= d1 + 3e-3*h and h > 1e-6):
+        # Not settled, also for NaN, or flatter or steeper than any power
+        if not (d2 <= limit and d2 <= d1 + 3e-3*h) or h < 1e-6 or h > _MAX_EXPONENT:
             return None
+        return _snap_exponent(h, d2/h, failures)
 
-        # A smooth function that changes its sign has an odd m. After each wrong exponent,
-        # m must be closer to it. For any other, also try the multiples of 1, 1/2 and 1/3
-        # that are as close to m as the last two fits, since an error in m limits the
-        # digits won per step.
-        m = 1.0/h
-        odd = 2*round(0.5*(m - 1.0)) + 1
-        if abs(m - odd) <= math.ldexp(0.1, -self.failures)*odd + 1e-9:
-            return (odd, 1, 1.0/odd) if odd > 1 else None
-        power = 0, 0, h
-        for den in 3, 2, 1:
-            n = round(m*den)
-            if abs(m*den - n) <= (d2/h + 1e-3)*n:
-                power = n, den, den/n
-        return power if power[2] < 1.0 else None
+
+def _fit_steep_exponent(lnp, lnq, lnc):
+    """
+    The same for a steep root, from logarithms too: lnc = ln(c).
+    Fits h = 1/m > 1 to (p^h + q^h)/(1 + q^h) = c: the power function then passes through
+    both ends of the bracket and the point b between them. p and q are the ordinates at the
+    ends on the side of b and on the opposite one, relative to that of b, and c is the width
+    of the bracket relative to the distance from b to the opposite end. NaN if no such h up
+    to _MAX_EXPONENT is found. If q > p, the left side has a maximum, so there are two such
+    h or none. The lower one is found.
+    """
+    if not (lnp > 0.0 and lnc > 0.0 and math.isfinite(lnp) and math.isfinite(lnq)
+            and math.isfinite(lnc)):
+        return math.nan
+
+    # Both powers are divided by the larger one, against overflow. It becomes 1, as p > 1.
+    is_larger = lnp > lnq
+    larger, smaller = (lnp, lnq) if is_larger else (lnq, lnp)
+    h = 1.0
+    exp = math.exp
+    for _ in range(12):  # Newton's method
+        u = larger*h
+        r, e = exp(smaller*h - u), exp(-u)
+        ph, qh = (1.0, r) if is_larger else (r, 1.0)
+        s1, s2 = ph + qh, e + qh
+        if s2 == 0.0:
+            return math.nan
+        d = (ph*lnp + qh*lnq)/s1 - qh*lnq/s2
+        g = math.log(s1/s2) - lnc
+        if d <= 0.0 or (h == 1.0 and g >= 0.0):  # m > 1
+            return math.nan
+
+        dh = g/d
+        h = min(h - dh, 4.0*h)
+        if not 1.0 <= h <= _MAX_EXPONENT:  # Also for NaN
+            return math.nan
+
+        if abs(dh) < 1e-12*h:
+            return h
+    return math.nan
+
+
+class _SteepRootDetector:
+    """
+    Checks if the root is steep, f(x) ~ c*(x - r)^m with m < 1, by fitting this model to
+    the interpolation steps: to both ends of the bracket before the step, a and b0, and the
+    point b inside.
+    """
+
+    def __init__(self, num):
+        self.num = num
+        self.lnp = self.lnq = self.lnc = 0.0  # the last step that looks steep, if lnc is not 0
+        # The last exponent fitted, or 0. It is of an earlier step, if the last fit failed.
+        self.h = 0.0
+
+    def reset(self):
+        self.lnc = self.h = 0.0
+
+    def add_step(self, a, b, b0, halvings, failures):
+        """
+        Called after an interpolation step that is slow, although the bracket does not lag
+        behind. Finds the power 1/m > 1 that makes the function linear at the root, as in
+        _snap_exponent. None if it is not certain: the exponents of two such steps must
+        agree within 5 % (less after each return to bisection).
+        """
+        num = self.num
+        sub = num.sub
+        lnc = _log_ratio(_ordinate(num, sub(b0[0], a[0])), _ordinate(num, sub(b[0], a[0])))
+        ratio = _log_ratio(_ordinate(num, sub(b0[1], a[1])), _ordinate(num, sub(b[1], a[1])))
+        # f does not grow less than linearly from b to b0: the ratio is not below 0.97*c
+        if not ratio < lnc - 0.030459207484708574:
+            self.reset()
+            return None
+        yb = _ordinate(num, b[1])
+        lnp, lnq = _log_ratio(_ordinate(num, b0[1]), yb), _log_ratio(_ordinate(num, a[1]), yb)
+        power = None
+        # Not the first such step. Fast and closing steps between them are skipped.
+        if self.lnc != 0.0:
+            h = _fit_steep_exponent(lnp, lnq, lnc)
+            if not math.isnan(h):
+                if self.h == 0.0:
+                    self.h = _fit_steep_exponent(self.lnp, self.lnq, self.lnc)
+                error = abs(h - self.h)
+                self.h = h
+                if error <= math.ldexp(0.05, -halvings)*h:
+                    power = _snap_exponent(h, error/h, failures)
+        self.lnp, self.lnq, self.lnc = lnp, lnq, lnc
+        return power
 
 
 def _signed_power(num, y, bits, power, inverse=False):
     """
     sign(y)*|y|^(1/m), or sign(y)*|y|^m if inverse, to the given bits. For a rational m,
-    integer powers and roots are faster than a general power and use the exact m.
+    integer powers and roots are faster than a general power and use the exact m. The
+    result is never 0, so it keeps its sign.
     """
     if not num.is_regular(y):
         return y
     z = num.abs(y)
     n, d, h = power
+    scale = num.scale
+    if scale is not None and not inverse:
+        z = num.div(z, scale)
     if d:
         z = num.pow_ratio(z, n, d, bits) if inverse else num.pow_ratio(z, d, n, bits)
     else:
         h = num.from_float(h)
         z = num.pow(z, num.div(num.one, h) if inverse else h, bits)
+    if z == num.zero:  # Underflow, far below any residual of a root finder
+        z = num.least
+    if scale is not None and inverse:
+        z = num.mul(z, scale)
     return z if num.sign(y) > 0 else num.sub(num.zero, z)
 
 
@@ -721,10 +856,13 @@ def _closing_step(num, x, at_a, a, b, a0, eps, h, threshold):
 
 
 def _round_prec(bits, wprec):
-    """Rounds a precision up to whole words, or to wprec if it is close."""
+    """
+    Rounds a precision up to whole words, or to wprec if it is close. The result is never
+    above wprec.
+    """
     if bits <= _MIN_PREC:
         return _MIN_PREC
-    return wprec if bits > 0.85*wprec else (bits + 63)//64*64
+    return wprec if bits > 0.85*wprec else min((int(bits) + 63)//64*64, wprec)
 
 
 class _Function:
@@ -739,7 +877,7 @@ class _Function:
     q^3 = q^2 - q + factor. That is 2 for the factor 6, above the order of the method,
     1.87. The factor 5 gives 1.87 here, but a little less in the tests, 1.81.
     At a flat root, the lost bits are those of f, not of its power, so the bits are more
-    than enough.
+    than enough. At a steep root, they would be too few, so they are those of the power.
 
     The estimate can be wrong, for example if f hides a cancellation, so a residual
     that is too small for its precision is evaluated again, and at the end the
@@ -750,10 +888,11 @@ class _Function:
         self.num, self.f = num, f
         self.is_full = is_full  # evaluate at the working precision only
         self.scale = None       # exponent of the largest residual so far
-        self.power = None       # 1/m of the ordinates, only while solving for a flat root
+        # 1/m of the ordinates, only while solving for a flat or a steep root
+        self.power = None
 
     def eval(self, x, prec):
-        """The point (x, f(x), prec, e), with the power of f(x) at a flat root"""
+        """The point (x, f(x), prec, e), with the power of f(x) at a flat or a steep root"""
         num = self.num
         if prec == num.prec:
             y = num.call(self.f, x)
@@ -777,8 +916,16 @@ class _Function:
         return x, y, prec, e
 
     def lost_bits(self, c):
-        """The number of bits by which f(x) at c is smaller than the largest residual"""
-        return 0 if c[3] is None else self.scale - c[3]
+        """
+        The number of bits by which f(x) at c is smaller than the largest residual. While
+        solving for a steep root, they are those of the power of f, which is the one that
+        is linear in x.
+        """
+        if c[3] is None:
+            return 0
+        lost = self.scale - c[3]
+        power = self.power
+        return power[2]*lost if power and power[2] > 1.0 else lost
 
     def eval_new(self, x, a, b, is_ab):
         """Evaluates f at x inside the bracket, rounded to the precision of f."""
@@ -832,9 +979,20 @@ class _Function:
 
 
 def _transform(num, points, power, inverse=False):
-    """The points with the powers 1/m of their ordinates, or m if inverse"""
-    return tuple((x, _signed_power(num, y, prec, power, inverse), prec, e)
-                 for x, y, prec, e in points)
+    """
+    The points a, b, a0, b0 with the powers 1/m of their ordinates, or m if inverse. For
+    floats at a steep root, the ordinates are relative to the larger one of the bracket.
+    """
+    if num.is_bounded and not inverse and power[2] > 1.0:
+        ya, yb = num.abs(points[0][1]), num.abs(points[1][1])
+        scale = yb if num.lt(ya, yb) else ya
+        if num.is_regular(scale):
+            num.scale = scale
+    points = tuple((x, _signed_power(num, y, prec, power, inverse), prec, e)
+                   for x, y, prec, e in points)
+    if inverse:
+        num.scale = None
+    return points
 
 
 def _search(num, f, xa, xb, tol, vary):
@@ -883,8 +1041,12 @@ def _search(num, f, xa, xb, tol, vary):
     max_fast_steps = 7
     if wprec > 53:
         max_fast_steps += math.ceil(math.log(wprec/53)/math.log(1.618))
-    shot = None     # a point to evaluate instead of the midpoint, after a wrong power
+    shot = None     # a point to evaluate next, after a wrong power
     flat_root = _FlatRootDetector(num)  # finds the power from the bisection steps in a row
+    # The same for m < 1, from the slow interpolation steps
+    steep_root = _SteepRootDetector(num)
+    failures = 0     # powers that turned out to be wrong
+    power_steps = 0  # steps with the last power
     width = fabs(sub(a[0], b[0]))
     while True:
         if is_ab:
@@ -894,6 +1056,8 @@ def _search(num, f, xa, xb, tol, vary):
             x = shot
         elif not is_ab or not _is_inside(num, x, a, b):
             x = halve(add(a[0], b[0]))
+            if not num.is_finite(x):  # The sum has overflowed
+                x = add(halve(b[0]), halve(a[0]))
         shot = None
         eps = tol
         ax = fabs(x)
@@ -947,15 +1111,16 @@ def _search(num, f, xa, xb, tol, vary):
             raise ValueError(f"Function returned NaN at {num.wrap(x)}.")
 
         switching = False
+        power = None
         if is_ab:
-            pass  # y already has the power of a flat root
+            pass  # y already has the power of a flat or a steep root
         elif is_shot:
             flat_root.steps = 0  # Not a midpoint
         elif _is_near_linear(num, a[1], b[1], y, halvings):
             switching = True
-        elif _can_be_flat(num, a[1], b[1], y):
-            f.power = flat_root.add_step(a[1], b[1], b0[1], y, halvings)
-            switching = f.power is not None
+        elif _can_be_power(num, a[1], b[1], y):
+            power = flat_root.add_step(a[1], b[1], b0[1], y, halvings, failures)
+            switching = power is not None
         else:
             flat_root.steps = 0
         if sign(y) == sign(b[1]):
@@ -972,43 +1137,62 @@ def _search(num, f, xa, xb, tol, vary):
         width = fabs(sub(b[0], a[0]))
         if switching:
             is_ab = True
-            flat_root.steps = flat_root.interpolations = 0
+            flat_root.steps = power_steps = 0
             threshold = old_width  # What bisection would have reached, times 4
-            if f.power:
-                a, b, a0, b0 = _transform(num, (a, b, a0, b0), f.power)
+            f.power = power
+            if power:
+                a, b, a0, b0 = _transform(num, (a, b, a0, b0), power)
         elif is_ab:
-            # Return to bisection if the bracket lags behind, unless the residual
-            # drops 42 times for up to max_fast_steps, or 4 times for up to 3 steps.
-            # A closing step that lags behind always returns. Each return makes the
-            # next switch stricter.
-            # At a flat root, also return if the residual does not even halve, since the
-            # power is wrong, or if it takes too many steps, since it is not exact. The
-            # limits apply to the transformed residuals there.
             # The smaller residual of the bracket before this step, now a and b0
             y_min, y_b0, ay = fabs(a[1]), fabs(b0[1]), fabs(y)
             if lt(y_b0, y_min):
                 y_min = y_b0
-            is_wrong_power = False
+            is_lagging = not le(width, threshold)
+            # At a steep root, the steps are slow, but the bracket does not lag behind. A
+            # lagging step is not checked: a switch there would renew the limits below and
+            # weaken the worst case.
+            if (f.power is None and not closing and not is_lagging
+                    and lt(y_min, mul(ay, num.c6))):
+                power = steep_root.add_step(a, b, b0, halvings, failures)
+            if power:
+                weight = None
+                slow_steps = fast_steps = power_steps = 0
+                threshold = halve(fabs(sub(b0[0], a[0])))
+                f.power = power
+                a, b, a0, b0 = _transform(num, (a, b, a0, b0), power)
+                continue
+            # Return to bisection if the bracket lags behind, unless the residual
+            # drops 42 times for up to max_fast_steps, or 4 times for up to 3 steps.
+            # A closing step that lags behind always returns. Each return makes the
+            # next switch stricter.
+            # The limits apply to the transformed residuals at a flat or a steep root.
+            # There, the power is wrong if the residual does not even halve at a flat root,
+            # or drop 8 times at a steep one, and it is not exact if it takes too many
+            # steps. A wrong power of a steep root is only dropped: the interpolation goes
+            # on without it, unless the bracket lags behind.
+            is_steep = is_wrong_power = False
             if f.power:
-                flat_root.interpolations += 1
-                is_wrong_power = (flat_root.interpolations > max_fast_steps
-                                  or lt(y_min, ldexp(ay, 1)))
+                is_steep = f.power[2] > 1.0
+                power_steps += 1
+                is_wrong_power = (power_steps > max_fast_steps
+                                  or lt(y_min, ldexp(ay, 3 if is_steep else 1)))
             can_go_on = not (closing or is_wrong_power)
-            if le(width, threshold) and not is_wrong_power:
+            if not (is_lagging or is_wrong_power):
                 slow_steps = fast_steps = 0
             elif can_go_on and lt(mul(ay, num.c42), y_min) and fast_steps < max_fast_steps:
                 fast_steps += 1
             elif can_go_on and lt(ldexp(ay, 2), y_min) and slow_steps < 3:
                 slow_steps += 1
             else:
-                is_ab = False
+                is_ab = is_steep and is_wrong_power and not (closing or is_lagging)
                 weight = None
                 halvings += 1
                 slow_steps = fast_steps = 0
+                steep_root.reset()
                 if f.power:
                     if sign(b[1]) == sign(b0[1]):
                         shot = _overshoot(num, b, b0)
-                    flat_root.failures += 1
+                    failures += 1
                     # Restore the ordinates
                     a, b, a0, b0 = _transform(num, (a, b, a0, b0), f.power, True)
                     f.power = None

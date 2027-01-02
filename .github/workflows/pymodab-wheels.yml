@@ -41,7 +41,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # One abi3 wheel per platform; build settings live in pyproject.toml
+      # Two abi3 wheels per platform (cp38 and cp312); build settings live in pyproject.toml
       - uses: pypa/cibuildwheel@v4.2.1
         with:
           package-dir: Python/PyModAB

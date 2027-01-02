@@ -75,8 +75,6 @@ def V(x):
     return math.cbrt((4 * x - 3) / x)
 
 # Test problems
-# The roots of f43, f44, f45, f78, f79 and f101 are moved from 0 to 0.2 here,
-# because the bisection step of PyRoot probes next to x = 0
 problems1 = [
     # Sérgio Galdino. A family of regula falsi root-finding methods
     Problem("f01", lambda x: x**3 - 1, 0.5, 1.5),
@@ -123,9 +121,9 @@ problems1 = [
     # A. Swift and G.R. Lindfield. Comparison of a Continuation Method with Brents Method for the Numerical Solution of a Single Nonlinear Equation
     Problem("f41", lambda x: 2 * x * math.exp(-5) - 2 * math.exp(-5 * x) + 1, 0, 10),
     Problem("f42", lambda x: (x**2 - x - 6) * (x**2 - 3 * x + 2), 0, math.pi),
-    Problem("f43", lambda x: (x - 0.2)**3, -1, 1.5),
-    Problem("f44", lambda x: (x - 0.2)**5, -1, 1.5),
-    Problem("f45", lambda x: (x - 0.2)**7, -1, 1.5),
+    Problem("f43", lambda x: x**3, -1, 1.5),
+    Problem("f44", lambda x: x**5, -1, 1.5),
+    Problem("f45", lambda x: x**7, -1, 1.5),
     Problem("f46", lambda x: (math.exp(-5 * x) - x - 0.5) / x**5, 0.09, 0.7),
     Problem("f47", lambda x: 1 / math.sqrt(x) - 2 * math.log(5e3 * math.sqrt(x)) + 0.8, 0.0005, 0.5),
     Problem("f48", lambda x: 1 / math.sqrt(x) - 2 * math.log(5e7 * math.sqrt(x)) + 0.8, 0.0005, 0.5),
@@ -162,8 +160,8 @@ problems2 = [
     Problem("f75", lambda x: (1 if 3 * x - 1 > 0 else (-1 if 3 * x - 1 < 0 else 0)) * (1 - math.sqrt(1 - (3 * x - 1)**2 / 81)), -1, 1),
     Problem("f76", lambda x: (1 + 1e6) / 1e6 if x > (1 - 1e6) / 1e6 else -1, -1, 1),
     Problem("f77", lambda x: 1 / (21 * x - 1) if x != 1 / 21 else 0, -1, 1),
-    Problem("f78", lambda x: (x - 0.2)**2 / 4 + math.ceil((x - 0.2) / 2) - 0.5, -1, 1),
-    Problem("f79", lambda x: math.ceil(10 * (x - 0.2) - 1) + 0.5, -1, 1),
+    Problem("f78", lambda x: x * x / 4 + math.ceil(x / 2) - 0.5, -1, 1),
+    Problem("f79", lambda x: math.ceil(10 * x - 1) + 0.5, -1, 1),
     Problem("f80", lambda x: x + math.sin(x * 1e6) / 10 + 1e-3, -1, 0.9),
     Problem("f81", lambda x: 1 + math.sin(1 / (x + 1)) if x > -1 else -1, -1, 1),
     Problem("f82", lambda x: 202 * x - 2 * math.floor((2 * x + 1e-2) / 2e-2) - 0.1, -1, 1),
@@ -189,7 +187,7 @@ problems3 = [
     Problem("f99", lambda x: x**17 - 0.001, -10, 10),
     Problem("f100", V, 0, math.e),
     # L. Tomov counterexample: A&B keeps halving the residual without shrinking the bracket
-    Problem("f101", lambda x: -(x - 0.2)**2 if x < 0.2 else 7 * (x - 0.2)**2, -math.pi, 1)
+    Problem("f101", lambda x: -x * x if x < 0 else 7 * x * x, -math.pi, 1)
 ]
 
 all_problems = problems1 + problems2 + problems3

@@ -2,9 +2,19 @@
 Build script for the optional native extension pymodab._modab.
 
 The extension targets the CPython Limited API (abi3), so a single binary per
-platform works on all Python versions >= 3.8. If it cannot be compiled, the
-package still installs and falls back to the ctypes wrapper around the shared
-libraries shipped in src/pymodab.
+platform works on many Python versions. It is built at one of two levels:
+
+  Python 3.12 and later build for the Limited API 3.12 (wheel tag cp312-abi3),
+  which has the vectorcall protocol: f is called faster and the arguments of
+  find_root are read without a tuple and a dict.
+  Earlier versions build for the Limited API 3.8 (wheel tag cp38-abi3).
+
+A release has both wheels for each platform, and pip takes the cp312 one on
+Python 3.12 and later. Set PYMODAB_ABI=cp38 to build the 3.8 level with a later
+Python, for testing.
+
+If the extension cannot be compiled, the package still installs and falls back
+to the ctypes wrapper around the shared libraries shipped in src/pymodab.
 
 Set PYMODAB_PURE=1 to build a pure-Python (ctypes only) py3-none-any wheel.
 """
@@ -17,7 +27,10 @@ from setuptools import Extension, setup
 from setuptools.command.build_ext import build_ext
 from setuptools.command.bdist_wheel import bdist_wheel
 
-LIMITED_API = 0x03080000
+if sys.version_info >= (3, 12) and os.environ.get("PYMODAB_ABI", "") != "cp38":
+    LIMITED_API, ABI_TAG = 0x030C0000, "cp312"
+else:
+    LIMITED_API, ABI_TAG = 0x03080000, "cp38"
 PURE = os.environ.get("PYMODAB_PURE", "") not in ("", "0")
 
 # Prebuilt libraries for the ctypes fallback, shipped for every platform
@@ -62,7 +75,7 @@ class BdistWheel(bdist_wheel):
     def finalize_options(self):
         super().finalize_options()
         if ext_modules:
-            self.py_limited_api = "cp38"
+            self.py_limited_api = ABI_TAG
 
 
 ext_modules = []
