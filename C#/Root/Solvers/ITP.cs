@@ -16,7 +16,7 @@
             out ReturnCode returnCode,
             double aTol = 1e-14, double rTol = 1e-14)
         {
-            if (!Initialize(f, x1, x2, aTol, rTol, out Node p1, out Node p2, out var F))
+            if (!Initialize(f, x1, x2, aTol, rTol, out Node p1, out Node p2))
             {
                 returnCode = ReturnCode.Invalid;
                 return double.NaN;
@@ -50,7 +50,7 @@
                 double r = Math.Max(0, eps2 * Math.Pow(2d, nmax - i) - span / 2d);
                 double x = Math.Abs(xt - xb) <= r ? xt : xb - σ * r;
                 // Update
-                Node p = new(x, F);
+                Node p = new(x, f);
                 if (SameSign(p.Y, p1.Y))
                     p1 = p;
                 else if (SameSign(p.Y, p2.Y))

@@ -33,7 +33,10 @@ namespace Proektsoft.Root
         /// </remarks>
         public static int EvaluationCount { get; private set; }
 
-        private static double EvaluateAndCount(
+        // The solvers call it directly. A wrapping delegate would cost an allocation
+        // per solve and a second indirect call per evaluation.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static double EvaluateAndCount(
             Func<double, double> f,
             double x)
         {
@@ -50,12 +53,10 @@ namespace Proektsoft.Root
             Func<double, double> f,
             double x1, double x2,
             double aTol, double rTol,
-            out Node p1, out Node p2,
-            out Func<double, double> F)
+            out Node p1, out Node p2)
         {
             EvaluationCount = 0;
             ArgumentNullException.ThrowIfNull(f);
-            F = x => EvaluateAndCount(f, x);
 
             if (!double.IsFinite(aTol) || aTol < 0.0)
                 throw new ArgumentOutOfRangeException(
@@ -86,8 +87,8 @@ namespace Proektsoft.Root
             if (x1 > x2)
                 (x1, x2) = (x2, x1);
 
-            p1 = new Node(x1, F);
-            p2 = new Node(x2, F);
+            p1 = new Node(x1, f);
+            p2 = new Node(x2, f);
 
             // NaN has no usable sign. Infinite residuals are allowed here: a
             // bisection-capable method can often shrink the bracket until finite

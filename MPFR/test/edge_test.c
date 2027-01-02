@@ -230,6 +230,160 @@ static void precision_tests(void) {
     }
 }
 
+/* Flat and steep roots, f(x) ~ c*(x - r)^m with m > 1 and m < 1, and functions that only look
+ * flat or steep from far away */
+enum { FLAT_3, FLAT_9, FLAT_5_2, FLAT_REAL, FLAT_FAR, FLAT_NEARLY, FLAT_TINY, FLAT_EXP, FLAT_SIDED,
+       STEEP_3, STEEP_5, STEEP_2_3, STEEP_REAL, STEEP_FAR, STEEP_NEARLY, STEEP_TINY, STEEP_SIDED,
+       STEEP_JUMP, NFLAT };
+
+typedef struct {
+    int kind;
+    mpfr_srcptr lo, hi;
+    long outside;
+} flat;
+
+static void flat_function(mpfr_ptr y, mpfr_srcptr x, void *data) {
+    flat *d = data;
+    mpfr_t r, u, v;
+    if (mpfr_less_p(x, d->lo) || mpfr_greater_p(x, d->hi))
+        ++d->outside;
+    mpfr_inits2(mpfr_get_prec(y), r, u, v, (mpfr_ptr)0);
+    mpfr_set_str(r, d->kind == FLAT_FAR ? "0" : "0.3", 10, R);
+    mpfr_sub(u, x, r, R);
+    const int sign = mpfr_sgn(u);
+    mpfr_exp(v, x, R);
+    switch (d->kind) {
+    case FLAT_3: /* (x - 0.3)^3*exp(x) */
+    case FLAT_9: /* -(x - 0.3)^9*exp(x) */
+        mpfr_pow_ui(u, u, d->kind == FLAT_9 ? 9 : 3, R);
+        mpfr_mul(y, u, v, R);
+        if (d->kind == FLAT_9)
+            mpfr_neg(y, y, R);
+        break;
+    case FLAT_FAR: /* x^3 - 0.001 */
+        mpfr_pow_ui(u, u, 3, R);
+        mpfr_set_str(v, "0.001", 10, R);
+        mpfr_sub(y, u, v, R);
+        break;
+    case FLAT_NEARLY: /* (x - 0.3)^3 + 0.001*(x - 0.3) */
+        mpfr_pow_ui(v, u, 3, R);
+        mpfr_div_ui(u, u, 1000, R);
+        mpfr_add(y, u, v, R);
+        break;
+    case FLAT_TINY: /* (x - 0.3)^3*2^-1000000 */
+        mpfr_pow_ui(u, u, 3, R);
+        mpfr_div_2ui(y, u, 1000000, R);
+        break;
+    case STEEP_3: /* (x - 0.3)^(1/3)*exp(x) */
+    case STEEP_5: /* -(x - 0.3)^(1/5)*exp(x) */
+        mpfr_rootn_ui(u, u, d->kind == STEEP_5 ? 5 : 3, R);
+        mpfr_mul(y, u, v, R);
+        if (d->kind == STEEP_5)
+            mpfr_neg(y, y, R);
+        break;
+    case STEEP_FAR: /* (x - 0.3)^(1/3) + 0.001, with a simple root at 0.3 - 1e-9 */
+        mpfr_cbrt(u, u, R);
+        mpfr_set_str(v, "0.001", 10, R);
+        mpfr_add(y, u, v, R);
+        break;
+    case STEEP_NEARLY: /* asinh(10000*(x - 0.3)) */
+        mpfr_mul_ui(u, u, 10000, R);
+        mpfr_asinh(y, u, R);
+        break;
+    case STEEP_TINY: /* (x - 0.3)^(1/3)*2^-1000000 */
+        mpfr_cbrt(u, u, R);
+        mpfr_div_2ui(y, u, 1000000, R);
+        break;
+    default: /* sign(x - 0.3)*g(|x - 0.3|) */
+        mpfr_abs(u, u, R);
+        if (d->kind == FLAT_5_2) { /* g = u^2.5*exp(x) */
+            mpfr_sqrt(r, u, R);
+            mpfr_sqr(u, u, R);
+            mpfr_mul(u, u, r, R);
+            mpfr_mul(u, u, v, R);
+        } else if (d->kind == FLAT_REAL) { /* g = u^1.852*exp(x) */
+            mpfr_set_str(r, "1.852", 10, R);
+            mpfr_pow(u, u, r, R);
+            mpfr_mul(u, u, v, R);
+        } else if (d->kind == FLAT_EXP) { /* g = exp(-1/u), flatter than any power */
+            mpfr_si_div(u, -1, u, R);
+            mpfr_exp(u, u, R);
+        } else if (d->kind == STEEP_2_3) { /* g = u^(2/3)*exp(x) */
+            mpfr_sqr(u, u, R);
+            mpfr_cbrt(u, u, R);
+            mpfr_mul(u, u, v, R);
+        } else if (d->kind == STEEP_REAL) { /* g = u^0.54*exp(x) */
+            mpfr_set_str(r, "0.54", 10, R);
+            mpfr_pow(u, u, r, R);
+            mpfr_mul(u, u, v, R);
+        } else if (d->kind == STEEP_SIDED) { /* g = u^(1/3) on the left and 7*u^(1/3) on the right */
+            mpfr_cbrt(u, u, R);
+            mpfr_mul_ui(u, u, sign < 0 ? 1 : 7, R);
+        } else if (d->kind == STEEP_JUMP) { /* g = 1 + u: a jump at the root */
+            mpfr_add_ui(u, u, 1, R);
+        } else { /* g = u^2 on the left and 7*u^2 on the right */
+            mpfr_sqr(u, u, R);
+            mpfr_mul_ui(u, u, sign < 0 ? 1 : 7, R);
+        }
+        if (sign == 0)
+            mpfr_set_zero(y, 1);
+        else
+            (void)(sign < 0 ? mpfr_neg(y, u, R) : mpfr_set(y, u, R));
+    }
+    mpfr_clears(r, u, v, (mpfr_ptr)0);
+}
+
+/* The root is right to 1 unit of its last bit, both from [-1, 2] and from [2, -1], all points
+ * are in the bracket, and the evaluations are within the budget (0: those of bisection) */
+static int is_flat_solved(int kind, mpfr_prec_t prec, long budget) {
+    const mpfr_prec_t wprec = prec + MODAB_MPFR_GUARD_BITS;
+    mpfr_t a, b, root, r;
+    int ok = 1;
+    mpfr_inits2(prec, root, r, (mpfr_ptr)0);
+    mpfr_inits2(wprec, a, b, (mpfr_ptr)0);
+    mpfr_set_si(a, -1, R);
+    mpfr_set_ui(b, 2, R);
+    mpfr_set_str(r, kind == FLAT_FAR ? "0.1" : kind == STEEP_FAR ? "0.299999999" : "0.3", 10, R);
+    for (int i = 0; i < 2; ++i) {
+        flat d = {kind, a, b, 0};
+        long n;
+        int st = modab_mpfr_find_root(root, flat_function, &d, i ? b : a, i ? a : b, NULL, 0, &n);
+        ok = ok && st == MODAB_MPFR_OK && d.outside == 0 &&
+             n <= (budget ? budget : (long)wprec + (long)wprec / 10 + 10);
+        mpfr_sub(root, root, r, R);
+        /* exp(-1/u) underflows to 0 for u < 2^-30 */
+        ok = ok && (mpfr_zero_p(root) ||
+                    mpfr_get_exp(root) <= (kind == FLAT_EXP ? -28 : 1 - (long)prec));
+    }
+    mpfr_clears(a, b, root, r, (mpfr_ptr)0);
+    return ok;
+}
+
+static void flat_root_tests(void) {
+    static const struct {
+        const char *name;
+        long budget[3]; /* at 53, 600 and 3325 bits. 0: as many as bisection. */
+    } tests[NFLAT] = {
+        {"(x - r)^3*exp(x)", {15, 20, 25}},   {"-(x - r)^9*exp(x)", {15, 20, 25}},
+        {"|x - r|^2.5*exp(x)", {30, 30, 40}}, {"|x - r|^1.852*exp(x)", {35, 80, 150}},
+        {"x^3 - c", {20, 25, 30}},            {"(x - r)^3 + 0.001*(x - r)", {20, 25, 30}},
+        {"(x - r)^3*2^-1000000", {15, 20, 25}}, {"exp(-1/|x - r|)", {0, 0, 0}},
+        {"x^2 and 7*x^2 on the sides", {0, 0, 0}},
+        {"(x - r)^(1/3)*exp(x)", {20, 25, 30}}, {"-(x - r)^(1/5)*exp(x)", {20, 25, 30}},
+        {"|x - r|^(2/3)*exp(x)", {20, 25, 30}}, {"|x - r|^0.54*exp(x)", {30, 80, 150}},
+        {"(x - r)^(1/3) + c", {30, 35, 40}},    {"asinh(10000*(x - r))", {30, 35, 40}},
+        {"(x - r)^(1/3)*2^-1000000", {15, 20, 25}},
+        {"x^(1/3) and 7*x^(1/3) on the sides", {0, 0, 0}}, {"a jump", {0, 0, 0}}};
+    char what[80];
+    for (int i = 0; i < NFLAT; ++i) {
+        int ok = is_flat_solved(i, 53, tests[i].budget[0]);
+        ok = is_flat_solved(i, 600, tests[i].budget[1]) && ok;
+        ok = is_flat_solved(i, 3325, tests[i].budget[2]) && ok;
+        snprintf(what, sizeof what, "%s root: %s", i < STEEP_3 ? "Flat" : "Steep", tests[i].name);
+        check(ok, what);
+    }
+}
+
 /* prec is the precision of the root. From 172 bits, the precision of f is incremental,
  * and a zero, NaN or no sign change is evaluated again. */
 static void basic_tests(mpfr_prec_t prec) {
@@ -316,6 +470,98 @@ static void basic_tests(mpfr_prec_t prec) {
     mpfr_clears(root, a, b, tol, (mpfr_ptr)0);
 }
 
+typedef struct {
+    mpfr_srcptr r;
+    mpfr_prec_t wprec;
+    long above; /* calls with y above the working precision */
+} measured;
+
+static void measure(mpfr_ptr y, mpfr_srcptr x, void *data) {
+    measured *m = data;
+    m->above += mpfr_get_prec(y) > m->wprec;
+    mpfr_sub(y, x, m->r, R);
+}
+
+/* The incremental precision of f is rounded up to whole limbs, but it must not exceed the
+ * working precision. Roots of 172 to 420 bits at 1/2 + 2^-k, which are found exactly. */
+static int within_precision(void) {
+    mpfr_t a, b, r, root;
+    int ok = 1;
+    mpfr_inits2(512, a, b, r, (mpfr_ptr)0);
+    mpfr_init2(root, 172);
+    mpfr_set_ui(a, 0, R);
+    mpfr_set_ui(b, 1, R);
+    for (mpfr_prec_t prec = 172; prec <= 420; ++prec) {
+        mpfr_set_prec(root, prec);
+        for (int k = 40; k <= 160; k += 30) {
+            mpfr_set_ui_2exp(r, 1, -k, R);
+            mpfr_add_d(r, r, 0.5, R);
+            measured m = {r, prec + MODAB_MPFR_GUARD_BITS, 0};
+            int st = modab_mpfr_find_root(root, measure, &m, a, b, NULL, 0, NULL);
+            ok = ok && st == MODAB_MPFR_OK && m.above == 0 && mpfr_equal_p(root, r);
+        }
+    }
+    mpfr_clears(a, b, r, root, (mpfr_ptr)0);
+    return ok;
+}
+
+/* x - r, with r = 0.7 below 300 bits and the given r from 300 bits */
+static void jump(mpfr_ptr y, mpfr_srcptr x, void *data) {
+    mpfr_sub_d(y, x, mpfr_get_prec(y) < 300 ? 0.7 : *(double *)data, R);
+}
+
+/* The root can be the same variable as an end of the bracket, also when the search is repeated
+ * at the working precision, as it is here */
+static int aliased_root(void) {
+    mpfr_t a, b, root;
+    int ok = 1;
+    mpfr_inits2(400, a, b, root, (mpfr_ptr)0);
+    for (int k = 0; k < 2; ++k) {
+        double r = k ? 0.3 : 0.9;
+        for (int i = 0; i < 3; ++i) {
+            mpfr_set_ui(a, 0, R);
+            mpfr_set_ui(b, 1, R);
+            mpfr_ptr x = i == 0 ? root : i == 1 ? a : b;
+            int st = modab_mpfr_find_root(x, jump, &r, a, b, NULL, 0, NULL);
+            ok = ok && st == MODAB_MPFR_OK && mpfr_equal_p(x, root) && mpfr_cmp_d(root, r) == 0;
+        }
+    }
+    mpfr_clears(a, b, root, (mpfr_ptr)0);
+    return ok;
+}
+
+/* The ends of the bracket are next to the largest number, so their sum overflows */
+static int largest_bracket(void) {
+    const mpfr_prec_t prec = 150, wprec = prec + MODAB_MPFR_GUARD_BITS;
+    mpfr_t lo, hi, r, root;
+    int ok = 1;
+    mpfr_init2(root, prec);
+    mpfr_inits2(wprec, lo, hi, r, (mpfr_ptr)0);
+    for (int i = 0; i < 8; ++i) {
+        mpfr_set_ui_2exp(lo, 1, mpfr_get_emax() - 1, R);
+        if (i & 4) { /* up to the largest number */
+            mpfr_set_inf(hi, 1);
+            mpfr_nextbelow(hi);
+            mpfr_mul_d(r, lo, 1.999, R);
+        } else {
+            mpfr_mul_d(hi, lo, 1.5, R);
+            mpfr_mul_d(r, lo, 1.25, R);
+        }
+        if (i & 1) {
+            mpfr_swap(lo, hi);
+            mpfr_neg(lo, lo, R);
+            mpfr_neg(hi, hi, R);
+            mpfr_neg(r, r, R);
+        }
+        watched w = {lo, hi, r, i & 2, 0};
+        int st = modab_mpfr_find_root(root, watch, &w, lo, hi, NULL, 0, NULL);
+        mpfr_prec_round(r, prec, R);
+        ok = ok && st == MODAB_MPFR_OK && w.outside == 0 && mpfr_equal_p(root, r);
+    }
+    mpfr_clears(lo, hi, r, root, (mpfr_ptr)0);
+    return ok;
+}
+
 int main(void) {
     mpfr_t a, b, r2;
     double two = 2;
@@ -323,6 +569,10 @@ int main(void) {
     basic_tests(150);
     basic_tests(600);
     precision_tests();
+    flat_root_tests();
+    check(within_precision(), "f is never evaluated above the working precision");
+    check(aliased_root(), "The root can be an end of the bracket");
+    check(largest_bracket(), "Bracket next to the largest number");
 
     mpfr_init2(r2, 2);
     mpfr_inits2(64, a, b, (mpfr_ptr)0);

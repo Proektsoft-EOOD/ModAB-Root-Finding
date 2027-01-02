@@ -28,8 +28,7 @@
             if (!Initialize(
                     f, x1, x2, aTol, rTol,
                     out Node p1,
-                    out Node p2,
-                    out var F))
+                    out Node p2))
             {
                 returnCode = ReturnCode.Invalid;
                 return double.NaN;
@@ -48,7 +47,7 @@
                  ++iteration)
             {
                 // Ridder's construction first evaluates the midpoint.
-                var p3 = new Node(Node.SafeMidpoint(p1, p2), F);
+                var p3 = new Node(Node.SafeMidpoint(p1, p2), f);
 
                 // Exact binary64 zero is a valid result for the actually
                 // evaluated machine function.
@@ -101,7 +100,7 @@
                 else if (x4 == p2.X)
                     p4 = p2;
                 else
-                    p4 = new Node(x4, F);
+                    p4 = new Node(x4, f);
 
                 if (p4.Y == 0.0)
                     return p4.X;

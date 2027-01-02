@@ -8,7 +8,8 @@ A page that finds a root of f(x) on a bracket [a, b] to any number of digits
   iterations, the digits that agree with a reference root, and |f(root)|;
 * a plot of f on the bracket, with a and b, the root and every evaluated
   point, colored by the kind of step (bisection, Anderson–Björck secant,
-  3- or 4-point rational step, closing step);
+  3- or 4-point rational step, closing step, step past the root);
+* the exponent m of f(x) ≈ c·(x − r)^m, if the steps show a flat (multiple) or a steep root;
 * the convergence curve: log₁₀|xₖ − x*| and the bracket width against the
   number of the point, with the tolerance and the precision floor;
 * the order of convergence: qₖ = 1 for bisection steps, which halve the bracket, and
@@ -30,12 +31,20 @@ The solver is a line-by-line JavaScript port of
 [`MPFR/src/modab_mpfr.c`](../../MPFR/src/modab_mpfr.c), calling the same MPFR
 functions in the same order, rounded to nearest. It evaluates f at the same
 points and precisions, bit for bit, as the C version. This was checked by
-replaying all evaluations of 123 problems (the 101 of the benchmark, the other
-examples and 14 difficult functions) at 15, 30, 50, 100, 300 and 1000 digits
-through the C solver.
+replaying all evaluations of 141 problems (the 101 of the benchmark, the 10 other
+examples and 30 functions with flat and steep roots) at 15, 30, 50, 100, 300 and 1000 digits
+through the C solver. The exponent m of a flat or a steep root is fitted in doubles with `exp` and
+`log`, which can differ in the last bit between browsers and C libraries, so the replay used the
+values of the browser.
 As in the C version, the root gets ⌊(digits + 1)·log₂10 + ½⌋ bits, the solver
 20 more, and it stops when the bracket is not wider than
 2^(11 − working bits)·max(1, |x|).
+
+At a flat (multiple) or a steep root, f(x) ≈ c·(x − r)^m with m > 1 or m < 1, the method
+finds m from three or more bisection steps, or at a steep root from two slow interpolation
+steps, and then solves for sign(f)·|f|^(1/m), which has a simple root at the same
+point. The table shows m where it is found, e.g. *bisection → A&B, m = 3* or
+*secant (inflection) → m = 1/3*. The plots and the table always show f itself.
 
 f(x) is parsed in the page (Python-like syntax: `**` or `^`, `a if c else b`,
 comparisons, `and`/`or`/`not`) and compiled to a tree of MPFR calls. Decimal
@@ -45,8 +54,8 @@ computed once for each precision.
 From 51 digits, f has an incremental precision: it is evaluated at a lower one
 while the bracket is still wide, and the result is confirmed at the working
 precision (see
-[MPFR/README.md](../../MPFR/README.md)). The 101 problems take 3.7 s instead of
-6.5 s at 1000 digits. The median measured order is 1.87 in both cases. For a
+[MPFR/README.md](../../MPFR/README.md)). The 101 problems take 0.6 s instead of
+0.8 s at 1000 digits. The median measured order is 1.87 in both cases. For a
 single function it can differ, mostly by less than 0.05, since the residuals
 are only as accurate as needed. With
 *Fixed precision of f*, all evaluations have the working precision, which shows

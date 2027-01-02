@@ -178,6 +178,7 @@ canvas#conv { width: 100%; height: clamp(170px, 18vw, 240px); display: block; cu
     <span><svg viewBox="0 0 18 14"><line x1="9" y1="0" x2="9" y2="14" stroke="var(--brent)" stroke-width="1.5" stroke-dasharray="2 2"/></svg>candidate point</span>
     <span><svg viewBox="0 0 18 14"><rect x="2" y="3" width="14" height="8" fill="var(--ym)" opacity="0.25"/></svg>allowed step range</span>
     <span><svg viewBox="0 0 18 14"><rect x="0" y="4" width="9" height="6" fill="var(--rmodab)" opacity="0.32"/><rect x="9" y="4" width="9" height="6" fill="var(--x3)" opacity="0.32"/><line x1="0" y1="4.5" x2="18" y2="4.5" stroke="var(--muted)" stroke-width="1.2" stroke-dasharray="4 2"/><line x1="0" y1="9.5" x2="18" y2="9.5" stroke="var(--muted)" stroke-width="1.2" stroke-dasharray="4 2"/></svg>linearity band (green: switch, red: keep bisecting)</span>
+    <span><svg viewBox="0 0 18 14"><path d="M1 13 C6 7 12 7 17 1" fill="none" stroke="var(--chandr)" stroke-width="1.6" stroke-dasharray="4 3"/></svg>power fit c·(x − r)ᵐ, to detect a flat or a steep root</span>
     <span><svg viewBox="0 0 18 14"><path d="M9 1 L10.8 5.2 L15.4 5.6 L11.9 8.6 L13 13 L9 10.7 L5 13 L6.1 8.6 L2.6 5.6 L7.2 5.2 Z" fill="var(--x3)"/></svg>new point</span>
     <span><svg viewBox="0 0 18 14"><rect x="0" y="9" width="18" height="4" fill="var(--muted)"/></svg>next bracket</span>
   </div>
@@ -206,7 +207,7 @@ canvas#conv { width: 100%; height: clamp(170px, 18vw, 240px); display: block; cu
   <section class="conv">
     <h2>Convergence</h2>
     <details class="more"><summary>Solid: width of the current bracket. Dotted: |f(x3)|. Click the chart to jump to an iteration.</summary>
-      <p>The last dot of a solid line is the convergence check. Exact zeros of f are drawn at 10⁻¹⁸. Dashed verticals: ModAB switches to A&amp;B (green) or returns to bisection (red).</p></details>
+      <p>The last dot of a solid line is the convergence check. Exact zeros of f are drawn at 10⁻¹⁸, with a triangle. Dashed verticals: ModAB switches to A&amp;B (green) or returns to bisection (red). At a flat or a steep root, ModAB solves for F = sign(f)·|f|^(1/m), and its plot shows F, but here |f(x3)| is always that of f.</p></details>
     <canvas id="conv" aria-label="Convergence plot"></canvas>
   </section>
   <footer class="site-footer">
@@ -214,6 +215,9 @@ canvas#conv { width: 100%; height: clamp(170px, 18vw, 240px); display: block; cu
       <a href="https://github.com/Proektsoft-EOOD/ModAB-Root-Finding">ModAB-Root-Finding</a> repository.
       <b>Brent</b> follows <code>C#/Root/Solvers/Brent.cs</code> there, the Numerical Recipes <i>zbrent</i>
       form of Brent (1971). <b>Chandrupatla</b> is the published 1997 algorithm.
+      At a flat or a steep root, f(x) ≈ c·(x − r)<sup>m</sup> with m above or below 1, Rational ModAB finds m
+      from its bisection steps, or from interpolation steps that are slow, and solves for
+      sign(f)·|f|<sup>1/m</sup>, which is nearly straight.
       The method is described in Ganchovski, Smith, Rackauckas, Tomov and Traykov,
       <a href="https://doi.org/10.3390/a19050332"><i>Algorithms</i> 2026, 19, 332</a>.</p>
     <p>Each method keeps its own convergence test, driven by the single tolerance above.
@@ -436,6 +440,201 @@ function closingStep(x, a, b, a0, eps, threshold, s) {
   return [x, threshold];
 }
 
+// sign(y)*|y/scale|^p. The result is never 0, so it keeps its sign.
+function signedPower(y, p, logScale = 0) {
+  const t = Math.exp(p * (Math.log(Math.abs(y)) - logScale));
+  return (y < 0 ? -1 : 1) * (t < Number.MIN_VALUE ? Number.MIN_VALUE : t);
+}
+// The opposite of signedPower, with p = 1/power
+function inversePower(y, p, logScale = 0) {
+  const t = Math.exp(p * Math.log(Math.abs(y)) + logScale);
+  return (y < 0 ? -1 : 1) * (t < Number.MIN_VALUE ? Number.MIN_VALUE : t);
+}
+// To the nearest integer, ties to even, as in Python
+function roundEven(v) {
+  const r = Math.round(v);
+  return r - v === 0.5 && r % 2 !== 0 ? r - 1 : r;
+}
+// Checks if c*(x - r)^m, with any m > 0, can pass through the ends of the bracket and its midpoint y3.
+// Then, the end on the side of y3 exceeds both y3 and the opposite end.
+const canBePower = (y1, y2, y3) => (y3 > 0 ? y1 + y2 > 0 && (y1 > y3 || y2 > y3)
+                                           : y1 + y2 < 0 && (y1 < y3 || y2 < y3));
+
+// An odd exponent within 10 % of m, or a multiple of 1/2, if m is that close to it. Otherwise 0.
+// A smooth function that changes its sign has an odd m, and its inverse an odd 1/m.
+function snapExponent(m, error, margin) {
+  const odd = 2 * roundEven(0.5 * (m - 1)) + 1;
+  if (Math.abs(m - odd) <= 0.1 * margin * odd) return odd;
+  const halves = roundEven(2 * m);
+  return Math.abs(2 * m - halves) <= (error + 2e-3) * halves ? 0.5 * halves : 0;
+}
+
+const MAX_EXPONENT = 12;   // exponents above this belong to jumps, or to functions like a logarithm
+const MAX_FITS = 12;
+
+// Fits h = 1/m > 1 to (p^h + q^h)/(1 + q^h) = c: the power function then passes through both ends of
+// the bracket and the point b between them. p and q are the ordinates at the ends on the side of b
+// and on the opposite one, relative to that of b, and c is the width of the bracket relative to the
+// distance from b to the opposite end. NaN if no such h up to MAX_EXPONENT is found.
+// The equation is solved as p^h = c + (c - 1)*q^h, divided by q^h if q > 1, by Halley's method.
+function fitSteepExponent(p, q, c) {
+  if (!(p > 1 && q > 0 && c > 1 && isFinite(p) && isFinite(q) && isFinite(c))) return NAN;
+  // The left side L(h) cannot reach c. These bounds reject most steps at kinks and jumps.
+  if (q >= p) {
+    if (c >= 1 + p / q) return NAN;   // L(h) < 1 + (p/q)^h <= 1 + p/q
+  } else if (p < 2) {
+    let p4 = p * p;
+    p4 *= p4;
+    if (p4 * p4 * p4 < c) return NAN;   // L(h) <= p^h <= p^MAX_EXPONENT
+  }
+  let a, b, s, v, t;   // t = exp(-b*h)
+  if (q > 1) { a = Math.log(p / q); b = Math.log(q); s = c - 1; v = c; t = 1 / q; }
+  else { a = Math.log(p); b = -Math.log(q); s = c; v = c - 1; t = q; }
+  let h = 1;
+  for (let i = 0; i < 8; i++) {
+    const u = v * t, w = s + u;
+    if (!isFinite(w)) return NAN;
+    const d = a + b * (u / w);   // F'
+    if (d <= 0) return NAN;      // beyond the maximum
+    const g = Math.log(w) - a * h;   // -F
+    if (i === 0 && g <= 0) return NAN;   // m > 1
+    const k = b * b * (u / w) * (s / w), d2 = d * d;   // k = -F''
+    if (d2 === 0) return NAN;
+    // The step of Halley's method, at most twice that of Newton's. The next h is at most 4*h.
+    const n = d2 - 0.5 * g * k, nMin = 0.5 * d2, dh = g * d / (n > nMin ? n : nMin), h4 = 4 * h;
+    h += dh;
+    if (h4 < h) h = h4;
+    if (!(h >= 1 && h <= MAX_EXPONENT)) return NAN;
+    if (Math.abs(dh) < 0.02 * h) return h;   // the stop is heuristic
+    t = Math.exp(-b * h);
+  }
+  return NAN;
+}
+
+// Checks if the root is steep, f(x) ~ c*(x - r)^m with m < 1, by fitting this model to the
+// interpolation steps: to both ends of the bracket before the step, a and b0, and the point b inside.
+class SteepRootDetector {
+  fits = 0;       // fits made. At the limit, they stop.
+  p = 0; q = 0;   // the first step that looks steep. It is fitted only if the next one is.
+  c = 0;          // its ratio of distances and then that of the last such step. 0 if there is none.
+  h = 0;          // the last exponent fitted, 0 if none was tried, or -1 if the fits failed
+
+  reset() { this.c = this.h = 0; }
+
+  // Called after an interpolation step that is slow, although the bracket does not lag behind.
+  // Returns the exponent 1/m > 1 that makes f linear at the root, or 1 if it is not certain: the
+  // exponents of two such steps must agree. The quantities that the panel shows go to s.steep.
+  power(a, b, b0, margin, s) {
+    const info = s.steep = {};
+    if (this.fits >= MAX_FITS) { info.stopped = true; return 1; }
+    const c = (b0.x - a.x) / (b.x - a.x), g = (b0.y - a.y) / (b.y - a.y);
+    Object.assign(info, { c, g });
+    if (!(g < 0.97 * c)) {   // f does not grow less than linearly from b to b0
+      info.linear = true;
+      this.reset();
+      return 1;
+    }
+    const p = b0.y / b.y, q = -a.y / b.y;
+    let power = 1;
+    if (this.c !== 0) {   // not the first such step. Fast and closing steps between them are skipped.
+      this.fits++;
+      const h = info.h = fitSteepExponent(p, q, c);
+      if (!Number.isNaN(h)) {
+        if (this.h === 0) this.h = fitSteepExponent(this.p, this.q, this.c);
+        const error = Math.abs(h - this.h);
+        info.hb = this.h;
+        this.h = h;
+        if (error <= 0.05 * margin * h) {
+          power = snapExponent(h, error / h, margin);
+          // An exponent that repeats within 0.1 % is not rounded by more than 0.2 %
+          if (power === 0 || (error < 0.001 * h && Math.abs(power - h) > 0.002 * h)) power = h;
+          info.settled = true;
+        }
+      } else if (this.h === 0) this.h = -1;   // the next step has no exponent to agree with
+    } else {
+      info.first = true;
+      this.p = p; this.q = q;
+    }
+    this.c = c;
+    return power;
+  }
+}
+
+// Solves p^h - q^h = 2 for h = 1/m, which places the root of the power function in the bracket.
+// It takes the logarithms of p and q. A rational function of ln(q)/ln(p) replaces the iterations.
+// Its error is about 0.1 %.
+function fitExponent(lnp, lnq) {
+  const r = lnq / lnp;
+  return (1.09811 + r * (-1.562382 + r * (0.553924 + r * (-0.09719 + r * 0.03509)))) /
+    (lnp * (1 + r * (-1.752531 + r * (0.849116 + r * (-0.141262 + r * 0.050565)))));
+}
+// One step of Halley's method for ln(2 + q^h) - h*ln(p) = 0, limited to 10 times that of Newton
+function refineExponent(lnp, lnq, h) {
+  const qh = Math.exp(lnq * h), t = 2 + qh;
+  const g = Math.log(t) - lnp * h, d = lnp * t - lnq * qh, d2 = d * d, k = g * lnq * lnq * qh;
+  return h + g * t * d / (d2 - (k < 0.9 * d2 ? k : 0.9 * d2));
+}
+
+// Checks if the root is flat, f(x) ~ c*(x - r)^m, by fitting this model to the bisection steps: to
+// both ends of the bracket and its midpoint. This needs no other evaluations of f. It finds a steep
+// root too, if the bisection steps get to it first.
+class FlatRootDetector {
+  steps = 0;       // steps in a row that look flat
+  unsettled = 0;   // steps with exponents that did not settle. At the limit, the fits stop.
+  first = null;    // the first step in the row: both ends and the midpoint
+  h1 = 0; h2 = 0;  // exponents fitted to the last two steps
+
+  // The ordinates of the ends relative to that of the midpoint: p for the end on its side, q for the other
+  static ratios(ya, yb, y) { return (ya < 0) !== (y < 0) ? [yb / y, -ya / y] : [ya / y, -yb / y]; }
+
+  // Returns the exponent 1/m that makes f linear at the root, or 1 if it is not certain: the last three
+  // must settle. The quantities that the panel shows go to s.flat.
+  power(ya, yb, yb0, y, margin, s) {
+    const info = s.flat = { n: ++this.steps };
+    if (this.steps === 1) this.first = [ya, yb, y];
+    if (this.steps < 3) return 1;
+    if (this.unsettled >= 12) { info.stopped = true; return 1; }
+    const [p, q] = FlatRootDetector.ratios(ya, yb, y);
+    if (!(p > q && q > 0 && p > 1 && Number.isFinite(p))) return 1;   // out of range
+    if (this.steps === 3) {
+      this.h1 = 0;   // fitted only if the next two agree
+      this.h2 = fitExponent(Math.log(yb0 / yb), Math.log(-ya / yb));
+    }
+    const lnp = Math.log(p), lnq = Math.log(q);
+    const h = fitExponent(lnp, lnq), limit = 0.05 * margin * h, d2 = Math.abs(h - this.h2);
+    if (this.h1 === 0 && d2 <= limit) {
+      const [p1, q1] = FlatRootDetector.ratios(...this.first);
+      this.h1 = fitExponent(Math.log(p1), Math.log(q1));
+    }
+    const d1 = Math.abs(this.h2 - this.h1);
+    Object.assign(info, { p, q, h, ha: this.h1, hb: this.h2, limit });
+    this.h1 = this.h2; this.h2 = h;
+    if (!(d2 <= limit && d2 <= d1 + 3e-3 * h)) {   // not settled
+      this.unsettled++;
+      return 1;
+    }
+    info.settled = true;
+    if (!(h > 0 && h <= MAX_EXPONENT)) return 1;
+    // After each return to bisection, m must be closer to an odd number. If it is neither odd, nor
+    // a multiple of 1/2, as for x*|x|, it needs a more exact fit.
+    const isSteep = h > 1, estimate = isSteep ? h : 1 / h;
+    const m = snapExponent(estimate, d2 / h, margin);
+    if (m === 0) {
+      const refined = refineExponent(lnp, lnq, h);
+      return refined > 0 && refined <= MAX_EXPONENT ? refined : 1;
+    }
+    let power = isSteep ? m : 1 / m;
+    // Three exponents that agree within 0.3 % are not rounded by more than 1 %, as for
+    // sign(x)*|x|^3.2. Closer ones may only be biased, as at a root with different constants on
+    // its two sides.
+    if ((d1 > d2 ? d1 : d2) < 0.003 * h && Math.abs(m - estimate) > 0.01 * m) {
+      const refined = refineExponent(lnp, lnq, h);
+      if (refined > 0 && refined <= MAX_EXPONENT && Math.abs(refined - power) > 0.01 * power) power = refined;
+    }
+    return power;
+  }
+}
+
 function traceRModAB(f, x1, x2, y = 0, xtol = 1e-14, ytol = 0, maxiter = 200) {
   let n = 0;
   const F = (x) => { n++; return f(x) - y; };
@@ -455,6 +654,12 @@ function traceRModAB(f, x1, x2, y = 0, xtol = 1e-14, ytol = 0, maxiter = 200) {
   let bisection = true, weight = 1, margin = 1;   // weight of a; margin of the switching test
   let threshold = 0;                              // width that bisection would have reached, times 4
   let slowSteps = 0, fastSteps = 0;
+  // Exponent 1/m of the ordinates: less than 1 while solving for a flat root and more for a steep one.
+  // Large exponents need scaling of the ordinates, against overflow.
+  let power = 1, logScale = 0;
+  const flatRoot = new FlatRootDetector();     // finds this exponent from the bisection steps in a row
+  const steepRoot = new SteepRootDetector();   // the same for m < 1, from the slow interpolation steps
+  const transform = (g) => { [a, b, a0, b0] = [a, b, a0, b0].map((q) => ({ x: q.x, y: g(q.y) })); };
 
   for (let it = 1; it <= maxiter; it++) {
     const width = Math.abs(a.x - b.x), l = a.x < b.x ? a : b, r = l === a ? b : a;
@@ -463,7 +668,9 @@ function traceRModAB(f, x1, x2, y = 0, xtol = 1e-14, ytol = 0, maxiter = 200) {
       thrIn: threshold, slowIn: slowSteps, fastIn: fastSteps, mode: bisection ? "bisection" : "secant",
       sw: null, ym: null, m: null, fallback: false, switching: false, shrink: null, keep: null,
       xs: null, ratio: null, limits: null, xrat: null, ratClamp: false, ratNaN: false, rare: false,
-      four: false, curveSign: false, closing: null, outside: false };
+      four: false, curveSign: false, closing: null, outside: false,
+      power, logScale, flat: null, flatFound: false, wrongPower: false,
+      steep: null, steepFound: false, newPower: 1, goesOn: false };
 
     let x3 = safeMidpoint(a.x, b.x);
     s.xmid = x3;
@@ -486,14 +693,17 @@ function traceRModAB(f, x1, x2, y = 0, xtol = 1e-14, ytol = 0, maxiter = 200) {
       if (x3 === a.x || x3 === b.x) break;   // there are no numbers left inside the bracket
     }
 
-    const y3 = F(x3), ay3 = Math.abs(y3);
-    Object.assign(s, { x3, y3, nfev: n });
-    if (!(ay3 > epsy)) {
-      const conv = ay3 <= epsy;
+    const fx3 = F(x3);
+    Object.assign(s, { x3, y3: fx3, g3: fx3, nfev: n });   // g3 is the ordinate in the plot
+    if (!(Math.abs(fx3) > epsy)) {
+      const conv = Math.abs(fx3) <= epsy;
       Object.assign(s, { final: true, yconv: conv, invalid: !conv, nx1: conv ? x3 : l.x, nx2: conv ? x3 : r.x });
       steps.push(s);
       return stop(conv ? x3 : NAN, conv ? "y-converged" : "f(x3) is NaN", it);
     }
+
+    const y3 = !bisection && power !== 1 ? signedPower(fx3, power, logScale) : fx3, ay3 = Math.abs(y3);
+    s.g3 = y3;
 
     if (bisection) {
       const dy = b.y - a.y;
@@ -506,6 +716,12 @@ function traceRModAB(f, x1, x2, y = 0, xtol = 1e-14, ytol = 0, maxiter = 200) {
         s.switching = lhs < rhs;
         Object.assign(s, { ym, dy, r, k, lhs, rhs, sw: s.switching,
           bandLo: fin3 ? ym - rhs : NAN, bandHi: fin3 ? ym + rhs : NAN });
+      }
+      if (!s.switching) {
+        if (canBePower(a.y, b.y, y3)) {
+          power = flatRoot.power(a.y, b.y, b0.y, y3, margin, s);
+          s.switching = s.flatFound = power !== 1;
+        } else flatRoot.steps = 0;
       }
     }
 
@@ -523,31 +739,67 @@ function traceRModAB(f, x1, x2, y = 0, xtol = 1e-14, ytol = 0, maxiter = 200) {
     b = { x: x3, y: y3 };
     s.weightOut = weight;
 
-    if (s.switching) {
+    let switching = s.switching;
+    if (switching) {
       bisection = false;
+      flatRoot.steps = 0;
       threshold = Math.min(width, Number.MAX_VALUE);
     } else if (!bisection) {
-      // Return to bisection if the bracket lags behind, unless the residual drops 42 times for up
-      // to 7 steps, or 4 times for up to 3 steps. A closing step that lags behind always returns.
       s.thr = threshold;
-      if (Math.abs(b.x - a.x) <= threshold) slowSteps = fastSteps = 0;
-      else {
-        const yMin = Math.min(Math.abs(a.y), Math.abs(b0.y));
-        s.shrink = [ay3, yMin];
-        if (!closing) {
-          if (42 * ay3 < yMin && ++fastSteps <= 7) s.keep = "fast";
-          else if (4 * ay3 < yMin && ++slowSteps <= 3) s.keep = "slow";
-        }
-        Object.assign(s, { slowOut: slowSteps, fastOut: fastSteps });
-        if (!s.keep) {
-          s.fallback = true;
-          bisection = true;
-          weight = 1;
-          margin *= 0.5;
-          slowSteps = fastSteps = 0;
-        }
+      // The smaller residual of the bracket before this step. Its ends are now a and b0.
+      const yMin = Math.min(Math.abs(a.y), Math.abs(b0.y));
+      s.lags = !(Math.abs(b.x - a.x) <= threshold);
+      // At a steep root, the steps are slow, but the bracket does not lag behind. A lagging step is
+      // not checked: a switch there would renew the limits below and weaken the worst case.
+      if (power === 1 && 6 * ay3 > yMin && !closing && !s.lags) {
+        s.drop = yMin / ay3;
+        power = steepRoot.power(a, b, b0, margin, s);
+        switching = s.steepFound = power > 1;
       }
-      threshold *= 0.5;
+      if (switching) {
+        weight = 1;
+        slowSteps = fastSteps = 0;
+        threshold = 0.5 * Math.abs(b0.x - a.x);
+      } else {
+        // Return to bisection if the bracket lags behind, unless the residual drops 42 times for up
+        // to 7 steps, or 4 times for up to 3 steps. A closing step that lags behind always returns.
+        // The power is wrong if the transformed residual does not even halve at a flat root, or drop
+        // 8 times at a steep one. In the second case, the interpolation goes on without it, unless
+        // the bracket lags behind.
+        s.wrongPower = power !== 1 && (power < 1 ? 2 : 8) * ay3 > yMin;
+        if (!s.lags && !s.wrongPower) slowSteps = fastSteps = 0;
+        else {
+          s.shrink = [ay3, yMin];
+          if (!closing && !s.wrongPower) {
+            if (42 * ay3 < yMin && ++fastSteps <= 7) s.keep = "fast";
+            else if (4 * ay3 < yMin && ++slowSteps <= 3) s.keep = "slow";
+          }
+          Object.assign(s, { slowOut: slowSteps, fastOut: fastSteps });
+          if (!s.keep) {
+            bisection = !(power > 1 && s.wrongPower && !closing && !s.lags);
+            s.fallback = bisection;
+            s.goesOn = !bisection;
+            weight = 1;
+            margin *= 0.5;
+            slowSteps = fastSteps = 0;
+            steepRoot.reset();
+            if (power !== 1) {   // restore the ordinates
+              const e = 1 / power, ls = logScale;
+              transform((v) => inversePower(v, e, ls));
+              power = 1;
+              logScale = 0;
+            }
+          }
+        }
+        threshold *= 0.5;
+      }
+    }
+    if (switching && power !== 1) {   // transform the ordinates
+      logScale = power > 1 ? Math.log(Math.max(Math.abs(a.y), Math.abs(b.y))) : 0;
+      const e = power, ls = logScale;
+      transform((v) => signedPower(v, e, ls));
+      s.newPower = power;
+      s.newScale = Math.exp(logScale);
     }
     Object.assign(s, { nx1: Math.min(a.x, b.x), nx2: Math.max(a.x, b.x), thrOut: threshold, marginOut: margin });
     steps.push(s);
@@ -825,6 +1077,27 @@ function rationalModel(s) {
     return Q === 0 ? NaN : (z - t) / Q;
   } };
 }
+// The power function c*(x - r)^m through both ends of the bracket and its midpoint, for drawing only.
+// u is the distance of its root r from the midpoint.
+function powerModel(s, C) {
+  const { p, h } = s.flat, side = (s.f1 < 0) === (s.g3 < 0) ? -1 : 1;   // of the end with the sign of the midpoint
+  const u = 0.5 * (s.x2 - s.x1) / (Math.pow(p, h) - 1);
+  return { kind: "x", color: C.chandr, at: (x) => {
+    const d = 1 + side * (x - s.xmid) / u;   // the distance from r, in units of u
+    return s.g3 * Math.sign(d) * Math.pow(Math.abs(d), 1 / h);
+  } };
+}
+// The same through the point x3 and both ends of the bracket, fitted at a slow interpolation step.
+// d is the distance of its root r from x3.
+function steepModel(s, C) {
+  const { h } = s.steep, opp = (s.a.y < 0) === (s.g3 < 0) ? s.b : s.a;   // the end on the other side of the root
+  const d = Math.abs(s.x3 - opp.x) / (1 + Math.pow(Math.abs(opp.y / s.g3), h)), side = opp.x < s.x3 ? -1 : 1;
+  const r = s.x3 + side * d;
+  return { kind: "x", color: C.chandr, at: (x) => {
+    const t = -side * (x - r) / d;   // the distance from r, in units of d
+    return s.g3 * Math.sign(t) * Math.pow(Math.abs(t), 1 / h);
+  } };
+}
 // Inverse quadratic x = Q(y) through three points, as a function of y.
 // The inverse quadratic x = g(y) through the three points, for drawing only.
 // The Lagrange weights grow without bound as two nodes approach a common ordinate, and
@@ -856,7 +1129,7 @@ function iqiModel(P) {
 // vlines: dotted verticals with a label. pts: extra circles. band: shaded x range.
 function buildMarks(key, s, C) {
   const v = [], pts = [];
-  let band = null, lband = null, model = null, chord = null, ends = [];
+  let band = null, lband = null, model = null, model2 = null, chord = null, ends = [];
   if (key === "rmodab") {
     ends = s.a.x < s.b.x ? ["a", "b"] : ["b", "a"];
     if (s.mode === "bisection") {
@@ -867,6 +1140,7 @@ function buildMarks(key, s, C) {
         if (!Number.isNaN(s.bandLo))
           lband = [s.x1, s.x2, s.bandLo, s.bandHi, s.sw ? C.rmodab : C.x3];
       }
+      if (s.flat && s.flat.h) model = powerModel(s, C);
     } else {
       const wa = [s.a.x, s.a.y * s.weight];
       v.push([s.xs, "A&B sec", C.chandr]);
@@ -878,6 +1152,7 @@ function buildMarks(key, s, C) {
         band = [...s.limits, C.ym];
         if (s.xrat !== s.x3) v.push([s.xrat, "rational", C.ym]);
       }
+      if (s.steep && s.steep.h) model2 = steepModel(s, C);
     }
   } else if (key === "brent") {
     v.push([s.bisectX, "bisection", C.brent]);
@@ -893,7 +1168,7 @@ function buildMarks(key, s, C) {
       band = [s.a + s.tl * (s.b - s.a), s.a + (1 - s.tl) * (s.b - s.a), C.ym];
     ends = s.a <= s.b ? ["a", "b"] : ["b", "a"];
   }
-  return { v, pts, band, lband, model, chord, ends };
+  return { v, pts, band, lband, model, model2, chord, ends };
 }
 
 // ------------------------------------------------------------ panel
@@ -920,6 +1195,11 @@ function viewX(x1, x2, width) {
   return [c - 0.62 * width, c + 0.62 * width];
 }
 
+// The plotted function: f - y or, while Rational ModAB solves for a flat or a steep root,
+// sign(f - y)*|(f - y)/scale|^e, where ls is the logarithm of the scale
+const raise = (v, e, ls = 0) => (e === 1 ? v : signedPower(v, e, ls));
+const plotted = (x, e = 1, ls = 0) => raise(state.F(x) - state.Y, e, ls);
+
 // The visible range of step s: x from lo to hi and y from ymin to ymax.
 function viewOf(key, s, M, width) {
   const ph = panels[key].canvas.clientHeight - 2 * PAD;
@@ -929,14 +1209,14 @@ function viewOf(key, s, M, width) {
   // the same height, and the curve may leave the frame beyond them.
   const [from, to] = state.zoom ? [s.x1, s.x2] : [lo, hi];
   const N = 400, xs = [], ys = [];
-  for (let i = 0; i <= N; i++) { const x = from + ((to - from) * i) / N; xs.push(x); ys.push(state.F(x) - state.Y); }
+  for (let i = 0; i <= N; i++) { const x = from + ((to - from) * i) / N; xs.push(x); ys.push(plotted(x, s.power, s.logScale)); }
 
   const extra = [s.f1, s.f2, 0];
-  if (s.y3 !== null && s.y3 !== undefined) extra.push(s.y3);
+  if (s.y3 !== null && s.y3 !== undefined) extra.push(s.g3 ?? s.y3);
   if (key === "rmodab" && s.mode === "secant") extra.push(s.weight * s.a.y);
   // The dropped end point, and Brent's a and c, often sit far outside and may not stretch the y-range.
   for (const p of M.pts) if (isFinite(p[1]) && p[0] >= from && p[0] <= to) extra.push(p[1]);
-  if (!state.zoom) extra.push(state.fa, state.fb);
+  if (!state.zoom) extra.push(raise(state.fa, s.power ?? 1, s.logScale ?? 0), raise(state.fb, s.power ?? 1, s.logScale ?? 0));
   let kmin = Infinity, kmax = -Infinity;
   for (const v of extra) if (isFinite(v)) { if (v < kmin) kmin = v; if (v > kmax) kmax = v; }
   if (!(kmax > kmin)) { const d = Math.max(Math.abs(kmax), 1); kmin -= d; kmax += d; }
@@ -955,62 +1235,44 @@ function viewOf(key, s, M, width) {
   return { lo, hi, ymin, ymax };
 }
 
-// The part of the way from width w0 to width w1 that is left at time t of a zoom, from 1 (t = 0)
-// to 0 (t = 1). The width changes by a constant factor per unit of time.
-function zoomLeft(w0, w1, t) {
-  const r = w1 / w0;
-  return Math.abs(1 - r) > 1e-6 ? (Math.pow(r, t) - r) / (1 - r) : 1 - t;
-}
-// The range at time t of a zoom from range p to range q.
+// The range at time t of a zoom from range p to range q, from t = 0 to 1. The width changes by a
+// constant factor per unit of time.
 function zoomRange([p0, p1], [q0, q1], t) {
-  const left = zoomLeft(p1 - p0, q1 - q0, t);
+  const r = (q1 - q0) / (p1 - p0);
+  const left = Math.abs(1 - r) > 1e-6 ? (Math.pow(r, t) - r) / (1 - r) : 1 - t;   // the part of the way
   return [q0 + (p0 - q0) * left, q1 + (p1 - q1) * left];
-}
-// The range of y at time t of a move from step s to step q, when the ends are at x1 and x2. The ends
-// go straight from their old to their new heights in the frame, so they stay still if these are the
-// same. If f between the old and the new ends does not allow this, it is a plain zoom.
-function moveY(s, q, v0, v1, bracketAt, t) {
-  const plain = () => zoomRange([v0.ymin, v0.ymax], [v1.ymin, v1.ymax], t);
-  const ends = (u) => {
-    const [x1, x2] = bracketAt(u);
-    return [x1 === s.x1 ? s.f1 : state.F(x1) - state.Y, x2 === s.x2 ? s.f2 : state.F(x2) - state.Y];
-  };
-  const d0 = s.f2 - s.f1, d1 = q.f2 - q.f1;
-  if (!(d0 * d1 > 0)) return plain();
-  const dmin = 0.5 * Math.min(Math.abs(d0), Math.abs(d1)), dmax = 2 * Math.max(Math.abs(d0), Math.abs(d1));
-  for (let i = 1; i < 32; i++) {
-    const [f1, f2] = ends(i / 32), d = (f2 - f1) * Math.sign(d0);
-    if (!(d >= dmin && d <= dmax)) return plain();
-  }
-  const height = (f, v) => (f - v.ymin) / (v.ymax - v.ymin);
-  const h1 = height(s.f1, v0) * (1 - t) + height(q.f1, v1) * t;
-  const h2 = height(s.f2, v0) * (1 - t) + height(q.f2, v1) * t;
-  const [f1, f2] = ends(t), span = (f2 - f1) / (h2 - h1);
-  return isFinite(span) && span > 0 ? [f1 - h1 * span, f1 + (1 - h1) * span] : plain();
 }
 
 // The change from step s to the next step q, at time t from 0 to 1, while the width of the view goes
-// from w0 to w1. The bracket shrinks and the view zooms at the same time and by the same law, so the
-// ends of a bracket that sets the view stay still in the frame. Then the marks of q appear.
+// from w0 to w1. First the bracket shrinks in the view of s, then the view zooms to the new bracket,
+// and then the marks of q appear. If the exponent of the plotted function changes, it does so
+// together with the view.
 function drawTransition(key, s, q, w0, w1, t) {
   const part = (from, to) => {
     const u = Math.max(0, Math.min(1, (t - from) / (to - from)));
     return u * u * (3 - 2 * u);
   };
-  const C = colors(), move = part(0, 0.85), fade = part(0.85, 1);
+  const C = colors(), shrinkEnd = state.zoom ? 0.42 : 0.65;
+  const shrink = part(0, shrinkEnd), move = part(shrinkEnd, 0.87), fade = part(0.87, 1);
+  const v0 = viewOf(key, s, buildMarks(key, s, C), w0);
+  if (shrink < 1)
+    return drawPanel(key, s, v0, { fade: 1 - shrink, star: 1 - shrink ** 4,
+      x1: s.x1 + (q.x1 - s.x1) * shrink, x2: s.x2 + (q.x2 - s.x2) * shrink });
   const v1 = viewOf(key, q, buildMarks(key, q, C), w1);
   const ticks = state.zoom ? Math.max(0, 1 - 5 * move, fade) : 1;   // no tick labels while the view zooms
   if (move === 1) return drawPanel(key, q, v1, { fade, star: fade, ticks });
-  const v0 = viewOf(key, s, buildMarks(key, s, C), w0);
-  const bracketAt = (u) => zoomRange([s.x1, s.x2], [q.x1, q.x2], u);
-  const [x1, x2] = bracketAt(move), [lo, hi] = viewX(x1, x2, w0 * Math.pow(w1 / w0, move));
-  const [ymin, ymax] = state.zoom ? moveY(s, q, v0, v1, bracketAt, move)
-                                  : zoomRange([v0.ymin, v0.ymax], [v1.ymin, v1.ymax], move);
-  drawPanel(key, s, { lo, hi, ymin, ymax }, { fade: 1 - move, star: 1 - move ** 4, ticks, x1, x2 });
+  const [lo, hi] = zoomRange([v0.lo, v0.hi], [v1.lo, v1.hi], move);
+  const e0 = s.power ?? 1, e1 = q.power ?? 1, l0 = s.logScale ?? 0, l1 = q.logScale ?? 0;
+  // With the exponent, all heights change by constant factors per unit of time, and so do the limits
+  const between = (u, v) => Math.sign(u) * Math.pow(Math.abs(u), 1 - move) * Math.pow(Math.abs(v), move);
+  const [ymin, ymax] = e0 !== e1 ? [between(v0.ymin, v1.ymin), between(v0.ymax, v1.ymax)]
+                                 : zoomRange([v0.ymin, v0.ymax], [v1.ymin, v1.ymax], move);
+  drawPanel(key, q, { lo, hi, ymin, ymax }, { fade: 0, star: 0, ticks, power: e0 + (e1 - e0) * move, ls: l0 + (l1 - l0) * move });
 }
 
 // Draws step s in the given view. During a transition, o gives the ends of the bracket on their way
-// and the opacity of the marks (fade), of the new point (star) and of the tick labels (ticks).
+// and the opacity of the marks (fade), of the new point (star) and of the tick labels (ticks),
+// and the exponent of the plotted function (power).
 function drawPanel(key, s, view, o = {}) {
   const P = panels[key], C = colors();
   const { ctx, W, H } = prep(P.canvas);
@@ -1020,9 +1282,12 @@ function drawPanel(key, s, view, o = {}) {
   const col = C[key];
   const M = buildMarks(key, s, C);
   const { lo, hi, ymin, ymax } = view, span = ymax - ymin;
-  const { x1 = s.x1, x2 = s.x2, fade = 1, star: starFade = 1 } = o;
+  const { x1 = s.x1, x2 = s.x2, fade = 1, star: starFade = 1, power = s.power ?? 1, ls = s.logScale ?? 0 } = o;
+  // An ordinate of step s at the exponent and the scale on their way
+  const sp = s.power ?? 1, sl = s.logScale ?? 0;
+  const same = (v) => (power === sp && ls === sl ? v : Math.sign(v) * Math.exp(power * (Math.log(Math.abs(v)) / sp + sl - ls)));
   const N = Math.max(200, Math.round(pw * 1.5)), xs = [], ys = [];
-  for (let i = 0; i <= N; i++) { const x = lo + ((hi - lo) * i) / N; xs.push(x); ys.push(state.F(x) - state.Y); }
+  for (let i = 0; i <= N; i++) { const x = lo + ((hi - lo) * i) / N; xs.push(x); ys.push(plotted(x, power, ls)); }
   const X = (x) => L + ((x - lo) / (hi - lo)) * pw;
   const Yp = (v) => T + ((ymax - v) / (ymax - ymin)) * ph;
 
@@ -1111,12 +1376,12 @@ function drawPanel(key, s, view, o = {}) {
     ctx.beginPath(); ctx.moveTo(X(M.chord[0]), Yp(M.chord[1])); ctx.lineTo(X(M.chord[2]), Yp(M.chord[3])); ctx.stroke();
     ctx.setLineDash([]);
   }
-  if (!s.xconv && M.model) {
-    ctx.strokeStyle = C.ym; ctx.lineWidth = 1.5; ctx.setLineDash([5, 3]);
+  for (const model of [M.model, M.model2]) if (!s.xconv && model) {
+    ctx.strokeStyle = model.color || C.ym; ctx.lineWidth = 1.5; ctx.setLineDash([5, 3]);
     ctx.beginPath(); pen = false;
-    if (M.model.kind === "x") {
+    if (model.kind === "x") {
       for (let i = 0; i <= N; i++) {
-        const v = M.model.at(xs[i]);
+        const v = model.at(xs[i]);
         if (!isFinite(v) || v < ymin - span || v > ymax + span) { pen = false; continue; }
         const px = X(xs[i]), py = Yp(v);
         if (pen) ctx.lineTo(px, py); else { ctx.moveTo(px, py); pen = true; }
@@ -1124,7 +1389,7 @@ function drawPanel(key, s, view, o = {}) {
     } else {
       const K = 240;
       for (let i = 0; i <= K; i++) {
-        const yv = ymin + ((ymax - ymin) * i) / K, xv = M.model.at(yv);
+        const yv = ymin + ((ymax - ymin) * i) / K, xv = model.at(yv);
         if (!isFinite(xv) || xv < lo - (hi - lo) || xv > hi + (hi - lo)) { pen = false; continue; }
         const px = X(xv), py = Yp(yv);
         if (pen) ctx.lineTo(px, py); else { ctx.moveTo(px, py); pen = true; }
@@ -1149,7 +1414,7 @@ function drawPanel(key, s, view, o = {}) {
     label(ctx, lab, X(px) + 7, Yp(py) - 5, c);
   }
 
-  const endY = (x, x0, f0) => (x === x0 ? f0 : state.F(x) - state.Y);   // a moving end follows the curve
+  const endY = (x, x0, f0) => (x === x0 ? same(f0) : plotted(x, power, ls));   // a moving end follows the curve
   for (const [i, pt] of [[x1, endY(x1, s.x1, s.f1)], [x2, endY(x2, s.x2, s.f2)]].entries()) {
     const xx = pt[0], ff = pt[1];
     if (!isFinite(ff)) continue;
@@ -1164,7 +1429,7 @@ function drawPanel(key, s, view, o = {}) {
     const xx = s.a.x, yy = s.weight * s.a.y;
     if (yy !== s.a.y && isFinite(yy)) {
       ctx.strokeStyle = C.x3; ctx.lineWidth = 1.6; ctx.strokeRect(X(xx) - 5, Yp(yy) - 5, 10, 10);
-      ctx.textBaseline = "top"; label(ctx, "w·f(a)", X(xx) + 8, Yp(yy) + 3, C.x3); ctx.textBaseline = "bottom";
+      ctx.textBaseline = "top"; label(ctx, s.power !== 1 ? "w·F(a)" : "w·f(a)", X(xx) + 8, Yp(yy) + 3, C.x3); ctx.textBaseline = "bottom";
     }
   }
 
@@ -1173,9 +1438,10 @@ function drawPanel(key, s, view, o = {}) {
   } else {
     ctx.globalAlpha = starFade;
     ctx.fillStyle = C.x3; ctx.strokeStyle = C.surface; ctx.lineWidth = 1;
-    star(ctx, X(s.x3), Yp(s.y3), 9, 4); ctx.fill(); ctx.stroke();
+    const y3 = same(s.g3 ?? s.y3);
+    star(ctx, X(s.x3), Yp(y3), 9, 4); ctx.fill(); ctx.stroke();
     ctx.textBaseline = "top";
-    label(ctx, "x3, y3", X(s.x3) + 9, Yp(s.y3) + 4, C.x3);
+    label(ctx, (s.power ?? 1) !== 1 ? "x3, F(x3)" : "x3, y3", X(s.x3) + 9, Yp(y3) + 4, C.x3);
     ctx.fillStyle = col;
     const b1 = X(s.nx1), b2 = X(s.nx2);
     ctx.fillRect(Math.min(b1, b2), T + ph - 7, Math.max(Math.abs(b2 - b1), 2), 6);
@@ -1199,15 +1465,20 @@ function drawPanel(key, s, view, o = {}) {
   ctx.restore();
 }
 
+// The multiplicity m = 1/power, as text
+const multText = (power, digits) => (power > 1 && Number.isInteger(power) ? "1/" + power : fmt(1 / power, digits));
+
 function badgeText(key, s) {
   const C = colors();
   if (s.xconv) return null;
   if (key === "rmodab") {
     if (s.ym !== null)
-      return [`k = ${fmt(s.k, 4)}  ${s.sw ? "→ A&B" : "→ bisect"}`, C.ym];
+      return s.flatFound ? [`${s.newPower < 1 ? "flat" : "steep"} root, m = ${multText(s.newPower, 4)}  → A&B`, C.rmodab]
+        : [`k = ${fmt(s.k, 4)}  ${s.sw ? "→ A&B" : "→ bisect"}`, C.ym];
     if (s.mode === "bisection") return null;
-    return [s.outside ? "midpoint" : s.limits ? (s.four ? "4-point rational" : "3-point rational") : "A&B secant",
-      s.limits ? C.ym : C.chandr];
+    return [(s.outside ? "midpoint" : s.limits ? (s.four ? "4-point rational" : "3-point rational") : "A&B secant")
+      + (s.power < 1 ? ` for |f|^(1/${fmt(1 / s.power, 4)})` : s.power > 1 ? ` for |f|^${fmt(s.power, 4)}` : "")
+      + (s.steepFound ? `, steep root, m = ${multText(s.newPower, 4)}` : ""), s.limits ? C.ym : C.chandr];
   }
   if (key === "brent") {
     const t = { iqi: "inverse quadratic", secant: "secant", bisection: "bisection",
@@ -1276,7 +1547,7 @@ function drawConv() {
 
   ctx.save(); ctx.beginPath(); ctx.rect(L, T, pw, ph); ctx.clip();
   for (const s of tr.rmodab.steps) {
-    if (s.sw || s.fallback) {
+    if (s.switching || s.fallback) {
       ctx.strokeStyle = s.fallback ? C.x3 : C.rmodab; ctx.setLineDash([5, 4]); ctx.globalAlpha = 0.7;
       ctx.beginPath(); ctx.moveTo(X(s.it), T); ctx.lineTo(X(s.it), T + ph); ctx.stroke();
       ctx.setLineDash([]); ctx.globalAlpha = 1;
@@ -1293,6 +1564,10 @@ function drawConv() {
     ctx.setLineDash([]); ctx.lineWidth = 1.8;
     ctx.beginPath(); st.forEach((s, j) => (j ? ctx.lineTo : ctx.moveTo).call(ctx, X(s.it), Yp(s.width))); ctx.stroke();
     ctx.fillStyle = c;
+    for (const s of ev) if (s.y3 === 0) {   // an exact zero of f: a triangle at the bottom
+      const x = X(s.it), y = T + ph;
+      ctx.beginPath(); ctx.moveTo(x, y - 1); ctx.lineTo(x - 5, y - 9); ctx.lineTo(x + 5, y - 9); ctx.closePath(); ctx.fill();
+    }
     for (const s of st) { ctx.beginPath(); ctx.arc(X(s.it), Yp(s.width), 2.2, 0, 2 * Math.PI); ctx.fill(); }
     const cur = st[Math.min(state.i, st.length - 1)];
     ctx.beginPath(); ctx.arc(X(cur.it), Yp(cur.width), 6, 0, 2 * Math.PI); ctx.fill();
@@ -1377,23 +1652,33 @@ function readoutRModAB(P, s, res, done, fin) {
     : s.four ? "<b>4-point rational</b> step through both dropped points"
     : "<b>3-point rational</b> step through the only dropped point";
   P.mode.innerHTML = `Iteration <b>${s.it}</b>: ${kind}`;
+  const f = s.power !== 1 ? "F" : "f";   // at a flat or a steep root, the ordinates are those of F
   let h = "<dl>";
   h += row("Bracket", bracketText(s.x1, s.x2));
   h += row("Width", fmt(s.width, 4));
-  h += row("b (last point)", `${fmt(s.b.x, 10)}, f(b) = ${fmt(s.b.y, 4)}`);
-  h += row("a (opposite end)", `${fmt(s.a.x, 10)}, f(a) = ${fmt(s.a.y, 4)}`);
-  h += row("x3", `${full(s.x3)}, f(x3) = ${fmt(s.y3, 5)}`);
+  if (s.power < 1) h += row("Flat root", `<b>m = ${multText(s.power, 6)}</b>, solved for F = sign(f)·|f|<sup>1/m</sup>`);
+  if (s.power > 1) h += row("Steep root", `<b>m = ${multText(s.power, 6)}</b>, solved for F = sign(f)·|f/s|<sup>1/m</sup>, s = ${fmt(Math.exp(s.logScale), 4)}`);
+  h += row("b (last point)", `${fmt(s.b.x, 10)}, ${f}(b) = ${fmt(s.b.y, 4)}`);
+  h += row("a (opposite end)", `${fmt(s.a.x, 10)}, ${f}(a) = ${fmt(s.a.y, 4)}`);
+  h += row("x3", `${full(s.x3)}, f(x3) = ${fmt(s.y3, 5)}${s.power !== 1 ? `, F(x3) = ${fmt(s.g3, 5)}` : ""}`);
   if (s.ym !== null) {
     h += row("ym", `${fmt(s.ym, 5)} &nbsp;(dy = f(b) − f(a) = ${fmt(s.dy, 4)})`);
     h += row("Symmetry r", `1 − |ym/dy| = ${fmt(s.r, 5)}`);
     h += row("Deviation k", `<b>k = margin·r² = ${fmt(s.k, 5)}</b>${s.margin !== 1 ? `, margin = ${fmt(s.margin, 4)}` : ""}`);
     h += row("Test", `|ym − y3| = ${fmt(s.lhs, 4)} ${s.sw ? "&lt;" : "≥"} k|ym| + k|y3| = ${fmt(s.rhs, 4)}`);
     h += row("Linearity band", bandRow(s));
+    if (s.flat) {
+      const { n, h: e, ha, hb, settled, stopped } = s.flat;
+      h += row("Flat or steep root?", `the end on the side of y3 is above y3 and the other end in size, step ${n} in a row` + (e
+        ? `. The power fit gives 1/m = <b>${fmt(e, 4)}</b> after ${[ha, hb].filter((v) => v).map((v) => fmt(v, 4)).join(", ")} → ${!settled ? "not settled"
+          : s.flatFound ? `settled, m = ${multText(s.newPower, 6)}` : e > 0 && e <= MAX_EXPONENT ? "settled, a simple root" : "settled, but out of range"}`
+        : stopped ? ". No more fits after 12 that did not settle" : n < 3 ? " (three are needed for a fit)" : ". Out of range for a fit"));
+    }
   }
   if (s.mode === "secant") {
-    h += row("Weight of a", s.weight === 1 ? "w = 1" : `w = ${fmt(s.weight, 5)}, w·f(a) = ${fmt(s.weight * s.a.y, 4)}`);
+    h += row("Weight of a", s.weight === 1 ? "w = 1" : `w = ${fmt(s.weight, 5)}, w·${f}(a) = ${fmt(s.weight * s.a.y, 4)}`);
     for (const [nm, p] of [["a0", s.a0], ["b0", s.b0]])
-      h += row(`Dropped ${nm}`, isFinite(p.x) ? `${fmt(p.x, 8)}, f(${nm}) = ${fmt(p.y, 4)}` : "none yet, taken at infinity");
+      h += row(`Dropped ${nm}`, isFinite(p.x) ? `${fmt(p.x, 8)}, ${f}(${nm}) = ${fmt(p.y, 4)}` : "none yet, taken at infinity");
     h += row("A&amp;B secant", `${fmt(s.xs, 10)}${s.rare ? "" : `, a step of ${fmt(s.sec, 4)} from ${s.from}`}`);
     if (!s.rare) {
       if (s.four) h += row("Curvature", `d<sub>a</sub> = ${fmt(s.da, 4)}, d<sub>b</sub> = ${fmt(s.db, 4)} → `
@@ -1406,11 +1691,19 @@ function readoutRModAB(P, s, res, done, fin) {
   }
   if (s.switching) h += row("Threshold", `${fmt(s.thrOut, 3)}, the width before this step`);
   else if (s.mode === "secant") {
-    if (s.m !== null) h += row("A&amp;B", `m = 1 − f(x3)/f(b) = ${fmt(s.m, 5)}${s.m > 0 ? "" : " → 0.5"}, w = ${fmt(s.weightOut, 5)}`);
-    h += row("Threshold", `new width ${fmt(s.nx2 - s.nx1, 3)} ${s.shrink ? "&gt;" : "≤"} ${fmt(s.thr, 3)}, then halved to ${fmt(s.thrOut, 3)}`);
+    if (s.m !== null) h += row("A&amp;B", `${s.power !== 1 ? "" : "m = "}1 − ${f}(x3)/${f}(b) = ${fmt(s.m, 5)}${s.m > 0 ? "" : " → 0.5"}, w = ${fmt(s.weightOut, 5)}`);
+    h += row("Threshold", `new width ${fmt(s.nx2 - s.nx1, 3)} ${s.lags ? "&gt;" : "≤"} ${fmt(s.thr, 3)}, then ${s.steepFound ? "set to half the width before this step," : "halved to"} ${fmt(s.thrOut, 3)}`);
+    if (s.steep) {
+      const { c, g, h: e, hb, settled, stopped, linear, first } = s.steep;
+      h += row("Steep root?", `|f| dropped only <b>${fmt(s.drop, 4)}</b> times (less than 6), and the bracket does not lag behind` + (stopped ? `. No more fits after ${MAX_FITS}`
+        : `. From x3 to the old end on its side, the distance to the opposite end grows ${fmt(c, 4)} times and the difference of f ${fmt(g, 4)} times: ` + (linear ? "not slower than a line, so it is not steep"
+          : first ? "slower than a line. The first such step: the next one is fitted"
+          : Number.isNaN(e) ? "slower than a line, but no power with 1/m from 1 to 12 fits"
+          : `slower than a line. The power fit gives 1/m = <b>${fmt(e, 4)}</b>${hb > 0 ? ` after ${fmt(hb, 4)}` : ""} → ${settled ? `settled, m = ${multText(s.newPower, 6)}` : "not settled"}`)));
+    }
     if (s.shrink) {
       const [ay3, yMin] = s.shrink;
-      h += row("Residual test", `|f| dropped <b>${fmt(yMin / ay3, 4)}</b> times (needed: 42 for up to 7 steps, or 4 for up to 3 steps)`);
+      h += row("Residual test", `|${f}| dropped <b>${fmt(yMin / ay3, 4)}</b> times (needed: ${s.wrongPower ? `at least ${s.power < 1 ? 2 : 8} with the right m` : "42 for up to 7 steps, or 4 for up to 3 steps"})`);
     }
   }
   h += row("Evaluations", String(s.nfev));
@@ -1422,15 +1715,18 @@ function readoutRModAB(P, s, res, done, fin) {
     secant: "the point fell within eps/2 of a, so it is moved inside by the step of the secant through a and a0.",
     keep: "the point is within eps/2 of a, but it is not moved." }[s.closing]);
   if (s.sw) h += note("ok", "The curve is close to the chord at mid, so ModAB switches to A&amp;B. The next step is an interpolation.");
+  else if (s.flatFound) h += note("ok", `The root is ${s.newPower < 1 ? "flat" : "steep"}: f(x) ≈ c·(x − r)<sup>m</sup> with m = ${multText(s.newPower, 6)}. So ModAB switches to A&amp;B for F = sign(f)·|f${s.newPower < 1 ? "" : "/s"}|<sup>1/m</sup>, which is nearly straight${s.newPower < 1 ? "" : `. The scale s = ${fmt(s.newScale, 4)} is the larger ordinate of the bracket, against overflow`}. This needs no new evaluations.`);
   else if (s.ym !== null) h += note("plain", "The curve deviates from the chord, so ModAB keeps bisecting.");
-  if (s.m !== null && !s.fallback) h += note("plain", "a is retained once more, so its weight is reduced. This moves the next secant towards a.");
+  if (s.steepFound) h += note("ok", `The root is steep: f(x) ≈ c·(x − r)<sup>m</sup> with m = ${multText(s.newPower, 6)}. So ModAB goes on with A&amp;B for F = sign(f)·|f/s|<sup>1/m</sup>, which is nearly straight. The scale s = ${fmt(s.newScale, 4)} is the larger ordinate of the bracket, against overflow. The weight of a is 1 again. This needs no new evaluations.`);
+  if (s.m !== null && !s.fallback && !s.goesOn && !s.steepFound) h += note("plain", "a is retained once more, so its weight is reduced. This moves the next secant towards a.");
   if (s.keep) h += note("plain", s.keep === "fast"
     ? `The bracket lags behind bisection, but the residual dropped more than 42 times, so A&amp;B is kept (${s.fastOut} of 7 such steps).`
     : `The bracket lags behind bisection, but the residual dropped more than 4 times, so A&amp;B is kept (${s.slowOut} of 3 such steps).`);
-  if (s.fallback) h += note("warn", "The bracket lags behind bisection"
-    + (s.closing ? " after a closing step" : 4 * s.shrink[0] < s.shrink[1] ? " and the steps with a fast drop of the residual are used up"
+  if (s.goesOn) h += note("warn", `The transformed residual did not drop 8 times, so the power 1/m is wrong. ModAB goes on with A&amp;B for f, with the weight of a set to 1. The margin of the switching test is halved to ${fmt(s.marginOut, 4)}.`);
+  if (s.fallback) h += note("warn", (s.wrongPower ? `The transformed residual did not ${s.power < 1 ? "even halve" : "drop 8 times"}, so the power 1/m is wrong${s.lags ? ", and the bracket lags behind bisection" : ""}` : "The bracket lags behind bisection")
+    + (s.wrongPower ? "" : s.closing ? " after a closing step" : 4 * s.shrink[0] < s.shrink[1] ? " and the steps with a fast drop of the residual are used up"
       : " and the residual did not drop enough")
-    + `, so ModAB returns to bisection. The margin of the switching test is halved to ${fmt(s.marginOut, 4)}.`);
+    + `, so ModAB returns to bisection. The margin of the switching test is halved to ${fmt(s.marginOut, 4)}.${s.power !== 1 ? " The ordinates are those of f again." : ""}`);
   if (done) h += fin();
   P.readout.innerHTML = h;
 }
@@ -1507,9 +1803,9 @@ function drawStep(k) {
   else drawPanel(k, s, viewOf(k, s, buildMarks(k, s, colors()), viewWidth(k, i)));
 }
 
-// Animates the last move forward by one step, for up to half of the time of a step.
+// Animates the last move forward by one step, for up to two thirds of the time of a step.
 function animate() {
-  const anim = state.anim = { t: 0 }, t0 = performance.now(), time = Math.min(0.5 * state.speed, 1500);
+  const anim = state.anim = { t: 0 }, t0 = performance.now(), time = Math.min(state.speed / 1.5, 2000);
   const tick = (now) => {
     if (state.anim !== anim) return;   // replaced by a later move
     anim.t = Math.max(0, (now - t0) / time);

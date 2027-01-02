@@ -25,9 +25,9 @@ print(f"Root: {root}")  # Should be approximately sqrt(2) ≈ 1.414
 
 ## Algorithm
 
-`modAB_root(f, x1, x2, y=0.0, xtol=1e-14, ytol=0.0, maxiter=200)` finds the root of `f(x) = y` with the rational modified Anderson-Björck method (RModAB). It is a port of the reference implementation in `C#/Root/Solvers/RModAB.cs`, and evaluates `f` at exactly the same points as `Python/Native/ModAB.py`.
+`modAB_root(f, x1, x2, y=0.0, xtol=1e-14, ytol=0.0, maxiter=200)` finds the root of `f(x) = y` with the rational modified Anderson-Björck method (RModAB). It is a port of the reference implementation in `C#/Root/Solvers/RModAB.cs`, and evaluates `f` at the same points as [C/src/ModAB.c](../C/src/ModAB.c) for the same tolerance. By default, the two tolerances differ: here it is `xtol·max(1, |x|)`, and `aTol + rTol·|x|` in C and C#.
 
-The method starts with bisection and switches to a rational interpolation through four points when the function is close enough to linear. Its order of convergence is typically 1.870 per evaluation. The full description is in the [main README](../README.md#-how-it-works).
+The method starts with bisection and switches to a rational interpolation through four points when the function is close enough to linear. Its order of convergence is typically 1.870 per evaluation. At [flat (multiple) roots](../README.md#flat-roots), it finds the multiplicity `m` during bisection and interpolates `|f|^(1/m)`, whose root is simple. It does the same at [steep roots](../README.md#steep-roots), where `m < 1`, which it finds from its slow interpolation steps. The full description is in the [main README](../README.md#-how-it-works).
 
 ## Optimizations Applied
 
@@ -45,11 +45,13 @@ Total for the 101 problems of [RootBenchmark.py](RootBenchmark.py), 200 iteratio
 
 | | cybrentq | pymodab | **cymodab** |
 |---|---:|---:|---:|
-| Evaluations | 2811 | 1840 | **1844** |
-| Time, ms | 114.5 | 84.2 | **75.1** |
-| Factor | 1.52x | 1.12x | **1.00x** |
+| Evaluations | 2811 | 1257 | **1259** |
+| Time, ms | 108.4 | 49.9 | **49.9** |
+| Factor | 2.17x | 1.00x | **1.00x** |
 
-The details are in [BenchmarkResults.md](BenchmarkResults.md). Most of the time is spent in calling `f`: for `math.sin` with 8 evaluations, 430 of 605 ns, although it is a builtin. So, there is little left to gain in the solver itself.
+pymodab 1.2.9 is the same solver. Its tolerance is `atol + rtol·|x|` instead of `xtol·max(1, |x|)`, and its difference in evaluations comes from there (f23 and f52). The details are in [BenchmarkResults.md](BenchmarkResults.md).
+
+Most of the time is spent in calling `f`: for `math.sin` with 8 evaluations, 430 of 605 ns, although it is a builtin. So, there is little left to gain in the solver itself.
 
 ## Annotation
 

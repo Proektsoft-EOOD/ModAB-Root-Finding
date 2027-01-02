@@ -1,8 +1,8 @@
 ## Rational ModAB for mpmath
 
-This is a port of the rational Modified Anderson-Björck method (RModAB, `C#/Root/Solvers/RModAB.cs`) for [mpmath](https://mpmath.org/) and [gmpy2](https://gmpy2.readthedocs.io/). It is also available in [pymodab](../PyModAB) as `find_root_mp`. mpmath itself has no ModAB solver.
+This is a port of the rational Modified Anderson-Björck method (RModAB, `C#/Root/Solvers/RModAB.cs`) for [mpmath](https://mpmath.org/) and [gmpy2](https://gmpy2.readthedocs.io/). It is also available in [pymodab](../PyModAB) as `find_root_mp`. Mpmath itself does not include a ModAB solver.
 
-The method starts with bisection and switches to a rational interpolation through four points when the function is close enough to linear. Its order of convergence is typically 1.870 per evaluation, so the number of evaluations at a simple root grows with the logarithm of the number of digits. At flat roots it works as bisection. See [How it works](../../README.md#-how-it-works) in the main README.
+The method starts with bisection and switches to a rational interpolation through four points when the function is close enough to linear. Its order of convergence is typically 1.870 per evaluation, so the number of evaluations at a simple root grows with the logarithm of the number of digits. At a [flat (multiple) root](../../README.md#flat-roots), it finds the multiplicity m from its bisection steps, and solves for `sign(f)·|f|^(1/m)`, which has a simple root. It does the same at a [steep root](../../README.md#steep-roots), where `m < 1`, which it finds from its slow interpolation steps. See [How it works](../../README.md#-how-it-works) in the main README.
 
 It needs fewer function evaluations than all the bracketing solvers of mpmath, at 30 to 1000 digits. Like Bisection and Brent, and unlike Illinois, Pegasus, Anderson and Ridder, it finds every root of the 101 test problems to the full tolerance.
 
@@ -60,16 +60,16 @@ How much it gives depends on how much of the time is spent in the arithmetic of 
 
 | f | Library | 60 digits | 100 digits | 300 digits | 1000 digits |
 |---|---|---:|---:|---:|---:|
-| `cos(x) - x` | mpmath | +6 % | +7 % | +1 % | -35 % |
-| `gamma(x) - 3` | mpmath | +7 % | +6 % | -25 % | -50 % |
-| `hyp2f1(1/3, 2, 3, x) - 1.2` | mpmath | -10 % | -23 % | -53 % | -69 % |
-| `zeta(x) - 2` | mpmath | -22 % | -47 % | -61 % | -67 % |
-| `cos(x) - x` | gmpy2 | +16 % | +16 % | -8 % | -40 % |
-| `gamma(x) - 3` | gmpy2 | +2 % | -14 % | -41 % | -63 % |
-| `erf(x) - 0.5` | gmpy2 | +4 % | -13 % | -45 % | -65 % |
-| `zeta(x) - 2` | gmpy2 | -32 % | -55 % | -63 % | -67 % |
+| `cos(x) - x` | mpmath | +4 % | +6 % | 0 % | -33 % |
+| `gamma(x) - 3` | mpmath | +7 % | +7 % | -24 % | -51 % |
+| `hyp2f1(1/3, 2, 3, x) - 1.2` | mpmath | -10 % | -23 % | -54 % | -68 % |
+| `zeta(x) - 2` | mpmath | -24 % | -50 % | -61 % | -65 % |
+| `cos(x) - x` | gmpy2 | +15 % | +15 % | -7 % | -38 % |
+| `gamma(x) - 3` | gmpy2 | +2 % | -13 % | -41 % | -59 % |
+| `erf(x) - 0.5` | gmpy2 | +5 % | -12 % | -43 % | -65 % |
+| `zeta(x) - 2` | gmpy2 | -32 % | -55 % | -67 % | -67 % |
 
-It saves most for functions that take long, and costs up to about 0.05 ms per root for simple ones. On all 101 test problems, with simple functions, it starts to pay at about 480 digits on gmpy2 and 650 on mpmath, and takes up to 23 % more time below that. `find_root_mp(..., vary_prec=False)` turns it off, or `vary_prec = False` in a subclass of `ModAB`. Use this also if `f` has a fixed precision of its own, or keeps values between the calls. All results: [Compare-precision.md](results/Compare-precision.md).
+It saves most for functions that take long, and costs up to about 0.05 ms per root for simple ones. On all 101 test problems, with simple functions, it takes up to 23 % more time at 60–300 digits, and about the same at 1000. `find_root_mp(..., vary_prec=False)` turns it off, or `vary_prec = False` in a subclass of `ModAB`. Use this also if `f` has a fixed precision of its own, or keeps values between the calls. All results: [Compare-precision.md](results/Compare-precision.md).
 
 ### ⏱ Benchmark results
 
@@ -87,63 +87,63 @@ Every solver is driven as `findroot` drives it, with the same step cap for all (
 
 #### Evaluations on the problems all solvers solve (number of problems in brackets)
 
-| Digits | bisect | illinois | pegasus | anderson | ridder | brent | <mark>**RModAB**</mark> |
+| Digits | bisect | illinois | pegasus | anderson | ridder | brent | **RModAB** |
 |---:|---:|---:|---:|---:|---:|---:|---:|
-| 30 (76) | 8681 | 2591 | 2492 | 2662 | 2392 | 2686 | <mark>**1568**</mark> |
-| 100 (78) | 26856 | 5754 | 5698 | 5794 | 6020 | 6188 | <mark>**3401**</mark> |
-| 300 (78) | 77984 | 14466 | 14409 | 14516 | 12938 | 17651 | <mark>**8217**</mark> |
-| 1000 (77) | 253668 | 44600 | 44817 | 45321 | 38904 | 59620 | <mark>**27017**</mark> |
+| 30 (76) | 8681 | 2591 | 2492 | 2662 | 2392 | 2686 | **1454** |
+| 100 (78) | 26856 | 5754 | 5698 | 5794 | 6020 | 6188 | **3054** |
+| 300 (78) | 77984 | 14466 | 14409 | 14516 | 12938 | 17651 | **7206** |
+| 1000 (77) | 253668 | 44600 | 44817 | 45321 | 38904 | 59620 | **23685** |
 
 #### Evaluations relative to RModAB, on the problems all solvers solve
 
-| Digits | bisect | illinois | pegasus | anderson | ridder | brent | <mark>**RModAB**</mark> |
+| Digits | bisect | illinois | pegasus | anderson | ridder | brent | **RModAB** |
 |---:|---:|---:|---:|---:|---:|---:|---:|
-| 30 | 5.54x | 1.65x | 1.59x | 1.70x | 1.53x | 1.71x | <mark>**1.00x**</mark> |
-| 100 | 7.90x | 1.69x | 1.68x | 1.70x | 1.77x | 1.82x | <mark>**1.00x**</mark> |
-| 300 | 9.49x | 1.76x | 1.75x | 1.77x | 1.57x | 2.15x | <mark>**1.00x**</mark> |
-| 1000 | 9.39x | 1.65x | 1.66x | 1.68x | 1.44x | 2.21x | <mark>**1.00x**</mark> |
+| 30 | 5.97x | 1.78x | 1.71x | 1.83x | 1.65x | 1.85x | **1.00x** |
+| 100 | 8.79x | 1.88x | 1.87x | 1.90x | 1.97x | 2.03x | **1.00x** |
+| 300 | 10.82x | 2.01x | 2.00x | 2.01x | 1.80x | 2.45x | **1.00x** |
+| 1000 | 10.71x | 1.88x | 1.89x | 1.91x | 1.64x | 2.52x | **1.00x** |
 
 #### Failed problems, of 101 (f does not change sign within 4·tol of the returned root)
 
-| Digits | bisect | illinois | pegasus | anderson | ridder | brent | <mark>**RModAB**</mark> |
+| Digits | bisect | illinois | pegasus | anderson | ridder | brent | **RModAB** |
 |---:|---:|---:|---:|---:|---:|---:|---:|
-| 30 | 0 | 17 | 16 | 23 | 17 | 0 | <mark>**0**</mark> |
-| 100 | 0 | 16 | 16 | 23 | 15 | 0 | <mark>**0**</mark> |
-| 300 | 0 | 18 | 16 | 23 | 14 | 0 | <mark>**0**</mark> |
-| 1000 | 0 | 16 | 16 | 23 | 16 | 0 | <mark>**0**</mark> |
+| 30 | 0 | 17 | 16 | 23 | 17 | 0 | **0** |
+| 100 | 0 | 16 | 16 | 23 | 15 | 0 | **0** |
+| 300 | 0 | 18 | 16 | 23 | 14 | 0 | **0** |
+| 1000 | 0 | 16 | 16 | 23 | 16 | 0 | **0** |
 
 #### Time, s, on the problems all solvers solve (number of problems in brackets)
 
-| Digits | bisect | illinois | pegasus | anderson | ridder | brent | <mark>**RModAB**</mark> | RModAB, gmpy2 |
+| Digits | bisect | illinois | pegasus | anderson | ridder | brent | **RModAB** | RModAB, gmpy2 |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 30 (76) | 0.241 | 0.089 | 0.083 | 0.099 | 0.080 | 0.141 | <mark>**0.065**</mark> | 0.015 |
-| 100 (78) | 0.814 | 0.214 | 0.209 | 0.242 | 0.219 | 0.362 | <mark>**0.169**</mark> | 0.044 |
-| 300 (78) | 2.970 | 0.591 | 0.569 | 0.627 | 0.503 | 1.140 | <mark>**0.382**</mark> | 0.116 |
-| 1000 (77) | 28.359 | 2.961 | 3.236 | 3.363 | 3.301 | 7.486 | <mark>**1.626**</mark> | 0.871 |
+| 30 (76) | 0.231 | 0.086 | 0.082 | 0.093 | 0.074 | 0.141 | **0.067** | 0.018 |
+| 100 (78) | 0.798 | 0.207 | 0.199 | 0.220 | 0.206 | 0.359 | **0.158** | 0.048 |
+| 300 (78) | 2.801 | 0.586 | 0.664 | 0.660 | 0.526 | 1.096 | **0.340** | 0.107 |
+| 1000 (77) | 23.765 | 2.738 | 3.014 | 3.247 | 2.942 | 7.264 | **1.201** | 0.551 |
 
 #### Time relative to RModAB, on the problems all solvers solve
 
-| Digits | bisect | illinois | pegasus | anderson | ridder | brent | <mark>**RModAB**</mark> | RModAB, gmpy2 |
+| Digits | bisect | illinois | pegasus | anderson | ridder | brent | **RModAB** | RModAB, gmpy2 |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 30 | 3.71x | 1.37x | 1.28x | 1.52x | 1.23x | 2.17x | <mark>**1.00x**</mark> | 0.23x |
-| 100 | 4.82x | 1.27x | 1.24x | 1.43x | 1.30x | 2.14x | <mark>**1.00x**</mark> | 0.26x |
-| 300 | 7.77x | 1.55x | 1.49x | 1.64x | 1.32x | 2.98x | <mark>**1.00x**</mark> | 0.30x |
-| 1000 | 17.44x | 1.82x | 1.99x | 2.07x | 2.03x | 4.60x | <mark>**1.00x**</mark> | 0.54x |
+| 30 | 3.45x | 1.28x | 1.22x | 1.39x | 1.10x | 2.10x | **1.00x** | 0.27x |
+| 100 | 5.05x | 1.31x | 1.26x | 1.39x | 1.30x | 2.27x | **1.00x** | 0.30x |
+| 300 | 8.24x | 1.72x | 1.95x | 1.94x | 1.55x | 3.22x | **1.00x** | 0.31x |
+| 1000 | 19.79x | 2.28x | 2.51x | 2.70x | 2.45x | 6.05x | **1.00x** | 0.46x |
 
 #### Time, s, all 101 problems
 
-| Digits | bisect | illinois | pegasus | anderson | ridder | brent | <mark>**RModAB**</mark> | RModAB, gmpy2 |
+| Digits | bisect | illinois | pegasus | anderson | ridder | brent | **RModAB** | RModAB, gmpy2 |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 30 | 0.307 | 0.163 | 0.176 | 0.392 | 0.116 | 0.332 | <mark>**0.113**</mark> | 0.027 |
-| 100 | 0.997 | 0.400 | 0.473 | 0.949 | 0.320 | 0.965 | <mark>**0.322**</mark> | 0.086 |
-| 300 | 3.515 | 1.130 | 1.388 | 2.489 | 0.833 | 3.230 | <mark>**0.845**</mark> | 0.264 |
-| 1000 | 32.054 | 6.283 | 8.668 | 13.917 | 5.824 | 19.096 | <mark>**4.387**</mark> | 2.347 |
+| 30 | 0.294 | 0.157 | 0.176 | 0.377 | 0.109 | 0.322 | **0.086** | 0.025 |
+| 100 | 0.968 | 0.399 | 0.453 | 0.885 | 0.306 | 0.940 | **0.195** | 0.059 |
+| 300 | 3.324 | 1.233 | 1.573 | 2.501 | 0.844 | 2.952 | **0.396** | 0.129 |
+| 1000 | 27.066 | 5.761 | 8.271 | 13.258 | 5.017 | 18.523 | **1.380** | 0.642 |
 
 All solvers run on the numbers of mpmath. *RModAB, gmpy2* is RModAB on the numbers of gmpy2 (`ctx=gmpy2`), with the same evaluations, so what it gains over RModAB comes from the library. All times include the evaluations of f. The last table includes the failed runs, which return an unconverged root and usually stop early, so it favours Illinois, Pegasus, Anderson and Ridder: use the two tables above it to compare the solvers.
 
-RModAB is timed through `find_root_mp`. As a solver of `findroot`, driven like the others, the `ModAB` class takes the same steps in a little more time: 0.074 s at 30 digits, 0.189 s at 100 digits, 0.433 s at 300 digits and 1.861 s at 1000 digits on the problems all solvers solve.
+RModAB is timed through `find_root_mp`. As a solver of `findroot`, driven like the others, the `ModAB` class takes the same steps in a little more time: 0.075 s at 30 digits, 0.174 s at 100 digits, 0.387 s at 300 digits and 1.365 s at 1000 digits on the problems all solvers solve.
 
-RModAB evaluates `f` at an incremental precision from 51 digits up, and the other solvers always at the working precision. On these simple functions this makes RModAB faster only at 1000 digits.
+RModAB evaluates `f` at an incremental precision from 51 digits up, and the other solvers always at the working precision. On these simple functions this does not make RModAB faster.
 
 #### gmpy2 instead of mpmath (`ctx=gmpy2`)
 
@@ -151,19 +151,19 @@ RModAB evaluates `f` at an incremental precision from 51 digits up, and the othe
 
 | Digits | Evals mpmath | Evals gmpy2 | Same | mpmath, s | gmpy2, s | Ratio |
 |---:|---:|---:|---:|---:|---:|---:|
-| 15 | 2212 | 2212 | 101 of 101 | 0.0784 | 0.0213 | 3.7 |
-| 30 | 3285 | 3285 | 101 of 101 | 0.1203 | 0.0272 | 4.4 |
-| 100 | 8045 | 8045 | 101 of 101 | 0.3177 | 0.0828 | 3.8 |
-| 300 | 21199 | 21199 | 101 of 101 | 0.8491 | 0.2559 | 3.3 |
-| 1000 | 69191 | 69191 | 101 of 101 | 4.7192 | 2.5294 | 1.9 |
+| 15 | 1418 | 1418 | 101 of 101 | 0.0645 | 0.0178 | 3.6 |
+| 30 | 1850 | 1850 | 101 of 101 | 0.0826 | 0.0237 | 3.5 |
+| 100 | 3726 | 3726 | 101 of 101 | 0.1833 | 0.0545 | 3.4 |
+| 300 | 8562 | 8562 | 101 of 101 | 0.3802 | 0.1246 | 3.1 |
+| 1000 | 27412 | 27412 | 101 of 101 | 1.2858 | 0.6001 | 2.1 |
 
 #### Basic ModAB
 
-RModAB takes 3–6 % fewer evaluations than the basic ModAB on all problems, and 8–13 % fewer on those with superlinear convergence. Details: [Benchmark-old-vs-new.md](results/Benchmark-old-vs-new.md).
+RModAB takes 47–62 % fewer evaluations than the basic ModAB on all problems, mostly because of the flat and steep roots, and 19–39 % fewer on those with superlinear convergence. Details: [Benchmark-old-vs-new.md](results/Benchmark-old-vs-new.md).
 
 #### Notes:
 
-Last Run on: 26.12.2026  
+Last Run on: 31.12.2026  
 Intel(R) Core(TM) i7-1065G7 CPU @ 1.30GHz  
 Windows 11  
 Python Version: 3.14.11  
@@ -177,7 +177,7 @@ Detailed results: [Benchmark-all-solvers.md](results/Benchmark-all-solvers.md), 
 
 ### 🔧 The port
 
-[modab_rational.py](code/modab_rational.py) is a port of [MPFR/src/modab_mpfr.c](../../MPFR/src/modab_mpfr.c), with the same functions, operations and roundings, so it evaluates `f` at the same points and precisions. The algorithm is that of `RModAB.cs`; the changes for arbitrary precision are described in [MPFR/README.md](../../MPFR/README.md).
+[modab_rational.py](code/modab_rational.py) is a port of [MPFR/src/modab_mpfr.c](../../MPFR/src/modab_mpfr.c), with the same functions, operations and roundings, so it evaluates `f` at the same points and precisions. The algorithm is that of `RModAB.cs`; the changes for arbitrary precision, also in the steps for flat and steep roots, are described in [MPFR/README.md](../../MPFR/README.md).
 
 The solver is written once, as a generator over a small set of operations (add, mul, compare, ...), which exist for three kinds of numbers:
 
@@ -189,11 +189,11 @@ The solver is written once, as a generator over a small set of operations (add, 
 
 `find_root_mp` and the `ModAB` class run the same generator.
 
-**Checks.** The roots and evaluation counts of the 101 problems are the same as in C at 15, 30, 50, 100, 300 and 1000 digits, to the last bit. The only exception is f78 at 1000 digits, on both libraries: it calls `float(x)` near 2^-1074, where the C test functions round twice, as mpmath 1.4 does, but gmpy2 and the development version of mpmath once. Besides, the evaluations of 3,703 runs (these problems and 60 random functions, on both libraries, with fixed and with incremental precision) were replayed through the C solver: every point, precision and root is the same. In doubles (mpmath's `fp` context) it takes the same steps as the C# version ([Compare-with-CSharp.md](results/Compare-with-CSharp.md)).
+**Checks.** The roots and evaluation counts of the 101 problems are the same as in C at 15, 30, 50, 100, 300 and 1000 digits, to the last bit. The only exception is f78 at 1000 digits, on both libraries: it calls `float(x)` near 2^-1074, where the C test functions round twice, as mpmath 1.4 does, but gmpy2 and the development version of mpmath once. Besides, the evaluations of 10,160 runs (random functions, half of them with flat or steep roots, on both libraries, at 15 to 1000 digits) were replayed through the C solver: every point, precision and root is the same. In doubles (mpmath's `fp` context) it gives the same roots with the same numbers of evaluations as the Python port of the C# version on 17 of 18 functions ([Compare-with-CSharp.md](results/Compare-with-CSharp.md)). The other one has a steep root, where the rules of the step are different in multiple precision: it takes 10 evaluations here and 6 in that port.
 
 In Python, x/0 raises `ZeroDivisionError` for mpmath numbers, instead of giving infinity as in C, so the divisors that can be zero are checked first.
 
-In the `fp` context, the solver has none of the safeguards of the C# version against overflow and underflow. For doubles, use `find_root` of pymodab.
+In the `fp` context, the solver has only one of the safeguards of the C# version against overflow and underflow: at a steep root, the ordinates are scaled before the power is taken. For doubles, use `find_root` of pymodab.
 
 A zero residual ends the search, and a NaN residual raises `ValueError`. The step limit is `max(200, 2·prec + mag(b − a))`, enough for bisection alone at any precision.
 

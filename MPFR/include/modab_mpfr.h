@@ -10,7 +10,8 @@
  * more, f is evaluated at a lower precision while the bracket is still wide,
  * and the result is confirmed at the working precision. Below that, f always
  * has the working precision; with 53 bits and the same tolerance, it is
- * evaluated at the same points as in the C version.
+ * evaluated at the same points as in the C version, except at flat (multiple) and
+ * steep roots, where the exponent of f is found more exactly here.
  *
  *     Ganchovski, N.; Smith, O.; Rackauckas, C.; Tomov, L.; Traykov, A.
  *     Improvements to the Modified Anderson-Bjorck (modAB) Root-Finding
@@ -54,6 +55,7 @@ enum {
  *
  *   root        receives the root, rounded to its own precision. The working
  *               precision is mpfr_get_prec(root) + MODAB_MPFR_GUARD_BITS.
+ *               It can be the same variable as a or b.
  *   f, data     the function and a pointer passed to it.
  *   a, b        the bracket, in any order; rounded to the working precision.
  *   tol         the search stops when the bracket is not wider than

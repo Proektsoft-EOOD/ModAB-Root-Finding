@@ -18,7 +18,7 @@
             out ReturnCode returnCode,
             double aTol = 1e-14, double rTol = 1e-14)
         {
-            if (!Initialize(f, x1, x2, aTol, rTol, out Node p1, out Node p2, out var F))
+            if (!Initialize(f, x1, x2, aTol, rTol, out Node p1, out Node p2))
             {
                 returnCode = ReturnCode.Invalid;
                 return double.NaN;
@@ -40,7 +40,7 @@
                 Node p3;
                 if (bisection)
                 {
-                    p3 = new Node(x3, F);
+                    p3 = new Node(x3, f);
                     var ym = 0.5 * y1 + 0.5 * y2;
                     var r = 1 - Math.Abs(ym / (y2 - y1)); // Symmetry factor
                     var k = r * r; // Deviation factor - quadratic
@@ -61,7 +61,7 @@
                     else if (x3 >= p2.X)
                         p3 = new(p2.X, y2); //Uses the actual value f2 instead of the one with AB corrections p2.Y
                     else
-                        p3 = new Node(x3, F); // Evaluate only if not clamped
+                        p3 = new Node(x3, f); // Evaluate only if not clamped
 
                     threshold *= 0.5;
                 }

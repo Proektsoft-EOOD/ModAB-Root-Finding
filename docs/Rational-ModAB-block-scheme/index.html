@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rational ModAB — interactive block scheme</title>
-<meta name="description" content="Interactive block scheme of the Rational ModAB (RModAB) bracketing root-finding algorithm. Six blocks unfold into detailed flowcharts of the C# implementation.">
+<meta name="description" content="Interactive block scheme of the Rational ModAB (RModAB) bracketing root-finding algorithm. Seven blocks unfold into detailed flowcharts of the C# implementation.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Rational ModAB — interactive block scheme">
-<meta property="og:description" content="Interactive block scheme of the Rational ModAB (RModAB) bracketing root-finding algorithm. Six blocks unfold into detailed flowcharts of the C# implementation.">
+<meta property="og:description" content="Interactive block scheme of the Rational ModAB (RModAB) bracketing root-finding algorithm. Seven blocks unfold into detailed flowcharts of the C# implementation.">
 <meta property="og:image" content="og-image.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -160,13 +160,73 @@ const EVAL = {entry:'v_y', exits:{e:'v_d', s:'v_n'}, nodes:[
   n('v_r','ret',2,1,['return NaN','(Invalid)'],'ret')],
  edges:[e('v_y','s','v_d','n'), e('v_d','s','v_n','n','no'), e('v_n','e','v_r','w','yes')]};
 
+const FIT = {entry:'t_1', exits:{s:'t_3'}, nodes:[
+  n('t_1','proc',0,0,['r = ln q / ln p'],'bis'),
+  n('t_2','proc',1,0,['h = (1.09811 − 1.562382·r + 0.553924·r^2 − 0.09719·r^3 + 0.03509·r^4) /','[ln p·(1 − 1.752531·r + 0.849116·r^2 − 0.141262·r^3 + 0.050565·r^4)]','(solves p^h − q^h = 2 to about 0.1 %)'],'bis'),
+  n('t_3','proc',2,0,['h_1, h_2:  the exponents of the two steps before,','fitted in the same way'],'bis')],
+ edges:[e('t_1','s','t_2','n'), e('t_2','s','t_3','n')]};
+
+// More exact fit: one step of Halley's method. p is the prefix of the ids, since it is used twice.
+const refine = p => ({entry:p + '1', exits:{s:p + '3'}, nodes:[
+  n(p + '1','proc',0,0,['t = 2 + q^h,    g = ln t − h·ln p','d = t·ln p − q^h·ln q'],'bis'),
+  n(p + '2','proc',1,0,['k = min(g·q^h·(ln q)^2, 0.9·d^2)'],'bis'),
+  n(p + '3','proc',2,0,['h_r = h + g·t·d / (d^2 − k)','(Halley’s method for ln(2 + q^h) − h·ln p = 0)'],'bis')],
+ edges:[e(p + '1','s',p + '2','n'), e(p + '2','s',p + '3','n')]});
+
+// The round number m_s close to m, for the flat and for the steep root detector
+const snap = (p, m, error, cat) => ({entry:p + '1', exits:{s:p + 'j'}, nodes:[
+  n(p + '1','proc',0,0,['odd = the odd number closest to ' + m,'halves = the integer closest to 2·' + m],cat),
+  n(p + '2','dec',1,0,['|' + m + ' − odd| ≤ 0.1·margin·odd ?'],cat),
+  n(p + 'o','proc',1,2,['m_s = odd'],cat),
+  n(p + '3','dec',2,0,['|2·' + m + ' − halves| ≤','(' + error + ' + 0.002)·halves ?'],cat),
+  n(p + 'h','proc',2,1,['m_s = halves/2'],cat),
+  n(p + 'z','proc',3,0,['m_s = 0','(no round number is close)'],cat),
+  n(p + 'j','join',4,0,[])],
+ edges:[e(p + '1','s',p + '2','n'), e(p + '2','e',p + 'o','w','yes'), e(p + '2','s',p + '3','n','no'),
+  e(p + '3','e',p + 'h','w','yes'), e(p + '3','s',p + 'z','n','no'),
+  e(p + 'z','s',p + 'j','n'), e(p + 'h','s',p + 'j','n'), e(p + 'o','s',p + 'j','n')]});
+
+const DETECT = {entry:'d_1', exits:{s:'d_j'}, nodes:[
+  n('d_1','proc',0,0,['steps = steps + 1','(bisection steps in a row that can be a power)'],'bis'),
+  n('d_2','dec',1,0,['steps ≥ 3  and','unsettled < 12 ?'],'bis'),
+  n('d_3','proc',2,0,['p = y_{same} / y,    q = −y_{opposite} / y','(the ends of the bracket on the side of y','and on the opposite side)'],'bis'),
+  n('d_4','dec',3,0,['p > q > 0,  p > 1','and p is finite ?'],'bis'),
+  blk('d_5','proc',4,0,'bis','Fit of the exponent',['f(x) = c·(x − r)^m through the ends and the','midpoint:  p^h − q^h = 2,  where h = 1/m'],FIT),
+  n('d_6','dec',5,0,['Have the last three exponents settled ?','|h − h_2| ≤ 0.05·margin·h  and','|h − h_2| ≤ |h_2 − h_1| + 0.003·h'],'bis'),
+  n('d_u','proc',5,1,['unsettled =','unsettled + 1'],'bis'),
+  n('d_g','dec',6,0,['0 < h ≤ 12 ?'],'bis'),
+  n('d_n','proc',6,3,['power = 1','(not certain: keep bisecting)'],'bis'),
+  n('d_m','proc',7,0,['m = h at a steep root (h > 1),  otherwise m = 1/h'],'bis'),
+  blk('d_7','proc',8,0,'bis','Round exponent',['m_s = the odd number or the multiple of 1/2','that is close to m,  or 0 if there is none'],snap('n_','m','|h − h_2|/h','bis')),
+  n('d_8','dec',9,0,['m_s = 0 ?'],'bis'),
+  blk('d_r','proc',9,2,'bis','More exact fit',['no round number is close:','h_r = h after one step of Halley’s method'],refine('h_')),
+  n('d_r2','proc',10,2,['power = h_r','(1 if h_r is not from 0 to 12)'],'bis'),
+  n('d_p','proc',10,0,['power = m_s at a steep root,  otherwise 1/m_s'],'bis'),
+  n('d_9','dec',11,0,['|h − h_2| and |h_2 − h_1| < 0.003·h,','and |m_s − m| > 0.01·m_s ?'],'bis'),
+  blk('d_x','proc',11,1,'bis','More exact fit',['the exponents agree, but m_s is far:','h_r = h after one step of Halley’s method'],refine('x_')),
+  n('d_x2','proc',12,1,['power = h_r,  if it is from 0 to 12 and','differs from power by more than 1 %'],'bis'),
+  n('d_j','join',13,0,[])],
+ edges:[e('d_1','s','d_2','n'), e('d_2','e','d_n','n','no'), e('d_2','s','d_3','n','yes'), e('d_3','s','d_4','n'),
+  e('d_4','e','d_n','n','no'), e('d_4','s','d_5','n','yes'), e('d_5','s','d_6','n'), e('d_6','e','d_u','w','no'), e('d_u','e','d_n','n'),
+  e('d_6','s','d_g','n','yes'), e('d_g','e','d_n','w','no'), e('d_g','s','d_m','n','yes'), e('d_m','s','d_7','n'), e('d_7','s','d_8','n'),
+  e('d_8','e','d_r','w','yes'), e('d_8','s','d_p','n','no'), e('d_p','s','d_9','n'),
+  e('d_9','e','d_x','w','yes'), e('d_9','s','d_j','n','no'),
+  e('d_r','s','d_r2','n'), e('d_r2','s','d_j','n'), e('d_x','s','d_x2','n'), e('d_x2','s','d_j','n'), e('d_n','s','d_j','n')]};
+
 const SWITCH = {entry:'w_m', exits:{s:'w_j'}, nodes:[
   n('w_m','dec',0,0,['Anderson–Björck mode','(isAB) ?']),
-  n('w_f','proc',1,1,['switching = false'],'ab'),
+  n('w_f','proc',1,3,['y = sign(y)·|y/scale|^{power}','(unchanged if power = 1)','switching = false'],'ab'),
   n('w_1','proc',1,0,['dy = y_b − y_a,    y_m = (y_a + y_b)/2','r = 1 − |y_m / dy|,    k = margin·r^2'],'bis'),
-  n('w_s','proc',2,0,['switching = dy is finite and','|y_m − y| < k·|y_m| + k·|y|'],'bis'),
-  n('w_j','join',3,0,[])],
- edges:[e('w_m','s','w_1','n','no'), e('w_m','e','w_f','n','yes'), e('w_1','s','w_s','n'), e('w_s','s','w_j','n'), e('w_f','s','w_j','n')]};
+  n('w_s','dec',2,0,['Near linear:  dy is finite and','|y_m − y| < k·|y_m| + k·|y| ?'],'bis'),
+  n('w_t','proc',2,2,['switching = true'],'bis'),
+  n('w_c','dec',3,0,['Can f be a power,  c·(x − r)^m ?','y_a + y_b has the sign of y,  and the end on','the side of y is larger than y in size'],'bis'),
+  n('w_r','proc',3,1,['steps = 0','switching = false'],'bis'),
+  blk('w_d','proc',4,0,'bis','Flat root detector',['finds m in  f(x) ≈ c·(x − r)^m','from three or more bisection steps:','power = 1/m,  or 1 if it is not certain','(m < 1:  a steep root that shows in bisection)'],DETECT),
+  n('w_p','proc',5,0,['switching = power ≠ 1'],'bis'),
+  n('w_j','join',6,0,[])],
+ edges:[e('w_m','s','w_1','n','no'), e('w_m','e','w_f','n','yes'), e('w_1','s','w_s','n'), e('w_s','e','w_t','w','yes'), e('w_s','s','w_c','n','no'),
+  e('w_c','e','w_r','w','no'), e('w_c','s','w_d','n','yes'), e('w_d','s','w_p','n'), e('w_p','s','w_j','n'),
+  e('w_r','s','w_j','n'), e('w_t','s','w_j','n'), e('w_f','s','w_j','n')]};
 
 const UPDATE = {entry:'u_d', exits:{s:'u_b'}, nodes:[
   n('u_d','dec',0,0,['sign(y) = sign(y_b) ?'],'ab'),
@@ -180,23 +240,66 @@ const UPDATE = {entry:'u_d', exits:{s:'u_b'}, nodes:[
  edges:[e('u_d','s','u_m','n','yes'), e('u_d','e','u_o','n','no'), e('u_m','s','u_w','n','yes'), e('u_m','w','u_j1','n','no','sideL'),
   e('u_w','s','u_j1','n'), e('u_j1','s','u_s','n'), e('u_s','s','u_j','n'), e('u_o','s','u_j','n'), e('u_j','s','u_b','n')]};
 
-const FALLBACK = {entry:'f_d1', exits:{s:'f_h'}, nodes:[
-  n('f_d1','dec',0,0,['|x_b − x_a| ≤ threshold ?'],'safe'),
-  n('f_r0','proc',0,1,['slowSteps = fastSteps = 0'],'safe'),
-  n('f_ym','proc',1,0,['y_{min} = min(|y_a|, |y_{b0}|)','(the ends before this step)'],'safe'),
-  n('f_c','dec',2,0,['closing ?'],'safe'),
+// Fit of the exponent at a steep root
+const SFIT = {entry:'g_0', exits:{s:'g_e'}, nodes:[
+  n('g_0','proc',0,0,['There is no h (the fit fails):','if p ≤ 1,  q ≤ 0  or  c ≤ 1','if the left side cannot reach c:   q ≥ p and c ≥ 1 + p/q,','     or  q < p < 2 and p^{12} < c','in the iterations below:  if d ≤ 0,  if g ≤ 0 at h = 1 (then m > 1),','     if h leaves 1 to 12,  or after 8 of them'],'safe',{align:'start'}),
+  n('g_1','proc',1,0,['Solved as  p^h = c + (c − 1)·q^h,  divided by q^h if q > 1:','F(h) = a·h − ln(s + v·e^{−b·h}) = 0','q > 1:    a = ln(p/q),    b = ln q,    s = c − 1,    v = c','q ≤ 1:    a = ln p,    b = −ln q,    s = c,    v = c − 1'],'ab',{align:'start'}),
+  n('g_2','proc',2,0,['h = 1'],'ab'),
+  n('g_3','proc',3,0,['u = v·e^{−b·h},    w = s + u','d = a + b·u/w,    g = ln w − a·h,    k = b^2·(u/w)·(s/w)'],'ab'),
+  n('g_4','proc',4,0,['Halley’s method,  with at most twice the step of Newton’s','dh = g·d / max(d^2 − g·k/2,  d^2/2)','h = min(h + dh,  4·h)'],'ab'),
+  n('g_5','dec',5,0,['|dh| < 0.02·h ?'],'ab'),
+  n('g_e','join',6,0,[])],
+ edges:[e('g_0','s','g_1','n'), e('g_1','s','g_2','n'), e('g_2','s','g_3','n'), e('g_3','s','g_4','n'), e('g_4','s','g_5','n'),
+  e('g_5','w','g_3','w','no','loopL'), e('g_5','s','g_e','n','yes')]};
+
+// Is the root steep? Called after each step in A&B mode that does not switch.
+const STEEP = {entry:'q_1', exits:{e:'q_d', s:'q_d'}, nodes:[
+  n('q_1','proc',0,0,['y_{min} = min(|y_a|, |y_{b0}|)    (the ends before this step)','lagging = |x_b − x_a| > threshold'],'ab'),
+  n('q_2','dec',1,0,['power = 1  and  6·|y| > y_{min},','not closing and not lagging ?'],'ab'),
+  n('q_3','dec',2,0,['fits < 12 ?'],'ab'),
+  n('q_4','proc',3,0,['c = (x_{b0} − x_a) / (x_b − x_a)','g = (y_{b0} − y_a) / (y_b − y_a)'],'ab'),
+  n('q_5','dec',4,0,['g < 0.97·c ?','(f grows slower than a line','from b to b_0)'],'ab'),
+  n('q_r','proc',4,1,['Start over:  the next such','step is the first again'],'ab'),
+  n('q_6','proc',5,0,['p = y_{b0} / y_b,    q = −y_a / y_b'],'ab'),
+  n('q_7','dec',6,0,['Is this the first','such step ?'],'ab'),
+  n('q_f','proc',6,1,['Keep p, q and c','for the next one'],'ab'),
+  n('q_c','proc',7,0,['fits = fits + 1'],'ab'),
+  blk('q_8','proc',8,0,'ab','Fit of the exponent',['f(x) = c·(x − r)^m through a, b and b_0:','(p^h + q^h) / (1 + q^h) = c,  where h = 1/m'],SFIT),
+  n('q_9','dec',9,0,['Is there such h','from 1 to 12 ?'],'ab'),
+  n('q_10','proc',10,0,['h_1 = the exponent of the step before','(a first step is fitted only now)'],'ab'),
+  n('q_11','dec',11,0,['|h − h_1| ≤ 0.05·margin·h ?'],'ab'),
+  blk('q_12','proc',12,0,'ab','Round exponent',['m_s = the odd number or the multiple of 1/2','that is close to h,  or 0 if there is none'],snap('z_','h','|h − h_1|/h','ab')),
+  n('q_13','dec',13,0,['m_s = 0,   or  |h − h_1| < 0.001·h','and |m_s − h| > 0.002·h ?'],'ab'),
+  n('q_14','proc',13,1,['power = h'],'ab'),
+  n('q_15','proc',14,0,['power = m_s'],'ab'),
+  n('q_j','join',15,0,[]),
+  n('q_d','dec',16,0,['power > 1 ?'],'ab')],
+ edges:[e('q_1','s','q_2','n'), e('q_2','s','q_3','n','yes'), e('q_2','e','q_j','n','no','bus'),
+  e('q_3','s','q_4','n','yes'), e('q_3','e','q_j','n','no','bus'), e('q_4','s','q_5','n'),
+  e('q_5','s','q_6','n','yes'), e('q_5','e','q_r','w','no'), e('q_r','e','q_j','n',null,'bus'),
+  e('q_6','s','q_7','n'), e('q_7','s','q_c','n','no'), e('q_7','e','q_f','w','yes'), e('q_f','e','q_j','n',null,'bus'),
+  e('q_c','s','q_8','n'), e('q_8','s','q_9','n'), e('q_9','s','q_10','n','yes'), e('q_9','e','q_j','n','no','bus'),
+  e('q_10','s','q_11','n'), e('q_11','s','q_12','n','yes'), e('q_11','e','q_j','n','no','bus'),
+  e('q_12','s','q_13','n'), e('q_13','s','q_15','n','no'), e('q_13','e','q_14','w','yes'), e('q_14','e','q_j','n',null,'bus'),
+  e('q_15','s','q_j','n'), e('q_j','s','q_d','n')]};
+
+const FALLBACK = {entry:'f_ym', exits:{s:'f_h'}, nodes:[
+  n('f_ym','proc',0,0,['y_{min} = min(|y_a|, |y_{b0}|)    (the ends before this step)','wrongPower = power ≠ 1  and  k·|y| > y_{min}','(k = 2 at a flat root,  k = 8 at a steep one)'],'safe'),
+  n('f_d1','dec',1,0,['|x_b − x_a| ≤ threshold','and not wrongPower ?'],'safe'),
+  n('f_r0','proc',1,1,['slowSteps = fastSteps = 0'],'safe'),
+  n('f_c','dec',2,0,['closing or wrongPower ?'],'safe'),
   n('f_d2','dec',3,0,['42·|y| < y_{min} and','++fastSteps ≤ 7 ?'],'safe'),
   n('f_d3','dec',4,0,['4·|y| < y_{min} and','++slowSteps ≤ 3 ?'],'safe'),
-  n('f_fb','proc',5,0,['Return to bisection','isAB = false,    weight = 1,    margin = margin/2','slowSteps = fastSteps = 0'],'safe',{bold:1}),
+  n('f_fb','proc',5,0,['Return to bisection','isAB = false,    weight = 1,    margin = margin/2','slowSteps = fastSteps = 0,    the steep root detector starts over','But with a wrong power at a steep root,  A&B goes on without it','(isAB stays true),  unless the step is closing or the bracket lags','power ≠ 1:   y = sign(y)·scale·|y|^{1/power}  for a, b, a_0 and b_0,    power = 1'],'safe',{bold:1}),
   n('f_j','join',6,0,[]),
   n('f_h','proc',7,0,['threshold = threshold/2'],'safe')],
- edges:[e('f_d1','e','f_r0','w','yes'), e('f_d1','s','f_ym','n','no'), e('f_ym','s','f_c','n'), e('f_c','s','f_d2','n','no'),
+ edges:[e('f_d1','e','f_r0','w','yes'), e('f_ym','s','f_d1','n'), e('f_d1','s','f_c','n','no'), e('f_c','s','f_d2','n','no'),
   e('f_c','w','f_fb','n','yes','sideL'),
   e('f_d2','e','f_j','n','yes: stay in A&B','bus'), e('f_d2','s','f_d3','n','no'), e('f_d3','e','f_j','n','yes: stay in A&B','bus'),
   e('f_d3','s','f_fb','n','no'), e('f_r0','e','f_j','n',null,'bus'), e('f_fb','s','f_j','n'), e('f_j','s','f_h','n')]};
 
 const TOP = {nodes:[
-  n('start','term',0,0,['Start:  a = (x_1, y_1),  b = (x_2, y_2)','bisection mode,  weight = margin = 1'],'term'),
+  n('start','term',0,0,['Start:  a = (x_1, y_1),  b = (x_2, y_2)','bisection mode,  weight = margin = power = 1'],'term'),
   n('loop','loop',1,0,['for i = 1 … MaxIterations'],'loop'),
   n('rmax','ret',1,2,['return x_{max} (the larger of |x_a|, |x_b|)','if its tolerance is met, otherwise','NaN (MaxIterationsExceeded)'],'ret'),
   blk('B1','proc',2,0,'gen','Interpolation',['bisection:  midpoint of the bracket','A&B:  root of a rational model'],INTERP),
@@ -205,18 +308,26 @@ const TOP = {nodes:[
   blk('B2','proc',4,0,'safe','Closing step',['if x is within eps/2 of a or b,','move it inside the bracket'],CLOSE),
   blk('B3','dec',5,0,'gen','Evaluation',['y = F(x) = 0 ?'],EVAL),
   n('ry','ret',5,1,['return x'],'ret'),
-  blk('B4','proc',6,0,'bis','Switching test',['bisection:  is y close to the chord','through a and b ?'],SWITCH),
+  blk('B4','proc',6,0,'bis','Switching test',['bisection:  is y close to the chord through','a and b,  or is the root flat or steep ?'],SWITCH),
   blk('B5','proc',7,0,'ab','Bracket update',['x becomes b; the weight of a','is reduced if a is retained'],UPDATE),
   n('sw','dec',8,0,['switching ?']),
-  n('on','proc',8,2,['Switch to A&B','isAB = true,    threshold = width'],'ab',{bold:1}),
+  n('on','proc',8,2,['Switch to A&B','isAB = true,    threshold = width,    steps = 0'],'ab',{bold:1}),
   n('md','dec',9,0,['Anderson–Björck mode','(isAB) ?']),
-  blk('B6','proc',9,1,'safe','Fallback check',['if the bracket lags behind,','return to bisection'],FALLBACK),
-  n('next','loop',10,0,['next i'],'loop')],
+  blk('B7','dec',9,1,'ab','Steep root test',['a slow step, while the bracket does not lag:','is the root steep,  f(x) ≈ c·(x − r)^m,  m < 1 ?'],STEEP),
+  blk('B6','proc',10,1,'safe','Fallback check',['if the bracket lags behind or the','power is wrong, return to bisection'],FALLBACK),
+  n('sp','proc',10,2,['Steep root','switching = true,    weight = 1','slowSteps = fastSteps = 0','threshold = |x_{b0} − x_a| / 2'],'ab',{bold:1}),
+  n('tj','join',11,0,[]),
+  n('tr','dec',12,0,['switching and','power ≠ 1 ?']),
+  n('tf','proc',12,1,['Solve for a power of f','scale = max(|y_a|, |y_b|) if power > 1,  otherwise 1','y = sign(y)·|y/scale|^{power}  for a, b, a_0 and b_0'],'ab',{bold:1}),
+  n('next','loop',13,0,['next i'],'loop')],
  edges:[e('start','s','loop','n'), e('loop','e','rmax','w','done'), e('loop','s','B1','n'), e('B1','s','wd','n'),
   e('wd','e','rx','w','yes'), e('wd','s','B2','n','no'), e('B2','e','rmax','s','no numbers left inside'), e('B2','s','B3','n'),
   e('B3','e','ry','w','yes'), e('B3','s','B4','n','no'), e('B4','s','B5','n'), e('B5','s','sw','n'),
-  e('sw','e','on','w','yes'), e('sw','s','md','n','no'), e('md','e','B6','w','yes'), e('md','s','next','n','no'),
-  e('on','s','next','n'), e('B6','s','next','n'), e('next','w','loop','w',null,'loopL')]};
+  e('sw','e','on','w','yes'), e('sw','s','md','n','no'), e('md','e','B7','w','yes'), e('md','s','tj','n','no'),
+  e('B7','e','sp','n','yes'), e('B7','s','B6','n','no'),
+  e('on','e','tj','n',null,'bus'), e('B6','s','tj','n'), e('sp','s','tj','n'),
+  e('tj','s','tr','n'), e('tr','e','tf','w','yes'), e('tr','s','next','n','no'), e('tf','s','next','n'),
+  e('next','w','loop','w',null,'loopL')]};
 
 // ---------- text ----------
 const ctx = document.createElement('canvas').getContext('2d');
@@ -451,7 +562,7 @@ function renderFrame(nd, ox, oy, ins, outs) {
 }
 
 const svg = document.getElementById('svg'), sheet = document.getElementById('sheet');
-const MX = 30, MY = 152;
+const MX = 30, MY = 192;
 function render() {
   const L = layout(TOP);
   const W = Math.max(L.W + 2 * MX, 900), H = L.H + MY + 34;
@@ -459,7 +570,7 @@ function render() {
   let legend = '';
   [['bis','Bisection phase'],['ab','A&B / rational phase'],['safe','Safeguards'],['loop','Main loop']].forEach(([k, t], i) => {
     const x = MX + i * 175;
-    legend += `<rect x="${x}" y="104" width="22" height="14" rx="2" fill="${CAT[k].f}" stroke="${CAT[k].s}" stroke-width="1.3"/><text x="${x + 30}" y="115.5" font-size="12">${esc(t)}</text>`;
+    legend += `<rect x="${x}" y="144" width="22" height="14" rx="2" fill="${CAT[k].f}" stroke="${CAT[k].s}" stroke-width="1.3"/><text x="${x + 30}" y="155.5" font-size="12">${esc(t)}</text>`;
   });
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   svg.setAttribute('width', W); svg.setAttribute('height', H);
@@ -469,6 +580,8 @@ function render() {
     `<text x="${MX}" y="42" font-size="22" font-weight="700">Rational ModAB (RModAB) — block scheme</text>` +
     `<text xml:space="preserve" x="${MX}" y="66" font-size="13" fill="#5b6472">${rich('After C#/Root/Solvers/RModAB.cs.   b = (x_b, y_b): the point evaluated last;   a = (x_a, y_a): the opposite end of the bracket.', 13)}</text>` +
     `<text xml:space="preserve" x="${MX}" y="86" font-size="13" fill="#5b6472">${rich('a_0, b_0: the points dropped last beyond a and b (at infinity until they exist);   weight: Anderson–Björck weight of a.', 13)}</text>` +
+    `<text xml:space="preserve" x="${MX}" y="106" font-size="13" fill="#5b6472">${rich('power = 1/m: at a flat (m > 1) or a steep (m < 1) root, f(x) ≈ c·(x − r)^m, the ordinates y are sign(f)·|f/scale|^{1/m},', 13)}</text>` +
+    `<text xml:space="preserve" x="${MX}" y="126" font-size="13" fill="#5b6472">${rich('which has a simple root there. The scale is 1 at a flat root. Otherwise, power = 1.', 13)}</text>` +
     legend + renderDiagram(TOP, L, ox, MY);
   fresh = null;
 }

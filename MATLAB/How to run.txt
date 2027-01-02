@@ -19,10 +19,10 @@ octave-cli --eval "cd test; ModAB_test; exit(~ModAB_edge_test)"
 matlab -batch "cd test; ModAB_benchmark" > "doc/Benchmark results MATLAB.txt"
 octave-cli --eval "cd test; ModAB_benchmark" > "doc/Benchmark results Octave.txt"
 
-The results in doc/ were made on 26.12.2026: test results.txt and Benchmark
+The results in doc/ were made on 01.01.2027: test results.txt and Benchmark
 results Octave.txt in GNU Octave 11.3.0, Benchmark results MATLAB.txt in MATLAB
 Online, R2026b Update 2. MATLAB and Octave take the same number of evaluations
-on every problem, 1844 in total.
+on every problem, 1259 in total.
 
 ModAB_edge_test briefly changes to code/private to reach the helpers, so add
 test/ by its full path, not a relative one, if you run it from another folder.
@@ -37,5 +37,7 @@ Usage, with code/ on the path (addpath('code') from this folder):
 [x, evals] = modAB_root(@(x) x^3 - 2*x - 5, 2, 3)
 x = modAB_root(f, x1, x2, y, xtol, ytol, maxiter)   % defaults: y = 0, xtol = 1e-14, ytol = 0, maxiter = 200
 
-The helpers same_sign, is_near_linear, rational_step, closing_step and
-next_after are in code/private/, so only modAB_root is added to the path.
+The helpers same_sign, is_near_linear, rational_step, closing_step, next_after,
+flat_root_power, fit_exponent, refine_exponent, steep_root_power,
+fit_steep_exponent, snap_exponent, signed_power and inverse_power are in
+code/private/, so only modAB_root is added to the path.

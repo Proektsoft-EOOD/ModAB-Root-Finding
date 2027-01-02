@@ -4,23 +4,29 @@ An interactive block scheme (flowchart) of the Rational ModAB bracketing
 root-finding method, drawn from `C#/Root/Solvers/RModAB.cs`
 in [ModAB-Root-Finding](https://github.com/Proektsoft-EOOD/ModAB-Root-Finding).
 
-The page opens on an overview of six blocks inside the main iteration loop:
+The page opens on an overview of seven blocks inside the main iteration loop:
 
 * Interpolation: the midpoint, or the root of a rational model
 * Closing step: moves a point that falls within eps/2 of an end of the bracket
 * Evaluation
-* Switching test: is the function close enough to linear?
+* Switching test: is the function close enough to linear, or is the root flat (multiple) or steep?
 * Bracket update, with the Anderson–Björck weight
-* Fallback check: return to bisection if the bracket lags behind
+* Steep root test: after a slow step whose bracket does not lag behind, is the root steep?
+* Fallback check: return to bisection if the bracket lags behind, or if the power for a flat or a steep root is wrong
 
 In the diagram, b is the point evaluated last and a is the opposite end of the
 bracket. a₀ and b₀ are the points dropped last beyond them, at infinity until they
-exist. Only a has a weight.
+exist. Only a has a weight. At a flat or a steep root, f(x) ≈ c·(x − r)^m with m > 1 or
+m < 1, the ordinates y are sign(f)·|f/scale|^power with power = 1/m. The scale is the larger
+ordinate of the bracket at a steep root, against overflow, and 1 at a flat one. Otherwise,
+power = 1.
 
 Click a block marked ⊕ to unfold it into its detailed flowchart. Click a
 frame's title bar (⊖) to fold it back. The Interpolation block has nested parts:
 RationalStep, and inside it the secant step, the curvature test and the rational
-model with the limits of the step (0.3 to 1.7 of the secant step).
+model with the limits of the step (0.3 to 1.7 of the secant step). The Switching test contains
+the flat root detector, with the formulas that find m from the bisection steps. The Steep
+root test contains the fit of m to the interpolation steps and its rounding.
 
 The toolbar unfolds or folds everything at once, switches between fit-to-width
 and actual size, and downloads the current view as an SVG file. The page

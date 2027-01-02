@@ -12,6 +12,7 @@ program root_tests
 
     use iso_fortran_env
     use root_module, wp => root_module_rk
+    use rmodab_module,   only: rmodab
     use face,            only: colorize
     use pyplot_module,   only: pyplot
 
@@ -39,7 +40,7 @@ program root_tests
     character(len=*),parameter :: fmt  = '(   A20,1X,A3,1X,A4,1X,A16,  1X,A25,   1X,A16,  1X,A5,1X,A5,1X,A8  )' !! format for header
     character(len=*),parameter :: dfmt = '(1P,A20,1X,I3,1X,I4,1X,E16.6,1X,E25.16,1X,E16.6,1X,I5,1X,I5,1X,E8.1,1x,a)' !! format for results
 
-    integer,parameter :: number_of_methods = 20 !! number of methods to test
+    integer,parameter :: number_of_methods = 21 !! number of methods to test
     character(len=100),dimension(number_of_methods),parameter :: methods = [ &
             'bisection             ', &
             'regula_falsi          ', &
@@ -60,6 +61,7 @@ program root_tests
             'brenth                ', &
             'muller                ', &
             'modab                 ', &
+            'rmodab                ', &
             'chandrupatla          ' ] !! method names - the order here is roughly the order of worst to best (see the root report output file). - but with bis and rf as the first wo
 
     integer,dimension(number_of_methods) :: number_of_wins, ivec, number_of_failures, ivec2
@@ -260,10 +262,17 @@ program root_tests
             call cpu_time(tstart)
             do irepeat = 1, n_repeat
                 ifunc = 0 ! reset func evals counter
-                call root_scalar(methods(imeth),func,ax,bx,xzero,fzero,iflag,&
-                                 bisect_on_failure = bisect_on_failure, &
-                                 bisect_used = bis, &
-                                 atol = atol, rtol = rtol, ftol = ftol, maxiter = maxiter )
+                if (methods(imeth) == 'rmodab') then
+                    ! not a method of root_module: it is in a module of its own
+                    call rmodab(func,ax,bx,xzero,fzero,iflag,&
+                                atol = atol, rtol = rtol, ftol = ftol, maxiter = maxiter )
+                    bis = .false.
+                else
+                    call root_scalar(methods(imeth),func,ax,bx,xzero,fzero,iflag,&
+                                     bisect_on_failure = bisect_on_failure, &
+                                     bisect_used = bis, &
+                                     atol = atol, rtol = rtol, ftol = ftol, maxiter = maxiter )
+                end if
             end do
             call cpu_time(tfinish)
 

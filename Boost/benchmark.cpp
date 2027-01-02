@@ -60,7 +60,7 @@ const char *const NAMES[METHODS] = {"Boost bisect", "Boost TOMS 748", "ModAB", "
                                     "Boost Newton", "Boost Halley", "Boost Schröder"};
 
 enum Status { OK, ERROR, MAXITER, WRONG, NO_ROOT };
-const char *const STATUS[] = {"", "E", "M", "F", "-"};
+const char *const STATUS[] = {"", "E", "M", "F", "N"};
 
 struct Outcome {
     double x = NaN;
@@ -438,7 +438,7 @@ int main(int argc, char **argv) {
     std::printf("# ModAB and Boost.Math: benchmark output\n\nBoost %d.%d.%d, %s\n\n", BOOST_VERSION / 100000,
                 BOOST_VERSION / 100 % 1000, BOOST_VERSION % 100, COMPILER);
     std::printf("A letter before a count: E = exception or NaN, M = budget of %d evaluations used up, "
-                "F = result outside the tolerance, - = the problem has no root. "
+                "F = result outside the tolerance, N = the problem has no root. "
                 "E, M and F are charged %d evaluations in the sums.\n\n", MAX_ITER, FAILED);
     if (wanted("counts")) counts(problems);
     if (wanted("random")) random_brackets(problems);

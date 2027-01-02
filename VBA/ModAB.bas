@@ -16,14 +16,17 @@ Option Explicit
 ' Returns #N/A if f(a) - y and f(b) - y have the same sign, #NUM! if xtol is
 ' not reached within maxiter iterations and #VALUE! if the formula cannot be evaluated.
 '
-' Port of RModAB in C#/Root/Solvers/RModAB.cs (25 Dec 2026).
+' Port of RModAB in C#/Root/Solvers/RModAB.cs (31 Dec 2026).
 ' The method starts with bisection and switches to interpolation when the
 ' function is close to linear within the bracket (IsNearLinear). An
 ' interpolation step is the root of a rational model through four points
 ' (RationalStep). When a is retained, its ordinate gets an Anderson-Bjorck
 ' weight. A step too close to an end of the bracket is moved inside
 ' (ClosingStep). The method returns to bisection when the bracket lags behind,
-' unless the residual drops fast.
+' unless the residual drops fast. At a flat (multiple) or a steep root,
+' f ~ c*(x - r)^m with m > 1 or m < 1, it finds m (FlatRootPower,
+' SteepRootPower) and solves for Sgn(f)*|f|^(1/m), which has a simple root
+' there.
 '
 ' In all functions, (xb, yb) is the point evaluated last, (xa, ya) is the
 ' opposite end of the bracket, and (xa0, ya0), (xb0, yb0) are the points
@@ -37,6 +40,33 @@ Option Explicit
 ' ============================================================
 
 Private Const MAX_DOUBLE As Double = 1.79769313486231E+308
+Private Const MAX_EXPONENT As Double = 12# ' exponents 1/m above this belong to jumps, or to functions like a logarithm
+Private Const MAX_FITS As Long = 12
+
+' Checks if the root is flat, f(x) ~ c*(x - r)^m, by fitting this model to the
+' bisection steps: to both ends of the bracket and its midpoint. This needs no
+' other evaluations of f. It finds a steep root too, if the bisection steps get
+' to it first.
+Private Type FlatRootDetector
+    steps As Long                     ' steps in a row that look flat
+    unsettled As Long                 ' steps with exponents that did not settle. At the limit, the fits stop.
+    y1 As Double                      ' the first step in the row: both ends and the midpoint
+    y2 As Double
+    y3 As Double
+    h1 As Double                      ' exponents fitted to the last two steps
+    h2 As Double
+End Type
+
+' Checks if the root is steep, f(x) ~ c*(x - r)^m with m < 1, by fitting this
+' model to the interpolation steps: to both ends of the bracket before the step,
+' a and b0, and the point b inside.
+Private Type SteepRootDetector
+    fits As Long                      ' fits made. At the limit, they stop.
+    p As Double                       ' the first step that looks steep. It is fitted only if the next one is.
+    q As Double
+    c As Double                       ' its ratio of distances and then that of the last such step. 0 if there is none.
+    h As Double                       ' the last exponent fitted, 0 if none was tried, or -1 if the fits failed
+End Type
 
 Public Function find_root(x_cell As Range, y_cell As Range, _
                            ByVal a As Double, ByVal b As Double, _
@@ -70,6 +100,9 @@ Private Function RModAB(ByVal tmpl As String, ws As Worksheet, _
     Dim slowSteps As Long, fastSteps As Long, i As Long
     Dim x As Double, xs As Double, y3 As Double, ay3 As Double, yMin As Double
     Dim eps As Double, epsy As Double, width As Double
+    Dim power As Double, logScale As Double
+    Dim flatRoot As FlatRootDetector, steepRoot As SteepRootDetector
+    Dim isLagging As Boolean, wrongPower As Boolean, canGoOn As Boolean
 
     epsy = ytol * MaxD(Abs(target), 1#)
     ' The bracket: b is the point evaluated last and a is the opposite end
@@ -85,6 +118,10 @@ Private Function RModAB(ByVal tmpl As String, ws As Worksheet, _
     yb0 = yb
     weight = 1#       ' Anderson-Bjorck weight of a. The latest point b is never scaled.
     margin = 1#       ' reduces the deviation allowed by the switching test: halved on each return to bisection
+    power = 1#        ' exponent 1/m of the ordinates. Less than 1 while solving for a flat root and more for a steep one.
+    ' logScale        : large exponents need scaling of the ordinates, against overflow
+    ' flatRoot        : finds this exponent from the bisection steps in a row
+    ' steepRoot       : the same for m < 1, from the slow interpolation steps
     ' threshold       : bracket width that bisection would have reached, times 4
     ' slowSteps       : steps in a row that lag behind, with the residual dropping 4 times
     ' fastSteps       : the same, dropping 42 times
@@ -109,7 +146,20 @@ Private Function RModAB(ByVal tmpl As String, ws As Worksheet, _
         ay3 = Abs(y3)
         If ay3 <= epsy Then RModAB = x: Exit Function
 
-        If isAB Then switching = False Else switching = IsNearLinear(ya, yb, y3, margin)
+        switching = False
+        If isAB Then
+            If power <> 1# Then
+                y3 = SignedPower(y3, power, logScale)
+                ay3 = Abs(y3)
+            End If
+        ElseIf IsNearLinear(ya, yb, y3, margin) Then
+            switching = True
+        ElseIf CanBePower(ya, yb, y3) Then
+            power = FlatRootPower(flatRoot, ya, yb, yb0, y3, margin)
+            switching = power <> 1#
+        Else
+            flatRoot.steps = 0
+        End If
         If (yb > 0#) = (y3 > 0#) Then
             If isAB Then weight = weight * ABFactor(y3, yb) ' a is retained once more
             xb0 = xb: yb0 = yb: hasB0 = True
@@ -123,31 +173,73 @@ Private Function RModAB(ByVal tmpl As String, ws As Worksheet, _
 
         If switching Then
             isAB = True
+            flatRoot.steps = 0
             threshold = width
         ElseIf isAB Then
-            ' Return to bisection if the bracket lags behind, unless the residual
-            ' drops 42 times for up to 7 steps, or 4 times for up to 3 steps. A
-            ' closing step that lags behind always returns. Each return makes the
-            ' next switch stricter.
-            If Distance(xa, xb) <= threshold Then
+            ' The smaller residual of the bracket before this step. Its ends are now a and b0.
+            yMin = MinD(Abs(ya), Abs(yb0))
+            isLagging = Not (Distance(xa, xb) <= threshold)
+            ' At a steep root, the steps are slow, but the bracket does not lag behind.
+            ' A lagging step is not checked: a switch there would renew the limits
+            ' below and weaken the worst case.
+            If power = 1# And Not (closing Or isLagging) Then
+                If TimesMore(6#, ay3, yMin) Then
+                    power = SteepRootPower(steepRoot, xa, ya, xb, yb, xb0, yb0, margin)
+                    switching = power > 1#
+                End If
+            End If
+            If switching Then
+                weight = 1#
                 slowSteps = 0
                 fastSteps = 0
+                threshold = 0.5 * Distance(xb0, xa)
             Else
-                ' The smaller residual of the bracket before this step. Its ends are now a and b0.
-                yMin = MinD(Abs(ya), Abs(yb0))
-                If Not closing And TimesLess(42#, ay3, yMin) And fastSteps < 7 Then
+                ' Return to bisection if the bracket lags behind, unless the residual
+                ' drops 42 times for up to 7 steps, or 4 times for up to 3 steps. A
+                ' closing step that lags behind always returns. Each return makes the
+                ' next switch stricter.
+                ' The limits apply to the transformed residuals at a flat root. The
+                ' true ones drop m times faster in digits, so they would let the
+                ' bracket lag for too long.
+                ' The power is wrong if the residual does not even halve at a flat
+                ' root, or drop 8 times at a steep one. In the second case, the
+                ' interpolation goes on without it, unless the bracket lags behind.
+                If power < 1# Then
+                    wrongPower = TimesMore(2#, ay3, yMin)
+                ElseIf power > 1# Then
+                    wrongPower = TimesMore(8#, ay3, yMin)
+                Else
+                    wrongPower = False
+                End If
+                canGoOn = Not (closing Or wrongPower)
+                If Not (isLagging Or wrongPower) Then
+                    slowSteps = 0
+                    fastSteps = 0
+                ElseIf canGoOn And TimesLess(42#, ay3, yMin) And fastSteps < 7 Then
                     fastSteps = fastSteps + 1
-                ElseIf Not closing And TimesLess(4#, ay3, yMin) And slowSteps < 3 Then
+                ElseIf canGoOn And TimesLess(4#, ay3, yMin) And slowSteps < 3 Then
                     slowSteps = slowSteps + 1
                 Else
-                    isAB = False
+                    isAB = power > 1# And wrongPower And Not (closing Or isLagging)
                     weight = 1#
                     margin = margin * 0.5
                     slowSteps = 0
                     fastSteps = 0
+                    steepRoot.c = 0#: steepRoot.h = 0#
+                    If power <> 1# Then ' restore the ordinates
+                        power = 1# / power
+                        ya = InversePower(ya, power, logScale): ya0 = InversePower(ya0, power, logScale)
+                        yb = InversePower(yb, power, logScale): yb0 = InversePower(yb0, power, logScale)
+                        power = 1#
+                    End If
                 End If
+                threshold = threshold * 0.5
             End If
-            threshold = threshold * 0.5
+        End If
+        If switching And power <> 1# Then ' transform the ordinates
+            If power > 1# Then logScale = Log(MaxD(Abs(ya), Abs(yb))) Else logScale = 0#
+            ya = SignedPower(ya, power, logScale): ya0 = SignedPower(ya0, power, logScale)
+            yb = SignedPower(yb, power, logScale): yb0 = SignedPower(yb0, power, logScale)
         End If
     Next i
 
@@ -175,6 +267,267 @@ Private Function IsNearLinear(ByVal y1 As Double, ByVal y2 As Double, _
     k = margin * r * r
     IsNearLinear = Abs(0.5 * ym - 0.5 * y3) < k * (0.5 * Abs(ym)) + k * (0.5 * Abs(y3))
 done:
+End Function
+
+' Checks if c*(x - r)^m, with any m > 0, can pass through the ends of the bracket
+' and its midpoint y3. Then, the end on the side of y3 exceeds both y3 and the
+' opposite end. y1 and y2 have opposite signs, so their sum cannot overflow.
+Private Function CanBePower(ByVal y1 As Double, ByVal y2 As Double, ByVal y3 As Double) As Boolean
+    If y3 > 0# Then
+        CanBePower = y1 + y2 > 0# And (y1 > y3 Or y2 > y3)
+    Else
+        CanBePower = y1 + y2 < 0# And (y1 < y3 Or y2 < y3)
+    End If
+End Function
+
+' Called for each step that looks flat, from the ends a and b to y. The end
+' dropped by the previous step is b0. Returns the exponent 1/m that makes the
+' function linear at the root, or 1 if it is not certain: the last three exponents
+' must settle within 5 % (less after each return to bisection). Those of a function
+' like x^3 - c, which looks flat only from far away, drift. Returns 1 on overflow too.
+Private Function FlatRootPower(ByRef s As FlatRootDetector, ByVal ya As Double, ByVal yb As Double, _
+                               ByVal yb0 As Double, ByVal y As Double, ByVal margin As Double) As Double
+    Dim p As Double, q As Double, lnp As Double, lnq As Double, h As Double, limit As Double
+    Dim d1 As Double, d2 As Double, m As Double, estimate As Double, refined As Double
+    Dim power As Double, isSteep As Boolean
+
+    FlatRootPower = 1#
+    s.steps = s.steps + 1
+    If s.steps = 1 Then
+        s.y1 = ya: s.y2 = yb: s.y3 = y
+    End If
+    If s.steps < 3 Or s.unsettled >= 12 Then Exit Function
+
+    On Error GoTo done
+    If s.steps = 3 Then
+        s.h1 = 0#                     ' fitted only if the next two agree
+        s.h2 = 0#
+    End If
+    GetRatios ya, yb, y, p, q
+    If Not (p > q And q > 0# And p > 1#) Then Exit Function ' out of range
+
+    If s.steps = 3 Then s.h2 = FitExponent(Log(yb0 / yb), Log(-ya / yb))
+    lnp = Log(p)
+    lnq = Log(q)
+    h = FitExponent(lnp, lnq)
+    limit = 0.05 * margin * h
+    d2 = Abs(h - s.h2)
+    If s.h1 = 0# And d2 <= limit Then
+        GetRatios s.y1, s.y2, s.y3, p, q
+        s.h1 = FitExponent(Log(p), Log(q))
+    End If
+    d1 = Abs(s.h2 - s.h1)
+    s.h1 = s.h2: s.h2 = h
+    ' For a pure power, both differences are just errors of the fit
+    If Not (d2 <= limit And d2 <= d1 + 0.003 * h) Then ' not settled
+        s.unsettled = s.unsettled + 1
+        Exit Function
+    End If
+    If Not (h > 0# And h <= MAX_EXPONENT) Then Exit Function
+
+    ' After each return to bisection, m must be closer to an odd number. If it is
+    ' neither odd, nor a multiple of 1/2, as for x*|x|, it needs a more exact fit.
+    isSteep = h > 1#
+    If isSteep Then estimate = h Else estimate = 1# / h
+    m = SnapExponent(estimate, d2 / h, margin)
+    If m = 0# Then
+        refined = RefineExponent(lnp, lnq, h)
+        If refined > 0# And refined <= MAX_EXPONENT Then FlatRootPower = refined
+        Exit Function
+    End If
+    If isSteep Then power = m Else power = 1# / m
+    FlatRootPower = power
+    ' Three exponents that agree within 0.3 % are not rounded by more than 1 %, as
+    ' for sign(x)*|x|^3.2. Closer ones may only be biased, as at a root with
+    ' different constants on its two sides.
+    If MaxD(d1, d2) < 0.003 * h And Abs(m - estimate) > 0.01 * m Then
+        refined = RefineExponent(lnp, lnq, h)
+        If refined > 0# And refined <= MAX_EXPONENT Then
+            If Abs(refined - power) > 0.01 * power Then FlatRootPower = refined
+        End If
+    End If
+done:
+End Function
+
+' An odd exponent within 10 % of m, or a multiple of 1/2, if m is that close to it.
+' Otherwise 0. A smooth function that changes its sign has an odd m, and its
+' inverse an odd 1/m.
+Private Function SnapExponent(ByVal m As Double, ByVal fitError As Double, ByVal margin As Double) As Double
+    Dim odd As Double, halves As Double
+
+    odd = 2# * Round(0.5 * (m - 1#)) + 1#
+    halves = Round(2# * m)
+    If Abs(m - odd) <= 0.1 * margin * odd Then
+        SnapExponent = odd
+    ElseIf Abs(2# * m - halves) <= (fitError + 0.002) * halves Then
+        SnapExponent = 0.5 * halves
+    End If
+End Function
+
+' The ordinates at the ends of a bracket relative to that of its midpoint: p for the
+' end on the same side of the root as the midpoint and q for the opposite one
+Private Sub GetRatios(ByVal ya As Double, ByVal yb As Double, ByVal y As Double, _
+                      ByRef p As Double, ByRef q As Double)
+    If (ya < 0#) = (y < 0#) Then
+        p = ya / y: q = -yb / y
+    Else
+        p = yb / y: q = -ya / y
+    End If
+End Sub
+
+' Solves p^h - q^h = 2 for h = 1/m, which places the root of the power function in
+' the bracket. It takes the logarithms of p and q.
+' The product h*ln(p) depends only on r = ln(q)/ln(p), so a rational function of r
+' replaces the iterations. Its error is below 0.12 % for r <= 0.98. For larger r,
+' the root is within 3.5 % of the half width from the midpoint. The error grows
+' there, but the result remains positive and finite.
+Private Function FitExponent(ByVal lnp As Double, ByVal lnq As Double) As Double
+    Dim r As Double
+
+    r = lnq / lnp
+    ' In this order, so that the expressions are not too complex for VBA (error 16)
+    FitExponent = ((((0.03509 * r - 0.09719) * r + 0.553924) * r - 1.562382) * r + 1.09811) / _
+        (((((0.050565 * r - 0.141262) * r + 0.849116) * r - 1.752531) * r + 1#) * lnp)
+End Function
+
+' Makes the exponent from FitExponent more exact, with one step of Halley's method for
+' ln(2 + q^h) - h*ln(p) = 0. The step is limited to 10 times that of Newton's method.
+Private Function RefineExponent(ByVal lnp As Double, ByVal lnq As Double, ByVal h As Double) As Double
+    Dim qh As Double, t As Double, g As Double, d As Double
+
+    qh = Exp(lnq * h)
+    t = 2# + qh
+    g = Log(t) - lnp * h
+    d = lnp * t - lnq * qh            ' the first derivative times -t
+    RefineExponent = h + g * t * d / (d * d - MinD(g * lnq * lnq * qh, 0.9 * d * d))
+End Function
+
+' Sgn(y)*|y/scale|^p for y <> 0, with logScale = Ln(scale)
+Private Function SignedPower(ByVal y As Double, ByVal p As Double, ByVal logScale As Double) As Double
+    SignedPower = Sgn(y) * PositiveExp(p * (Log(Abs(y)) - logScale))
+End Function
+
+' The opposite of SignedPower, with p = 1/power
+Private Function InversePower(ByVal y As Double, ByVal p As Double, ByVal logScale As Double) As Double
+    InversePower = Sgn(y) * PositiveExp(p * Log(Abs(y)) + logScale)
+End Function
+
+' Exp(t) within the range of the positive numbers: the largest one if it
+' overflows, and never 0, so that an ordinate keeps its sign
+Private Function PositiveExp(ByVal t As Double) As Double
+    If t < 709.782712893 Then
+        PositiveExp = Exp(t)
+        If PositiveExp = 0# Then PositiveExp = 2# ^ -1074
+    Else
+        PositiveExp = MAX_DOUBLE
+    End If
+End Function
+
+' Fits h = 1/m > 1 to (p^h + q^h)/(1 + q^h) = c: the power function then passes
+' through both ends of the bracket and the point b between them. p and q are the
+' ordinates at the ends on the side of b and on the opposite one, relative to that
+' of b, and c is the width of the bracket relative to the distance from b to the
+' opposite end. 0 if no such h up to MAX_EXPONENT is found, or on overflow.
+' The equation is solved as p^h = c + (c - 1)*q^h, divided by q^h if q > 1. Its
+' residual F(h) = a*h - ln(s + v*exp(-b*h)) is concave, and the exponential is at
+' most 1 and known at h = 1. The first crossing, on the rising branch, is found by
+' Halley's method.
+' The result is an estimate, and the detector uses it only if two steps agree. If
+' q > p, there are two such h or none. A near miss at the maximum of F may also
+' give a result.
+Private Function FitSteepExponent(ByVal p As Double, ByVal q As Double, ByVal c As Double) As Double
+    Dim a As Double, b As Double, s As Double, v As Double, t As Double
+    Dim h As Double, u As Double, w As Double, d As Double, g As Double, k As Double
+    Dim n As Double, nMin As Double, dh As Double, h4 As Double, i As Long
+
+    On Error GoTo done
+    If Not (p > 1# And q > 0# And c > 1#) Then Exit Function
+    ' The left side L(h) cannot reach c. These bounds need no logarithms and reject
+    ' most steps at kinks and jumps.
+    If q >= p Then
+        If c >= 1# + p / q Then Exit Function ' L(h) < 1 + (p/q)^h <= 1 + p/q
+    ElseIf p < 2# Then
+        t = p * p: t = t * t
+        If t * t * t < c Then Exit Function ' L(h) <= p^h <= p^MAX_EXPONENT
+    End If
+    If q > 1# Then                    ' t = exp(-b*h)
+        a = Log(p / q): b = Log(q): s = c - 1#: v = c: t = 1# / q
+    Else
+        a = Log(p): b = -Log(q): s = c: v = c - 1#: t = q
+    End If
+    h = 1#
+    For i = 1 To 8
+        u = v * t
+        w = s + u
+        d = a + b * (u / w)           ' F'
+        If d <= 0# Then Exit Function ' beyond the maximum
+
+        g = Log(w) - a * h            ' -F
+        If i = 1 And g <= 0# Then Exit Function ' m > 1
+
+        k = b * b * (u / w) * (s / w) ' -F''
+        ' The step of Halley's method, at most twice that of Newton's. The next h is at most 4*h.
+        n = d * d - 0.5 * g * k
+        nMin = 0.5 * d * d
+        If n < nMin Then n = nMin
+        dh = g * d / n
+        h4 = 4# * h
+        h = h + dh
+        If h4 < h Then h = h4
+        If Not (h >= 1# And h <= MAX_EXPONENT) Then Exit Function
+
+        If Abs(dh) < 0.02 * h Then FitSteepExponent = h: Exit Function ' the stop is heuristic
+
+        t = Exp(-b * h)
+    Next i
+done:
+End Function
+
+' Called after an interpolation step that is slow, although the bracket does not
+' lag behind. Returns the exponent 1/m > 1 that makes the function linear at the
+' root, or 1 if it is not certain: the exponents of two such steps must agree
+' within 5 % (less after each return to bisection). Starts over on overflow.
+Private Function SteepRootPower(ByRef s As SteepRootDetector, ByVal xa As Double, ByVal ya As Double, _
+                                ByVal xb As Double, ByVal yb As Double, ByVal xb0 As Double, _
+                                ByVal yb0 As Double, ByVal margin As Double) As Double
+    Dim c As Double, p As Double, q As Double, h As Double, fitError As Double
+
+    SteepRootPower = 1#
+    If s.fits >= MAX_FITS Then Exit Function
+
+    On Error GoTo startOver
+    c = (xb0 - xa) / (xb - xa)
+    ' f does not grow less than linearly from b to b0
+    If Not ((yb0 - ya) / (yb - ya) < 0.97 * c) Then GoTo startOver
+
+    p = yb0 / yb
+    q = -ya / yb
+    If s.c <> 0# Then                 ' not the first such step. Fast and closing steps between them are skipped.
+        s.fits = s.fits + 1
+        h = FitSteepExponent(p, q, c)
+        If h <> 0# Then
+            If s.h = 0# Then s.h = FitSteepExponent(s.p, s.q, s.c)
+            fitError = Abs(h - s.h)
+            s.h = h
+            If fitError <= 0.05 * margin * h Then
+                SteepRootPower = SnapExponent(h, fitError / h, margin)
+                ' An exponent that repeats within 0.1 % is not rounded by more than 0.2 %
+                If SteepRootPower = 0# Then
+                    SteepRootPower = h
+                ElseIf fitError < 0.001 * h And Abs(SteepRootPower - h) > 0.002 * h Then
+                    SteepRootPower = h
+                End If
+            End If
+        ElseIf s.h = 0# Then
+            s.h = -1#                 ' the next step has no exponent to agree with, so the first one is never fitted
+        End If
+    Else
+        s.p = p: s.q = q
+    End If
+    s.c = c
+    Exit Function
+startOver:
+    s.c = 0#: s.h = 0#
 End Function
 
 ' x is the root of f(x) = (x - r)/(p*x^2 + q*x + s) through a, b (with the
@@ -344,6 +697,15 @@ Private Function TimesLess(ByVal m As Double, ByVal a As Double, ByVal b As Doub
     End If
 End Function
 
+' m*a > b, in the same way
+Private Function TimesMore(ByVal m As Double, ByVal a As Double, ByVal b As Double) As Boolean
+    If a < 1E+300 Then
+        TimesMore = m * a > b
+    Else
+        TimesMore = (m * 0.015625) * a > b * 0.015625
+    End If
+End Function
+
 ' ---- replace every reference to x_cell in y_cell's formula
 '      with the placeholder "{X}" -----------------------------
 Private Function BuildTemplate(x_cell As Range, y_cell As Range) As String
@@ -380,14 +742,23 @@ End Function
 
 ' f(x) from y_cell's formula. Str gives at most 15 significant digits, so x is
 ' written as hi + lo with hi = Val(Str(x)) and lo = x - hi (exact), and the
-' formula sees x itself rather than x rounded to 15 digits.
+' formula sees x itself rather than x rounded to 15 digits. Evaluate takes up to
+' 255 characters. A longer formula needs LET (Excel 2021 or later). Without it,
+' find_root returns #VALUE!.
 Private Function fEval(ByVal tmpl As String, ws As Worksheet, _
                        ByVal x As Double) As Double
-    Dim s As String, hi As Double
+    Dim s As String, hi As Double, expr As String, y As Variant
     s = Trim$(Str(x))
     hi = Val(s)
     If hi <> x Then s = s & "+" & Trim$(Str(x - hi))
-    fEval = CDbl(ws.Evaluate(Replace$(tmpl, "{X}", "(" & s & ")")))  ' eval in y_cell's sheet
+    expr = Replace$(tmpl, "{X}", "(" & s & ")")
+    If Len(expr) <= 255 Then
+        y = ws.Evaluate(expr)         ' eval in y_cell's sheet
+    Else
+        y = ws.Evaluate("LET(x_," & s & "," & Replace$(tmpl, "{X}", "x_") & ")")
+        If IsError(y) Then Err.Raise 13
+    End If
+    fEval = CDbl(y)
 End Function
 
 Private Function MaxD(ByVal a As Double, ByVal b As Double) As Double

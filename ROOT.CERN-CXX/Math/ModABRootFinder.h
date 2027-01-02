@@ -32,6 +32,9 @@ namespace ROOT::Math {
    enough to linear within the bracket. If they do not shrink the bracket fast enough, it
    returns to bisection. This gives superlinear convergence on well-behaved functions, while
    retaining the robustness of bisection. Each iteration evaluates the function once.
+   At a flat (multiple) root, f(x) ~ c*(x - r)^m with m > 1, it finds m from the bisection steps
+   and solves for sign(f)*|f|^(1/m), which has a simple root there. At a steep root, m < 1, it
+   finds m from the slow interpolation steps and does the same.
 
    N. Ganchovski, O. Smith, C. Rackauckas, L. Tomov, A. Traykov, Improvements to the Modified
    Anderson-Björck (modAB) Root-Finding Algorithm, Algorithms 2026, 19, 332,

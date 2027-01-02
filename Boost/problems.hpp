@@ -228,7 +228,7 @@ inline std::vector<Problem> make_problems() {
     add("f98", -10, 10, {0.6309573444801932}, F(pow(x, 15) - 0.001));
     add("f99", -10, 10, {0.6660846290809158}, F(pow(x, 17) - 0.001));
     add("f100", 0, E, {0.75}, F(cbrt((4*x - 3)/x)));
-    add("f101", -3, 1, {0}, F(x < 0.0 ? -x*x : 7*x*x));
+    add("f101", -PI, 1, {0}, F(x < 0.0 ? -x*x : 7*x*x));
 #undef F
     return ps;
 }

@@ -16,7 +16,7 @@
             out ReturnCode returnCode,
             double aTol = 1e-14, double rTol = 1e-14)
         {
-            if (!Initialize(f, x1, x2, aTol, rTol, out Node p1, out Node p2, out var F))
+            if (!Initialize(f, x1, x2, aTol, rTol, out Node p1, out Node p2))
             {
                 returnCode = ReturnCode.Invalid;
                 return double.NaN;
@@ -30,7 +30,7 @@
                 if (p2.X - p1.X <= xTol)
                     return x3;
 
-                Node p3 = new(x3, F);
+                Node p3 = new(x3, f);
                 if (p3.Y == 0)
                     return x3;
 

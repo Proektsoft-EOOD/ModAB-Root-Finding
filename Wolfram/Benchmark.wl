@@ -26,8 +26,10 @@ runRModAB[{_, f_, a_, b_}] := Module[{n = 0, g, x},
 
 runFindRoot[{_, f_, a_, b_}, method_, start_] := Module[{n = 0, g, z, x},
    g[w_?NumericQ] := (n++; exact[f[w]]);
-   x = Quiet[z /. FindRoot[g[z], start[z, a, b], Method -> method,
-       AccuracyGoal -> $goal, PrecisionGoal -> $goal, MaxIterations -> $maxIterations]];
+   (* Replace does not run FindRoot again if it returns unevaluated, as on f100 *)
+   x = Quiet[Replace[FindRoot[g[z], start[z, a, b], Method -> method,
+       AccuracyGoal -> $goal, PrecisionGoal -> $goal, MaxIterations -> $maxIterations],
+      {{_ -> root_} :> root, _ -> Indeterminate}]];
    {If[NumberQ[x], x, Indeterminate], n}];
 
 bracket = {#1, #2, #3} &;          (* two starting values: the ends of the bracket *)

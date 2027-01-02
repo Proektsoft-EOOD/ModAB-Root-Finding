@@ -12,6 +12,18 @@ plays every step inside every iteration:
 * **Bisection:** the midpoint x, the chord value yₘ, the evaluation of f(x) and
   the linearity test. The test's tolerance is drawn as a band around yₘ. If
   f(x) falls inside the band, the method switches to A&B.
+* **Flat or steep root**, f(x) ≈ c·(x − r)^m with m > 1 (flat, a multiple root) or m < 1 (steep):
+  * from the third bisection step in a row that looks flat or steep, the function c·(x − r)^m
+    through both ends of the bracket and the midpoint, with its m. If the last three values of m
+    agree, the method switches to A&B.
+  * at a steep root, also after a slow A&B step whose bracket does not lag behind: the same
+    function through both ends of the bracket before the step and the new point. If two such
+    steps agree on m, the A&B steps go on with F.
+  * the change of the curve from f to F = sign(f)·|f|^(1/m), which is nearly linear at the
+    root. At a steep root, f is first divided by the larger ordinate of the bracket, against
+    overflow. The A&B steps then work with F. The log shows m at the switch, e.g.
+    "Bisection → A&B, m = 3" or "A&B secant (inflection), m = 1/3". Its f(x) column is always f itself.
+  * the change back to f, if m turns out to be wrong
 * **A&B:**
   * the weight w of a, drawn as the ordinate w·f(a) next to the residual f(a).
     The latest point b never has a weight.
@@ -31,12 +43,14 @@ plays every step inside every iteration:
   * the A&B weight, as a step of its own when a is retained: w is multiplied by
     m = 1 − f(x)/f(b), or by 0.5 if m ≤ 0, where b is the end before the update.
     The secant pivots, so that its zero moves from "xₛ before" to "next xₛ",
-    towards a. In 85 of the 101 test problems, this happens 0 to 3 times. f36, f76,
-    f79, f81 and f100 show it 7 to 19 times.
+    towards a. In 87 of the 101 test problems, this happens 0 to 3 times. f76, f79,
+    f81 and f101 show it 7 to 19 times.
   * the threshold check. The method returns to bisection if the bracket lags
     behind the one that bisection would have reached, unless |f(x)| drops 42 times
-    (up to 7 steps) or 4 times (up to 3 steps). Each return halves the margin of
-    the linearity test.
+    (up to 7 steps) or 4 times (up to 3 steps). At a flat root, it also returns if
+    |F(x)| does not even halve. At a steep root, F is dropped if |F(x)| does not drop 8 times,
+    and the A&B steps go on with f, unless the bracket lags behind. Each return, and each
+    dropped F, halves the margin of the linearity test.
 
 The view zooms smoothly onto each new bracket, down to widths of about 1e-14,
 and uses offset tick labels at deep zoom. The y-range is set by the bracket
@@ -74,13 +88,15 @@ The expression syntax has:
 * the functions `sin cos tan asin acos atan sinh cosh tanh exp ln log log10
   log2 sqrt cbrt abs sign floor ceil min max pow atan2 hypot`
 
-The solver evaluates f at the same points as `ModAB.py`, bit for bit. This was
-checked by replaying the 101 test problems with the brackets of the test file
-(1844 evaluations) and 4000 other cases: shifted brackets, flat roots, very large
-and very small function values, and tolerances down to 0. The page calculates f
-with the browser's math functions, which can round the last bit differently from
-Python's. In Chrome 156, all 101 problems of the page still give the same root and
-evaluation count as in Python.
+The solver evaluates f at the same points as `ModAB.py`, bit for bit, when both use the
+same math functions. This was checked against `TypeScript/ModAB.ts`, the port of `ModAB.py`
+that runs on the same JavaScript engine: on the 101 test problems with the brackets of the test
+file (1259 evaluations) and on more than 19 000 other cases: random brackets, flat and steep
+roots, jumps, poles, very large and very small function values, and tolerances down to 0.
+The page calculates f and the
+powers with the browser's math functions, which can round the last bit differently from
+Python's. In Chrome 156, all 101 problems of the page still give the same evaluation
+count as in Python, and the same root, except for f26, where the roots differ by 1.2e-14.
 
 ## Controls
 

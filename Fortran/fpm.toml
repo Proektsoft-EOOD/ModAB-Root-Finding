@@ -1,8 +1,8 @@
 name = "root_module"
 version = "0.1.0"
 license = "BSD-3-Clause"
-description = "Root solvers for modern Fortran, including the modAB method (fork of roots-fortran)"
-homepage = "https://github.com/Proektsoft-EOOD/roots-fortran"
+description = "RModAB root-finding method for modern Fortran, with roots-fortran for the benchmarks"
+homepage = "https://github.com/Proektsoft-EOOD/ModAB-Root-Finding"
 
 [library]
 source-dir = "src"

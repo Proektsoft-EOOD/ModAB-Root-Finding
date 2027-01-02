@@ -13,10 +13,12 @@ namespace Proektsoft.Root
             Y = y;
         }
 
-        public Node(double x, Func<double, double> F)
+        // Evaluates f(x) and counts the call
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public Node(double x, Func<double, double> f)
         {
             X = x;
-            Y = F(x);
+            Y = Solver.EvaluateAndCount(f, x);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

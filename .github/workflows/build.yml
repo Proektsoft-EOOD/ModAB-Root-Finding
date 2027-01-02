@@ -130,8 +130,16 @@ jobs:
       - name: Install gfortran
         run: sudo apt-get update && sudo apt-get install -y gfortran
 
-      - name: Compile module
-        run: gfortran -c -O2 src/root_module.F90 -o root_module.o
+      - name: Compile modules
+        run: |
+          gfortran -c -O2 src/rmodab_module.F90 -o rmodab_module.o
+          gfortran -c -O2 src/root_module.F90 -o root_module.o
+        working-directory: Fortran
+
+      - name: Compile and run RModAB edge tests
+        run: |
+          gfortran -O2 src/rmodab_module.F90 test/rmodab_edge_tests.f90 -o rmodab_edge_tests
+          ./rmodab_edge_tests
         working-directory: Fortran
 
       - name: Compile and run OO tests

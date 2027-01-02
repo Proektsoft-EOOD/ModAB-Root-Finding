@@ -1,19 +1,19 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ModAB, step by step — animated Rational ModAB root finding</title>
-<meta name="description" content="Animated walk through the Rational ModAB (modified Anderson–Björck) bracketing root-finding method: bisection and its linearity test, the A&B secant, the rational step and its limits, the closing step and the A&B weight, on 101 test problems or your own function.">
+<meta name="description" content="Animated walk through the Rational ModAB (modified Anderson–Björck) bracketing root-finding method: bisection and its linearity test, the A&B secant, the rational step and its limits, the closing step, the A&B weight and the steps for flat and steep roots, on 101 test problems or your own function.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <meta property="og:type" content="website">
 <meta property="og:title" content="ModAB, step by step">
-<meta property="og:description" content="Animated walk through the Rational ModAB (modified Anderson–Björck) bracketing root-finding method: bisection and its linearity test, the A&B secant, the rational step and its limits, the closing step and the A&B weight, on 101 test problems or your own function.">
+<meta property="og:description" content="Animated walk through the Rational ModAB (modified Anderson–Björck) bracketing root-finding method: bisection and its linearity test, the A&B secant, the rational step and its limits, the closing step, the A&B weight and the steps for flat and steep roots, on 101 test problems or your own function.">
 <meta property="og:image" content="og-image.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#1a1a19,#ececea);--mut:light-dark(#5e5e59,#a6a6a0);--line:light-dark(#d8d8d4,#363633);--panel:light-dark(#ececea,#232322);--plot:light-dark(#fbfbfa,#1e1e1d);--hl:light-dark(#fff8c2,#2f2d1c);--acc:#ffe600;
---c-curve:var(--ink);--c-pt:light-dark(#1a1a19,#ffffff);--c-sky:light-dark(#1d6fd6,#7db8ff);--c-skyh:light-dark(rgba(29,111,214,.5),rgba(125,184,255,.55));--c-co:light-dark(#d8432b,#ff7a63);--c-bar:light-dark(rgba(216,67,43,.2),rgba(255,122,99,.26));--c-gold:light-dark(#b07a00,#ffd447);--c-grn:light-dark(#1e9a4f,#4fd07f);--c-gh:light-dark(rgba(26,26,25,.42),rgba(236,236,234,.5));--c-halo:light-dark(rgba(251,251,250,.92),rgba(30,30,29,.9));--c-grid:light-dark(rgba(0,0,0,.07),rgba(255,255,255,.07));--c-axis:light-dark(rgba(0,0,0,.45),rgba(255,255,255,.45));--c-tick:light-dark(rgba(0,0,0,.55),rgba(255,255,255,.6));--c-shade:light-dark(rgba(0,0,0,.045),rgba(255,255,255,.055));--c-edge:light-dark(rgba(0,0,0,.25),rgba(255,255,255,.28))}
+--c-curve:var(--ink);--c-pt:light-dark(#1a1a19,#ffffff);--c-sky:light-dark(#1d6fd6,#7db8ff);--c-skyh:light-dark(rgba(29,111,214,.5),rgba(125,184,255,.55));--c-co:light-dark(#d8432b,#ff7a63);--c-bar:light-dark(rgba(216,67,43,.2),rgba(255,122,99,.26));--c-gold:light-dark(#b07a00,#ffd447);--c-grn:light-dark(#1e9a4f,#4fd07f);--c-vio:light-dark(#7b4db6,#b28cf0);--c-gh:light-dark(rgba(26,26,25,.42),rgba(236,236,234,.5));--c-halo:light-dark(rgba(251,251,250,.92),rgba(30,30,29,.9));--c-grid:light-dark(rgba(0,0,0,.07),rgba(255,255,255,.07));--c-axis:light-dark(rgba(0,0,0,.45),rgba(255,255,255,.45));--c-tick:light-dark(rgba(0,0,0,.55),rgba(255,255,255,.6));--c-shade:light-dark(rgba(0,0,0,.045),rgba(255,255,255,.055));--c-edge:light-dark(rgba(0,0,0,.25),rgba(255,255,255,.28))}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
@@ -33,7 +33,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88em;overflow-
 .top hr{border:0;border-top:1px solid var(--line);margin:10px 0}
 .more{color:var(--mut)}.more summary{cursor:pointer}.more p{margin:4px 0 0}
 .more:not([open])>summary{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.top .more{margin:0 0 16px}
+.top .more{margin:0 0 16px;font-size:15px;line-height:1.3}
 .form{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
 .form label{display:grid;gap:3px;font-size:13px;color:var(--mut)}
 .form input,.form select{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:44px;width:100%}
@@ -48,7 +48,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88em;overflow-
 <h1>ModAB, step by step</h1>
 <hr>
 <details class="more"><summary>Each iteration of the rational modified Anderson–Björck method, animated.</summary>
-<p>The scenes show the bisection midpoint and its linearity test, the A&amp;B secant, the rational step through 3 or 4 points and its limits, the closing step and the A&amp;B weight. The end of the bracket evaluated last is b, and the opposite end is a. It plays until the bracket closes, unless you pause it.</p></details>
+<p>The scenes show the bisection midpoint and its linearity test, the A&amp;B secant, the rational step through 3 or 4 points and its limits, the closing step and the A&amp;B weight. If the root is flat or steep, f(x) ≈ c·(x − r)ᵐ with m above or below 1, they also show how m is found from the bisection steps or from slow interpolation steps, and how the method then solves for sign(f)·|f|<sup>1/m</sup>, which is nearly straight. The end of the bracket evaluated last is b, and the opposite end is a. It plays until the bracket closes, unless you pause it.</p></details>
 <form class="form" id="frm">
 <label class="pre">Test problem (f01–f101)<select id="pre"></select></label>
 <label class="fx">f(x) =<input id="fx" spellcheck="false" autocomplete="off"></label>
@@ -71,8 +71,8 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88em;overflow-
 #bm{font-weight:700}
 .side{display:flex;flex-direction:column;gap:12px}
 .card{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
-.card h2{font-size:17px;font-weight:600;line-height:1.25;margin-bottom:8px}
-#stx{font-size:15px;line-height:1.6;color:var(--ink);min-height:9.5em}
+.card h2{font-size:17px;font-weight:600;line-height:1.25;margin-bottom:6px}
+#stx{font-size:14px;line-height:1.3;color:var(--ink);min-height:9.5em}
 #stx code{background:var(--panel);padding:0 3px;border-radius:3px}
 #stx b{font-weight:700}
 .stg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:12px;font-size:13px}
@@ -94,16 +94,16 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88em;overflow-
 <div class="stg" id="stg"></div></div>
 <div class="card">
 <div class="ctl">
+<button class="btn gh" id="bRe" title="Restart" aria-label="Restart"><b style="margin-right: -3pt; font-size: 130%;">∣</b>◀</button>
 <button class="btn gh" id="bBack" title="Previous step (←)" aria-label="Previous step">◀</button>
 <button class="btn" id="bPlay" title="Play / pause (space)">Pause</button>
 <button class="btn gh" id="bStep" title="Next step (→)" aria-label="Next step">▶</button>
-<button class="btn gh" id="bRe" title="Restart" aria-label="Restart">⟲</button>
-<button class="btn gh" id="bEnd" title="Jump to the result" aria-label="Jump to the result">⇥</button>
+<button class="btn gh" id="bEnd" title="Jump to the result" aria-label="Jump to the result">▶<b style="margin-left: -3pt; font-size: 130%;">∣</b></button>
 </div>
 <label class="spd">Speed<input type="range" id="spd" min="-2" max="3" step="0.25" value="0"><span id="spv">1×</span></label>
 <div class="prog"><i id="pg"></i></div>
 </div>
-<div class="key"><span><i style="background:var(--c-sky)"></i>bisection</span><span><i style="background:var(--c-co)"></i>A&amp;B weight, secant</span><span><i style="background:var(--c-gold)"></i>rational model</span><span><i style="background:var(--c-pt)"></i>evaluated point</span><span>▲ point outside the view</span></div>
+<div class="key"><span><i style="background:var(--c-sky)"></i>bisection</span><span><i style="background:var(--c-co)"></i>A&amp;B weight, secant</span><span><i style="background:var(--c-gold)"></i>rational model</span><span><i style="background:var(--c-vio)"></i>power fit (flat or steep root)</span><span><i style="background:var(--c-pt)"></i>evaluated point</span><span>▲ point outside the view</span></div>
 </div>
 </div></section>
 
@@ -125,7 +125,7 @@ tr.on{background:var(--hl);box-shadow:inset 3px 0 var(--ink)}
 tr.res td{color:var(--mut)}
 </style>
 <section class="low"><div class="wrap lg">
-<div><h2>Convergence</h2><details class="more s"><summary>Bracket width and |f(x)| per iteration, log scale.</summary><p>Dots are coloured by the step that produced x.</p></details><canvas id="conv"></canvas></div>
+<div><h2>Convergence</h2><details class="more s"><summary>Bracket width and |f(x)| per iteration, log scale.</summary><p>Dots are coloured by the step that produced x. Dashed verticals: the method switches to A&amp;B (green), returns to bisection (red), or takes or drops a power of f between interpolation steps (violet). A ring marks a closing step.</p></details><canvas id="conv"></canvas></div>
 <div><h2>Iteration log</h2><p class="s">Click a row to replay that iteration.</p>
 <div class="tbl"><table><thead><tr><th>#</th><th>Step</th><th>x</th><th>f(x)</th><th>Width</th><th>Evals</th></tr></thead><tbody id="log"></tbody></table></div></div>
 </div></section>
@@ -180,9 +180,116 @@ function closingStep(x,a,b,a0,eps,threshold){
   if(x===a.x)x=nextAfter(x,b.x);else if(x===b.x)x=nextAfter(x,a.x);
   return{x,threshold,how};
 }
+const MIN_VALUE=Number.MIN_VALUE,MAX_EXPONENT=12,MAX_FITS=12; // exponents above 12 belong to jumps, or to functions like a logarithm
+// sign(y)·|y/scale|^p. The result is never 0, so it keeps its sign.
+const signedPower=(y,p,logScale)=>{const t=Math.exp(p*(Math.log(Math.abs(y))-logScale));return(y<0?-1:1)*(t<MIN_VALUE?MIN_VALUE:t)};
+// The opposite of signedPower, with p = 1/power
+const inversePower=(y,p,logScale)=>{const t=Math.exp(p*Math.log(Math.abs(y))+logScale);return(y<0?-1:1)*(t<MIN_VALUE?MIN_VALUE:t)};
+const rint=v=>{const r=Math.round(v);return r-v===.5&&r%2!==0?r-1:r}; // to the nearest integer, ties to even, as in Python
+// c·(x − r)^m, with any m > 0, can pass through the ends of the bracket and its midpoint y3: the end on the side of
+// y3 exceeds both y3 and the opposite end
+const canBePower=(y1,y2,y3)=>y3>0?y1+y2>0&&(y1>y3||y2>y3):y1+y2<0&&(y1<y3||y2<y3);
+// An odd exponent within 10 % of m, or a multiple of 1/2, if m is that close to it. Otherwise 0.
+function snapExponent(m,error,margin){
+  const odd=2*rint(.5*(m-1))+1;if(Math.abs(m-odd)<=.1*margin*odd)return odd;
+  const halves=rint(2*m);return Math.abs(2*m-halves)<=(error+2e-3)*halves?.5*halves:0}
+const snapKind=(m,v,margin)=>v===0?'none':v%2===1&&Math.abs(m-v)<=.1*margin*v?'odd':'half'; // for the scenes only
+// Fits h = 1/m > 1 to (p^h + q^h)/(1 + q^h) = c: the power function then passes through both ends of the bracket
+// and the point b between them. Solved as p^h = c + (c − 1)·q^h by Halley's method. NaN if no h up to 12 is found.
+function fitSteepExponent(p,q,c){
+  if(!(p>1&&q>0&&c>1&&Number.isFinite(p)&&Number.isFinite(q)&&Number.isFinite(c)))return NaN;
+  if(q>=p){if(c>=1+p/q)return NaN} // the left side cannot reach c
+  else if(p<2){let p4=p*p;p4*=p4;if(p4*p4*p4<c)return NaN}
+  let a,b,s,v,t;
+  if(q>1){a=Math.log(p/q);b=Math.log(q);s=c-1;v=c;t=1/q}else{a=Math.log(p);b=-Math.log(q);s=c;v=c-1;t=q}
+  let h=1; // t = exp(−b·h)
+  for(let i=0;i<8;i++){
+    const u=v*t,w=s+u;if(!Number.isFinite(w))return NaN;
+    const d=a+b*(u/w);if(d<=0)return NaN; // beyond the maximum
+    const g=Math.log(w)-a*h;if(i===0&&g<=0)return NaN; // m > 1
+    const k=b*b*(u/w)*(s/w),d2=d*d;if(d2===0)return NaN;
+    const n=d2-.5*g*k,nMin=.5*d2,dh=g*d/(n>nMin?n:nMin),h4=4*h; // at most twice the step of Newton's method
+    h+=dh;if(h4<h)h=h4;
+    if(!(h>=1&&h<=MAX_EXPONENT))return NaN;
+    if(Math.abs(dh)<.02*h)return h;
+    t=Math.exp(-b*h);
+  }
+  return NaN;
+}
+// Checks if the root is steep, f(x) ≈ c·(x − r)^m with m < 1, by fitting this model to the interpolation steps that
+// are slow, although the bracket does not lag behind: to both ends of the bracket before the step, a and b0, and
+// the point b inside. add() returns the exponent 1/m > 1, or 1 if it is not certain: the exponents of two such
+// steps must agree. It also returns what the scenes show.
+function steepRootDetector(){
+  const D={fits:0,p:0,q:0,c:0,h:0}; // p, q: the first step that looks steep; c: its ratio of distances, then that of the last such step; h: the last exponent, 0 if none was tried, −1 if the fits failed
+  D.reset=()=>{D.c=D.h=0};
+  D.add=(a,b,b0,margin)=>{
+    if(D.fits>=MAX_FITS)return{power:1,why:'stopped'};
+    const c=(b0.x-a.x)/(b.x-a.x),g=(b0.y-a.y)/(b.y-a.y);
+    if(!(g<.97*c)){D.reset();return{power:1,why:'linear',c,g}} // f does not grow less than linearly from b to b0
+    const p=b0.y/b.y,q=-a.y/b.y,R={power:1,why:'first',p,q,c,g};
+    if(D.c!==0){ // not the first such step
+      D.fits++;R.why='fit';
+      const h=R.h=fitSteepExponent(p,q,c);
+      if(!Number.isNaN(h)){
+        if(D.h===0)D.h=fitSteepExponent(D.p,D.q,D.c);
+        const error=Math.abs(h-D.h);R.hb=D.h;D.h=h;
+        if(error<=.05*margin*h){
+          let power=snapExponent(h,error/h,margin);R.how=snapKind(h,power,margin);
+          // an exponent that repeats within 0.1 % is not rounded by more than 0.2 %
+          if(power!==0&&error<.001*h&&Math.abs(power-h)>.002*h){power=0;R.how='exact'}
+          R.power=power===0?h:power;R.settled=true;
+        }
+      }else if(D.h===0)D.h=-1; // the next step has no exponent to agree with
+    }else{D.p=p;D.q=q}
+    D.c=c;return R;
+  };
+  return D;
+}
+// Solves p^h − q^h = 2 for h = 1/m with a rational function of ln(q)/ln(p). The error is about 0.1 %.
+function fitExponent(lnp,lnq){const r=lnq/lnp;
+  return(1.09811+r*(-1.562382+r*(.553924+r*(-.09719+r*.03509))))/(lnp*(1+r*(-1.752531+r*(.849116+r*(-.141262+r*.050565)))))}
+// One step of Halley's method for ln(2 + q^h) − h·ln(p) = 0
+function refineExponent(lnp,lnq,h){const qh=Math.exp(lnq*h),t=2+qh,g=Math.log(t)-lnp*h,
+  d=lnp*t-lnq*qh,d2=d*d,k=g*lnq*lnq*qh;return h+g*t*d/(d2-(k<.9*d2?k:.9*d2))}
+// Checks if the root is flat, f(x) ≈ c·(x − r)^m, by fitting this model to the bisection steps: to both ends of the
+// bracket and its midpoint. It finds a steep root too, if the bisection steps get to it first. add() returns the
+// exponent 1/m, or 1 if it is not certain, and what the scenes show.
+function flatRootDetector(){
+  const D={steps:0,unsettled:0,first:null,h1:0,h2:0};
+  const ratios=(ya,yb,y)=>(ya<0)!==(y<0)?[yb/y,-ya/y]:[ya/y,-yb/y];
+  D.add=(ya,yb,yb0,y,margin)=>{
+    const n=++D.steps;if(n===1)D.first=[ya,yb,y];
+    if(n<3)return{power:1,n,why:'count'};
+    if(D.unsettled>=12)return{power:1,n,why:'stopped'};
+    const[p,q]=ratios(ya,yb,y);
+    if(!(p>q&&q>0&&p>1&&Number.isFinite(p)))return{power:1,n,why:'range'};
+    if(n===3){D.h1=0;D.h2=fitExponent(Math.log(yb0/yb),Math.log(-ya/yb))}
+    const lnp=Math.log(p),lnq=Math.log(q),h=fitExponent(lnp,lnq),limit=.05*margin*h,d2=Math.abs(h-D.h2);
+    if(D.h1===0&&d2<=limit){const[p1,q1]=ratios(...D.first);D.h1=fitExponent(Math.log(p1),Math.log(q1))}
+    const d1=Math.abs(D.h2-D.h1),R={power:1,n,why:'fit',p,q,h,ha:D.h1,hb:D.h2,limit};
+    D.h1=D.h2;D.h2=h;
+    if(!(d2<=limit&&d2<=d1+3e-3*h)){D.unsettled++;R.drift=d2<=limit;return R}
+    R.settled=true;
+    if(!(h>0&&h<=MAX_EXPONENT)){R.how='range';return R}
+    // If m is neither odd, nor a multiple of 1/2, as for x·|x|, it needs a more exact fit
+    const steep=h>1,est=steep?h:1/h,m=snapExponent(est,d2/h,margin);
+    if(m===0){const e=refineExponent(lnp,lnq,h);R.how='refined';if(e>0&&e<=MAX_EXPONENT)R.power=e;else R.how='range';return R}
+    R.power=steep?m:1/m;R.how=snapKind(est,m,margin);
+    // Three exponents that agree within 0.3 % are not rounded by more than 1 %, as for sign(x)·|x|^3.2
+    if((d1>d2?d1:d2)<.003*h&&Math.abs(m-est)>.01*m){
+      const e=refineExponent(lnp,lnq,h);
+      if(e>0&&e<=MAX_EXPONENT&&Math.abs(e-R.power)>.01*R.power){R.power=e;R.how='exact'}
+    }
+    return R;
+  };
+  return D;
+}
+// The multiplicity m = 1/power and the exponent of |f|, as text
+const mText=p=>p>1&&Number.isInteger(p)?'1/'+p:fy(1/p),eText=p=>p<1?'1/'+fy(1/p):fy(p);
 const fx=v=>String(v);
 const fy=v=>{if(!Number.isFinite(v))return String(v);if(v===0)return'0';const a=Math.abs(v);return a>=1e-3&&a<1e5?String(+v.toPrecision(6)):v.toExponential(3)};
-const C={lw:'lw',wh:'wh',sky:'sky',co:'co',gold:'gold',gh:'gh'}; // palette keys, resolved by the page
+const C={lw:'lw',wh:'wh',sky:'sky',co:'co',gold:'gold',vio:'vio',gh:'gh'}; // palette keys, resolved by the page
 
 // y-range from the bracket's endpoint ordinates (not from samples of the whole view)
 function yr(V){let lo=V.lo,hi=V.hi;if(!(hi-lo>0)){const m=Math.max(Math.abs(lo),Math.abs(hi),1e-300);lo=-m;hi=m}const p=(hi-lo)*.15;V.ya=lo-p;V.yb=hi+p;return V}
@@ -204,22 +311,27 @@ function buildRun(fn,X1,X2,xtol,ytol,maxiter){
   // The bracket: b is the point evaluated last, a is the opposite end; a0, b0 are the points dropped last beyond them
   let a={x:x1,y:NaN},b={x:x2,y:NaN},a0={x:-Infinity,y:NaN},b0={x:Infinity,y:NaN};
   let bis=true,weight=1,margin=1,threshold=0,slow=0,fast=0;
+  // power: exponent 1/m of the ordinates, less than 1 while solving for a flat root and more for a steep one.
+  // logScale: large exponents need scaling of the ordinates, against overflow.
+  let power=1,logScale=0;const flat=flatRootDetector(),steep=steepRootDetector();
+  const G=x=>{const y=fn(x);return power!==1?signedPower(y,power,logScale):y}; // the function that is drawn
+  const nm=()=>power!==1?'F':'f',Fdef=(h=power)=>`sign(f)·|f${h>1?'/s':''}|<sup>${eText(h)}</sup>`;
   // For drawing: a, b are the left and right end, fa, fb their residuals and ya, yb their ordinates with the weight
   const B=()=>{const s=a.x<b.x,l=s?a:b,r=s?b:a,o=q=>q===a?q.y*weight:q.y;
-    return{a:l.x,b:r.x,fa:l.y,fb:r.y,ya:o(l),yb:o(r),na:s?'a':'b',nb:s?'b':'a',ab:!bis,drop:[[a0,'a₀'],[b0,'b₀']].map(([q,nm])=>[q.x,q.y,nm])}};
-  const st=()=>({mode:bis?'Bisection':'A&B',weight,margin,thr:threshold,n});
+    return{a:l.x,b:r.x,fa:l.y,fb:r.y,ya:o(l),yb:o(r),na:s?'a':'b',nb:s?'b':'a',ab:!bis,drop:[[a0,'a₀'],[b0,'b₀']].map(([q,t])=>[q.x,q.y,t])}};
+  const st=()=>({mode:bis?'Bisection':'A&B',weight,margin,thr:threshold,n,F:power!==1?`sign(f)·|f${power>1?'/s':''}|^${power<1?'('+eText(power)+')':eText(power)}`:''});
   let V,se=-1,su=-1; // scene indices of this iteration's evaluation and bracket update
   const sc=(o,items=[])=>{const sid=gsid++;for(const q of items)q.sid=sid;keep.push(...items);
-    S.push(Object.assign({it,view:V,items:keep.slice(),sid,st:st(),hold:1},o));
+    S.push(Object.assign({it,view:V,pw:power,ls:logScale,items:keep.slice(),sid,st:st(),hold:1},o));
     if(o.kind==='upd')su=S.length-1;if(o.title&&o.title.startsWith('Evaluate'))se=S.length-1};
   const pt=(x,y,c,o={})=>Object.assign({t:'pt',x,y,c},o);
   const vl=(x,y0,y1,c,dash)=>({t:'vl',x,y0,y1,c,dash});
   const ln=(x0,y0,x1,y1,c,ext,dash)=>({t:'ln',x0,y0,x1,y1,c,ext,dash});
   const xm=(x,label,c,row=0)=>({t:'xm',x,label,c,row});
-  const view=()=>viewFor(fn,Math.min(a.x,b.x),Math.max(a.x,b.x));
+  const view=()=>viewFor(G,Math.min(a.x,b.x),Math.max(a.x,b.x));
   const finish=(x,title,html,extra)=>{
-    keep=[];V=viewFor(fn,Math.min(a.x,b.x,x),Math.max(a.x,b.x,x));
-    sc({title,html,base:B(),kind:'done',hold:3},[pt(x,fn(x),C.gold,{r:7,label:'root'}),xm(x,'x*',C.gold,0)]);
+    keep=[];V=viewFor(G,Math.min(a.x,b.x,x),Math.max(a.x,b.x,x));
+    sc({title,html,base:B(),kind:'done',hold:3},[pt(x,G(x),C.gold,{r:7,label:'root'}),xm(x,'x*',C.gold,0)]);
     return{S,L,root:x,n,ok:!extra};
   };
 
@@ -231,41 +343,65 @@ function buildRun(fn,X1,X2,xtol,ytol,maxiter){
   a0.y=a.y;b0.y=b.y;
   sc({title:'Initial bracket',kind:'init',base:B(),html:`The method needs a sign change: <code>f(x₁) = ${fy(a.y)}</code>, <code>f(x₂) = ${fy(b.y)}</code>.<br>From now on, <b>b</b> is the end evaluated last and <b>a</b> is the opposite end, so <code>a = x₁</code>, <code>b = x₂</code>. No points have been dropped yet.<br>It starts in <b>bisection</b> mode, with margin 1.`});
 
+  // Replaces the ordinates of all points with sign(y)·|y/scale|^to, or with f again if to = 1, and animates the
+  // change of the curve. html gets the scale.
+  const transform=(to,title,html)=>{
+    keep=[];V=view();const v0=V,o=B(),was=power,wls=logScale,ls=to>1?Math.log(Math.max(Math.abs(a.y),Math.abs(b.y))):0;
+    const cv=to===1?y=>inversePower(y,1/was,wls):y=>signedPower(y,to,ls);
+    [a,b,a0,b0]=[a,b,a0,b0].map(q=>({x:q.x,y:cv(q.y)}));
+    power=to;logScale=ls;V=view();
+    sc({title,base:Object.assign(o,{ab:true}),kind:'pow',hold:1.6,view:v0,view1:V,morph:[was,to,wls,ls],html:html(Math.exp(ls))});
+  };
+
   // The new point c becomes b. Then check if the bracket lags behind bisection.
   const update=(c,switching,closing,width)=>{
-    const ac=Math.abs(c.y),wasAB=!bis||switching;let msg,corr=null;
+    const ac=Math.abs(c.y),wasAB=!bis||switching,f=nm();let msg,corr=null;
     if((b.y<0)===(c.y<0)){
-      msg='<code>f(x)</code> has the sign of <code>f(b)</code> → <b>b₀ ← b, b ← x</b>. The end a is retained.';
+      msg=`<code>${f}(x)</code> has the sign of <code>${f}(b)</code> → <b>b₀ ← b, b ← x</b>. The end a is retained.`;
       if(!bis){const raw=1-c.y/b.y,m=raw>0?raw:.5,old=weight;weight*=m;
         corr={end:a.x<c.x?'a':'b',m,y0:a.y*old,y1:a.y*weight,
-          msg:`The end a was retained once more: the steps converge from one side. To move the next secant towards a, its ordinate gets a smaller weight:<br><code>m = 1 − f(x)/f(b) = ${fy(raw)}</code>${raw>0?'':' ≤ 0 → <code>m = 0.5</code>'} (f(b) is that of the old b)<br><code>w ← m·w = ${fy(old)} × ${fy(m)} = ${fy(weight)}</code><br>Only a has a weight. Its residual f(a) is kept as it is.`};
+          msg:`The end a was retained once more: the steps converge from one side. To move the next secant towards a, its ordinate gets a smaller weight:<br><code>m = 1 − ${f}(x)/${f}(b) = ${fy(raw)}</code>${raw>0?'':' ≤ 0 → <code>m = 0.5</code>'} (${f}(b) is that of the old b)<br><code>w ← m·w = ${fy(old)} × ${fy(m)} = ${fy(weight)}</code><br>Only a has a weight. Its ordinate ${f}(a) is kept as it is.`};
         }
       b0=b;
     }else{
-      msg=`<code>f(x)</code> has the sign of <code>f(a)</code> → <b>a₀ ← b₀, b₀ ← a, a ← b, b ← x</b>. The old a is dropped, and the old b is now the opposite end${wasAB?', with weight <code>w = 1</code>':''}.`;
+      msg=`<code>${f}(x)</code> has the sign of <code>${f}(a)</code> → <b>a₀ ← b₀, b₀ ← a, a ← b, b ← x</b>. The old a is dropped, and the old b is now the opposite end${wasAB?', with weight <code>w = 1</code>':''}.`;
       a0=b0;b0=a;a=b;weight=1;
     }
     b=c;
-    const wn=Math.abs(b.x-a.x);let fb,fell=false;
+    const wn=Math.abs(b.x-a.x);let fb,fell=false,isWrong=false,fit=null,drop=0;
     if(switching){bis=false;threshold=Math.min(width,Number.MAX_VALUE);
       fb=`Interpolation starts. Threshold <code>T = ${fy(threshold)}</code>, the width of the bracket before this step.`}
     else if(bis)fb=`New width <code>${fy(wn)}</code> (halved).`;
     else{
-      const T=threshold;
-      if(wn<=T){slow=fast=0;fb=`Width ${fy(wn)} ≤ threshold ${fy(T)} ✓`}
-      else{const ymin=Math.min(Math.abs(a.y),Math.abs(b0.y));let k='';
-        if(!closing){
-          if(42*ac<ymin&&++fast<=FAST)k=`dropped more than 42 times → stay in A&B (${fast} of ${FAST} such steps)`;
-          else if(4*ac<ymin&&++slow<=SLOW)k=`dropped more than 4 times → stay in A&B (${slow} of ${SLOW} such steps)`}
-        fb=`Width ${fy(wn)} > threshold ${fy(T)}, `;
-        if(k)fb+=`but |f(x)| ${k}.`;
-        else{fb+=(closing?'after a closing step':4*ac<ymin?'and the steps with a fast drop of |f(x)| are used up':'and |f(x)| did not drop enough')+' → <b>return to bisection</b>.';
-          bis=true;weight=1;margin*=.5;slow=fast=0;fell=true}}
-      threshold*=.5;
-      if(!fell)fb+=` Then T is halved to ${fy(threshold)}.`;
+      // ymin: the smaller residual of the bracket before this step. Its ends are now a and b0.
+      const T=threshold,ymin=Math.min(Math.abs(a.y),Math.abs(b0.y)),lag=!(wn<=T);
+      // At a steep root, the steps are slow, but the bracket does not lag behind
+      if(power===1&&6*ac>ymin&&!closing&&!lag){fit=steep.add(a,b,b0,margin);drop=ymin/ac}
+      if(fit&&fit.power>1){weight=1;slow=fast=0;threshold=.5*Math.abs(b0.x-a.x);
+        fb=`Width ${fy(wn)} ≤ threshold ${fy(T)} ✓, but |f(x)| dropped less than 6 times → the root can be steep (next step).`}
+      else{
+        // wrong: the power does not fit, if |F(x)| does not even halve at a flat root, or drop 8 times at a steep one
+        const min=power<1?2:8,wrong=power!==1&&min*ac>ymin;
+        if(!lag&&!wrong){slow=fast=0;fb=`Width ${fy(wn)} ≤ threshold ${fy(T)} ✓`+(fit?`, but |f(x)| dropped less than 6 times → the root can be steep (next step).`:'')}
+        else{let k='';
+          if(!closing&&!wrong){
+            if(42*ac<ymin&&++fast<=FAST)k=`dropped more than 42 times → stay in A&B (${fast} of ${FAST} such steps)`;
+            else if(4*ac<ymin&&++slow<=SLOW)k=`dropped more than 4 times → stay in A&B (${slow} of ${SLOW} such steps)`}
+          fb=(wrong?`|F(x)| is not even ${min} times smaller than before, so the power ${eText(power)} counts as wrong`+(lag?`. Width ${fy(wn)} > threshold ${fy(T)}`:''):`Width ${fy(wn)} > threshold ${fy(T)}, `);
+          if(k)fb+=`but |${f}(x)| ${k}.`;
+          else{
+            // With a wrong power for a steep root, the interpolation goes on without it, unless the bracket lags behind
+            bis=!(power>1&&wrong&&!closing&&!lag);
+            fb+=(wrong?'':closing?'after a closing step':4*ac<ymin?`and the steps with a fast drop of |${f}(x)| are used up`:`and |${f}(x)| did not drop enough`)+(bis?' → <b>return to bisection</b>.':' → <b>go on with f</b>.');
+            weight=1;margin*=.5;slow=fast=0;steep.reset();fell=true;isWrong=wrong}}
+        threshold*=.5;
+        if(!fell)fb+=(fit?' ':' Then ')+`T is halved to ${fy(threshold)}.`;
+      }
     }
-    if(corr&&!fell)msg+=' So the weight of a is reduced (next step).';
-    return{msg,corr,fb,fell};
+    const found=!!fit&&fit.power>1; // a steep root: solve for a power of f
+    if(corr&&!fell&&!found)msg+=' So the weight of a is reduced (next step).';
+    if(found)corr=null;
+    return{msg,corr,fb,fell,isWrong,fit,drop,found};
   };
 
   // Bracket update scene, then (if a was retained) a separate scene that shrinks the ordinate of a.
@@ -274,7 +410,9 @@ function buildRun(fn,X1,X2,xtol,ytol,maxiter){
     if(u.corr&&!u.fell)pre[u.corr.end==='a'?'ya':'yb']=u.corr.y0;
     sc({title,base:Object.assign({},from,{to:pre}),kind:'upd',hold,html:u.msg+'<br>'+u.fb});
     if(u.corr&&!u.fell){const k=u.corr;keep=[];
-      const Vs=V;V=view();
+      // The view moves to the new bracket here, unless a scene for a steep root follows: that one needs the old
+      // view, which has b₀ in it, so the view stays and moves once, at the next iteration.
+      const Vs=V;if(!u.fit)V=view();
       sc({title:'A&B weight',base:Object.assign({},pre,{to:after}),kind:'corr',hold:1.8,html:k.msg},
         [{t:'shrink',end:k.end,y0:k.y0,y1:k.y1,label:'×'+fy(k.m),c:C.co}]);V=Vs}
   };
@@ -293,9 +431,9 @@ function buildRun(fn,X1,X2,xtol,ytol,maxiter){
     if(bis)sc({title:'Bisection: the midpoint',base:from,html:`<code>x = (a + b)/2 = ${fx(x)}</code><br>Bracket width <code>${fy(width)}</code>.`},[vl(x,null,null,C.sky,1),xm(x,'x',C.sky,0)]);
     else{
       kind='ab';
-      const wy=a.y*weight,R=rationalStep(a,b,a0,b0,weight),E=R.atB?'b':'a';
-      sc({title:'A&B: the weight of a',base:from,html:`Residuals <code>f(a) = ${fy(a.y)}</code>, <code>f(b) = ${fy(b.y)}</code>.<br>${weight===1?'The end a is new, so its weight is <code>w = 1</code>.':`The end a was retained, so its ordinate is <code>w·f(a) = ${fy(weight)} × ${fy(a.y)} = ${fy(wy)}</code>. The smaller ordinate (coral bar) moves the next point towards a.`}<br>The latest point b never has a weight.`});
-      if(!R.rare)sc({title:'A&B secant',base:from,html:`The secant through <code>(a, w·f(a))</code> and <code>(b, f(b))</code> crosses zero at<br><code>xₛ = ${fx(R.xs)}</code>.<br>The step is measured from <b>${E}</b>, the end with the smaller ordinate: <code>xₛ − ${E} = ${fy(-R.sec)}</code>.`},[ln(a.x,wy,b.x,b.y,C.co,true),xm(R.xs,'xₛ',C.co,1)]);
+      const wy=a.y*weight,R=rationalStep(a,b,a0,b0,weight),E=R.atB?'b':'a',f=nm();
+      sc({title:'A&B: the weight of a',base:from,html:`${power!==1?'Ordinates':'Residuals'} <code>${f}(a) = ${fy(a.y)}</code>, <code>${f}(b) = ${fy(b.y)}</code>${power!==1?`, where <code>F = ${Fdef()}</code>`:''}.<br>${weight===1?'The end a is new, so its weight is <code>w = 1</code>.':`The end a was retained, so its ordinate is <code>w·${f}(a) = ${fy(weight)} × ${fy(a.y)} = ${fy(wy)}</code>. The smaller ordinate (coral bar) moves the next point towards a.`}<br>The latest point b never has a weight.`});
+      if(!R.rare)sc({title:'A&B secant',base:from,html:`The secant through <code>(a, w·${f}(a))</code> and <code>(b, ${f}(b))</code> crosses zero at<br><code>xₛ = ${fx(R.xs)}</code>.<br>The step is measured from <b>${E}</b>, the end with the smaller ordinate: <code>xₛ − ${E} = ${fy(-R.sec)}</code>.`},[ln(a.x,wy,b.x,b.y,C.co,true),xm(R.xs,'xₛ',C.co,1)]);
       if(R.rare){meth='A&B secant';
         sc({title:'Ordinates out of range',base:from,html:'The difference of the ordinates is too large or too small for a floating-point division, so the rational step is not used.'})}
       else{
@@ -311,8 +449,8 @@ function buildRun(fn,X1,X2,xtol,ytol,maxiter){
           const t=-R.s*R.sec,e=R.e.x,r=e+t,dx=R.o.x-e,Q0=-t/R.fe,Qd=(dx-t)/R.fo,a1=(Qd-Q0)/dx;let a2=0;
           if(!one){const q=R.pts[0],sl=q.x-e;a2=(((sl-t)/q.y-Q0)/sl-a1)/(sl-dx)}
           const g=x=>{const z=x-e;return(z-t)/(Q0+z*a1+z*(z-dx)*a2)};
-          sc({title:`Rational step (${one?3:4} points)`,base:from,html:(one?`The model <code>g(x) = (x − r)/(q·x + s)</code> passes through <code>(a, w·f(a))</code>, <code>(b, f(b))</code> and the only dropped point. It is the 4-point model with the other dropped point at infinity.`
-              :`The model <code>g(x) = (x − r)/(p·x² + q·x + s)</code> passes through <code>(a, w·f(a))</code>, <code>(b, f(b))</code> and the points dropped last beyond them, <code>(a₀, ${fy(a0.y)})</code> and <code>(b₀, ${fy(b0.y)})</code>.`)+
+          sc({title:`Rational step (${one?3:4} points)`,base:from,html:(one?`The model <code>g(x) = (x − r)/(q·x + s)</code> passes through <code>(a, w·${f}(a))</code>, <code>(b, ${f}(b))</code> and the only dropped point. It is the 4-point model with the other dropped point at infinity.`
+              :`The model <code>g(x) = (x − r)/(p·x² + q·x + s)</code> passes through <code>(a, w·${f}(a))</code>, <code>(b, ${f}(b))</code> and the points dropped last beyond them, <code>(a₀, ${fy(a0.y)})</code> and <code>(b₀, ${fy(b0.y)})</code>.`)+
               `<br>It follows the curvature that the secant misses. Its root is <code>r = ${fx(r)}</code>, at <code>${fy(R.s)}</code> secant steps from ${E}.`},
             [{t:'crv',fn:g,c:C.gold},...[[a0,'a₀'],[b0,'b₀']].filter(([q])=>Number.isFinite(q.x)).map(([q,nm])=>pt(q.x,q.y,C.gold,{hollow:1,r:6,label:nm})),xm(r,'r',C.gold,2)]);
           const lim=R.sc!==R.s,p1=e-.3*R.sec,p2=e-1.7*R.sec;
@@ -342,23 +480,78 @@ function buildRun(fn,X1,X2,xtol,ytol,maxiter){
       const ym=(a.y+b.y)*.5,dy=b.y-a.y,xsb=a.x-(b.x-a.x)*(a.y/dy);
       if(Number.isFinite(dy))sc({title:'Chord ordinate at the midpoint',base:from,html:`If f were linear on the bracket, f(x) would equal the chord value <code>yₘ = (f(a) + f(b))/2 = ${fy(ym)}</code>.<br>The chord crosses zero at <code>xₛ = ${fx(xsb)}</code>, but bisection does not use it.`},[ln(a.x,a.y,b.x,b.y,C.sky,false,1),pt(mid(a.x,b.x),ym,C.sky,{hollow:1,label:'yₘ'}),Object.assign(xm(xsb,'xₛ (not used)','skyh',0),{up:1})]);
     }
-    const y=F(x);V=extY(V,y);
-    sc({title:bis?'Evaluate f at the midpoint':'Evaluate f(x)',base:from,html:`<code>f(x) = ${fy(y)}</code><br>Function evaluations so far: ${n}.`},[vl(x,0,y,bis?C.sky:C.wh),pt(x,y,bis?C.sky:C.wh,{label:'f(x)'})]);
+    const y=F(x),yF=power!==1?signedPower(y,power,logScale):y;V=extY(V,yF); // yF is y until the method solves for a power of f
+    sc({title:bis?'Evaluate f at the midpoint':'Evaluate f(x)',base:from,html:`<code>f(x) = ${fy(y)}</code>${power!==1?`<br><code>F(x) = ${Fdef()} = ${fy(yF)}</code>`:''}<br>Function evaluations so far: ${n}.`},[vl(x,0,yF,bis?C.sky:C.wh),pt(x,yF,bis?C.sky:C.wh,{label:nm()+'(x)'})]);
     if(!(Math.abs(y)>epsy))return yexit(x,y,meth,kind);
-    let switching=false;
+    let switching=false,fit=null;
     if(bis){
-      const ym=(a.y+b.y)*.5,dy=b.y-a.y;
+      const ym=(a.y+b.y)*.5,dy=b.y-a.y,r=1-Math.abs(ym/dy),k=margin*r*r,tol=k*Math.abs(ym)+k*Math.abs(y),d=Math.abs(ym-y);
+      switching=Number.isFinite(dy)&&d<tol;
+      if(!switching&&canBePower(a.y,b.y,y))fit=flat.add(a.y,b.y,b0.y,y,margin);
       if(Number.isFinite(dy)){
-        const r=1-Math.abs(ym/dy),k=margin*r*r,tol=k*Math.abs(ym)+k*Math.abs(y),d=Math.abs(ym-y);switching=d<tol;
-        sc({title:'Linearity test',base:from,hold:1.5,html:`Symmetry factor <code>r = 1 − |yₘ/(f(b) − f(a))| = ${fy(r)}</code>, <code>k = margin·r² = ${fy(k)}</code>.<br>Band half-height <code>k(|yₘ| + |f(x)|) = ${fy(tol)}</code>; deviation <code>|yₘ − f(x)| = ${fy(d)}</code>.<br>${switching?'<b>Inside the band</b>: f is close enough to linear → <b>switch to A&B</b>.':'Outside the band → stay in bisection.'}`},
+        const flatNote=!fit?'':'<br>The end on the side of f(x) is larger in size than both f(x) and the opposite end: the root can be flat or steep, '+{count:`${fit.n===1?'the first step':'the second step'} in a row. From the third, a power function is fitted.`,
+          stopped:'but 12 fits did not settle, so no more are made.',range:'but the values are out of range for a fit.',fit:`step ${fit.n} in a row → fit a power function.`}[fit.why];
+        sc({title:'Linearity test',base:from,hold:1.5,html:`Symmetry factor <code>r = 1 − |yₘ/(f(b) − f(a))| = ${fy(r)}</code>, <code>k = margin·r² = ${fy(k)}</code>.<br>Band half-height <code>k(|yₘ| + |f(x)|) = ${fy(tol)}</code>; deviation <code>|yₘ − f(x)| = ${fy(d)}</code>.<br>${switching?'<b>Inside the band</b>: f is close enough to linear → <b>switch to A&B</b>.':'Outside the band → stay in bisection.'}${flatNote}`},
           [{t:'band',x0:from.a,x1:from.b,yc:ym,h:tol,c:switching?'grn':C.co}]);
+        if(fit&&fit.why==='fit'){
+          // drawing only: the power function through both ends and the midpoint. u: the distance of its root from the midpoint
+          const e=fit.h,P=(a.y<0)===(y<0)?a.x:b.x,u=Math.abs(P-x)/(Math.pow(fit.p,e)-1),s=P<x?1:-1,r0=x+s*u;
+          const g=z=>{const d=s*(r0-z)/u;return y*Math.sign(d)*Math.pow(Math.abs(d),1/e)};
+          keep=[];
+          const isSt=e>1,mq=isSt?'1/m':'m',mt=mText(fit.power);
+          sc({title:(isSt?'Steep':'Flat')+' root: fit a power',base:from,hold:1.8,html:`The function <code>c·(x − r)<sup>m</sup></code> through both ends and the midpoint has <code>p<sup>h</sup> − q<sup>h</sup> = 2</code>, <code>h = 1/m</code>. Here, <code>p = ${fy(fit.p)}</code> and <code>q = ${fy(fit.q)}</code> are the ratios of |f| at the ends to |f(x)|, so <code>h = ${fy(e)}</code>, <code>m = ${fy(1/e)}</code>.<br>`+
+            (fit.settled?`The last three exponents have settled: <code>${fy(fit.ha)}, ${fy(fit.hb)}, ${fy(e)}</code>. `+
+              {odd:`${mq} is within ${+(10*margin).toPrecision(3)} % of an odd number → <b>m = ${mt}</b>.`,half:`${mq} is very close to a multiple of 1/2 → <b>m = ${mt}</b>.`,
+                refined:`${mq} is not close to a round number, so it is only made more exact: <b>m = ${mt}</b>.`,
+                exact:`They agree within 0.3 %, and the nearest round number is more than 1 % away, so ${mq} is not rounded, only made more exact: <b>m = ${mt}</b>.`,
+                range:'But the exponent is out of range.'}[fit.how]+(fit.power!==1?'':fit.how==='range'?' Stay in bisection.':' This is a simple root: stay in bisection.')
+              :`The previous one is <code>${fy(fit.hb)}</code>${fit.drift?`, but the one before it is <code>${fy(fit.ha)}</code>: the exponents drift`:`, more than ${+(5*margin).toPrecision(3)} % away`} → not settled, stay in bisection.`)},
+            [vl(x,0,y,C.sky),pt(x,y,C.sky,{label:'f(x)'}),{t:'crv',fn:g,c:C.vio,label:'c·(x − r)ᵐ'},xm(r0,'r',C.vio,1)]);
+        }
       }
-      if(switching)meth='Bisection → A&B';
+      if(!fit)flat.steps=0;
+      if(fit&&fit.power!==1)switching=true;
+      if(switching)meth='Bisection → A&B'+(fit?`, m = ${mText(fit.power)}`:'');
     }
-    const u=update({x,y},switching,closing,width);
+    const u=update({x,y:yF},switching,closing,width);
     playUpdate(from,u,'Update the bracket',switching?1.5:kind==='ab'?1.4:1);
-    if(u.fell)sc({title:'Return to bisection',base:B(),hold:1.3,html:`The bracket did not shrink fast enough. The next step is a bisection, the weight of a is reset to 1, and the switching test gets stricter: margin = ${margin}.`});
-    L.push({it,meth,kind,x3:x,y3:y,w:Math.abs(b.x-a.x),n,se,si:su});
+    if(switching)flat.steps=0;
+    // A steep root can show in a slow interpolation step: the power function through a, b and the old end b₀
+    if(u.fit){const t=u.fit,sl=`<code>|f(x)|</code> is only ${fy(u.drop)} times smaller than before, although the bracket does not lag behind. `;
+      if(t.why==='stopped')sc({title:'Steep root?',base:B(),hold:1.3,html:sl+`The root could be steep, but ${MAX_FITS} fits were made already, so no more are made.`});
+      else{
+        const grow=`From b to b₀, the distance to a grows <code>c = ${fy(t.c)}</code> times, and the difference of f <code>${fy(t.g)}</code> times`;
+        let items=[],html;
+        if(t.why==='linear')html=sl+`At a steep root, <code>f ≈ c·(x − r)<sup>m</sup></code> with m < 1, f grows slower than a straight line away from the root.<br>${grow}: not less than <code>0.97·c</code> → this is not a steep root.`;
+        else if(t.why==='first')html=sl+`${grow}: slower than a straight line → the root can be steep, <code>f ≈ c·(x − r)<sup>m</sup></code> with m < 1.<br>This is the first such step. If the next one is the same, a power function is fitted.`;
+        else{
+          html=sl+`${grow}: the second step that looks steep → fit a power function.<br>The function <code>c·(x − r)<sup>m</sup></code> through a, b and b₀ has <code>(p<sup>h</sup> + q<sup>h</sup>)/(1 + q<sup>h</sup>) = c</code>, <code>h = 1/m</code>. Here, <code>p = ${fy(t.p)}</code> and <code>q = ${fy(t.q)}</code> are the ratios of |f| at b₀ and a to |f(b)|, `;
+          if(Number.isNaN(t.h))html+=`but no h from 1 to ${MAX_EXPONENT} fits → go on.`;
+          else{
+            const e=t.h,prev=t.hb>0?`The previous step gave <code>h = ${fy(t.hb)}</code>`:'The previous step gave no exponent';
+            html+=`so <code>h = ${fy(e)}</code>, <code>m = ${fy(1/e)}</code>.<br>`+(t.settled?`${prev}: they agree within ${+(5*margin).toPrecision(3)} %. `+
+              {odd:`1/m is within ${+(10*margin).toPrecision(3)} % of an odd number`,half:'1/m is very close to a multiple of 1/2',none:'1/m is not close to a round number, so it is used as it is',
+                exact:'They even agree within 0.1 %, and the nearest round number is more than 0.2 % away, so 1/m is not rounded'}[t.how]+` → <b>m = ${mText(t.power)}</b>.`
+              :`${prev}${t.hb>0?`, more than ${+(5*margin).toPrecision(3)} % away`:''} → not settled, go on.`);
+            // drawing only: the power function through a, b and b₀. d: the distance of its root from b
+            const d=Math.abs(b.x-a.x)/(1+Math.pow(t.q,e)),s=a.x<b.x?-1:1,r0=b.x+s*d,yb=b.y;
+            const g=z=>{const v=-s*(z-r0)/d;return yb*Math.sign(v)*Math.pow(Math.abs(v),1/e)};
+            items=[{t:'crv',fn:g,c:C.vio,label:'c·(x − r)ᵐ'},xm(r0,'r',C.vio,1)];
+          }
+        }
+        keep=[];sc({title:t.why==='fit'?'Steep root: fit a power':'Steep root?',base:B(),hold:1.8,html},items);
+      }
+    }
+    if(u.found)meth+=`, m = ${mText(u.fit.power)}`;
+    const P=switching&&fit?fit.power:u.found?u.fit.power:1;
+    if(P!==1)transform(P,'Solve for a power of f',s=>`All ordinates are replaced by <code>F = ${Fdef(P)}</code>${P>1?`, where <code>s = ${fy(s)}</code> is the larger ordinate of the bracket, against overflow`:''}. It is zero at the same x, but crosses it nearly as a straight line.<br>The method goes on with the same A&amp;B and rational steps for F${u.found?', and the weight of a is 1 again':''}. This needs no new evaluations of f.`);
+    if(u.fell&&power!==1){const Fd=Fdef();
+      transform(1,'Back to f',()=>`The ordinates are changed back from <code>F = ${Fd}</code> to f`+(bis?', for the next bisection steps.':`. The interpolation goes on with f. The weight of a is reset to 1, and the next switch gets stricter: margin = ${margin}.`))}
+    if(u.fell&&bis)sc({title:'Return to bisection',base:B(),hold:1.3,html:`${u.isWrong?'The steps for F did not reduce it enough':'The bracket did not shrink fast enough'}. The next step is a bisection, the weight of a is reset to 1, and the switching test gets stricter: margin = ${margin}.`});
+    // ev: what changes after this step, for the convergence plot: a switch to A&B, a return to bisection,
+    // or a power of f taken or dropped between interpolation steps
+    const ev=switching?'sw':u.fell&&bis?'back':u.found||u.fell?'pow':'';
+    L.push({it,meth,kind,x3:x,y3:y,w:Math.abs(b.x-a.x),n,se,si:su,ev});
   }
   // Out of iterations, or of numbers inside the bracket: the end that is larger in size can still meet the tolerance
   const xe=Math.abs(a.x)>Math.abs(b.x)?a.x:b.x,we=Math.abs(a.x-b.x);
@@ -505,7 +698,8 @@ function compile(src){
 let R=null,S=[],fn=null,idx=0,t=0,playing=false,stopAtEnd=false,speed=1,lastTs=0,shown=-1;
 const DC=1000,DD=1100,DH=900;
 const sameV=(a,b)=>a.xa===b.xa&&a.xb===b.xb&&a.ya===b.ya&&a.yb===b.yb;
-const durs=i=>{const s=S[i];return{cam:i>0&&!sameV(S[i-1].view,s.view)?DC:0,draw:DD,hold:DH*s.hold}};
+const vEnd=s=>s.view1||s.view; // the view at the end of a scene
+const durs=i=>{const s=S[i];return{cam:i>0&&!sameV(vEnd(S[i-1]),s.view)?DC:0,draw:s.morph?1.6*DD:DD,hold:DH*s.hold}};
 const tot=d=>d.cam+d.draw+d.hold;
 const clamp=v=>v<0?0:v>1?1:v;
 const ease=p=>p<.5?4*p*p*p:1-((-2*p+2)**3)/2;
@@ -517,10 +711,12 @@ function lerpV(A,B,s){
 }
 
 // ---------- theme palette (resolved from CSS so light and dark both work) ----------
-const PK={curve:'--c-curve',lw:'--c-curve',wh:'--c-pt',sky:'--c-sky',skyh:'--c-skyh',co:'--c-co',bar:'--c-bar',gold:'--c-gold',grn:'--c-grn',gh:'--c-gh',halo:'--c-halo',grid:'--c-grid',axis:'--c-axis',tick:'--c-tick',shade:'--c-shade',edge:'--c-edge',plot:'--plot'};
+const PK={curve:'--c-curve',lw:'--c-curve',wh:'--c-pt',sky:'--c-sky',skyh:'--c-skyh',co:'--c-co',bar:'--c-bar',gold:'--c-gold',grn:'--c-grn',vio:'--c-vio',gh:'--c-gh',halo:'--c-halo',grid:'--c-grid',axis:'--c-axis',tick:'--c-tick',shade:'--c-shade',edge:'--c-edge',plot:'--plot'};
 const PAL={},probe=document.createElement('span');probe.style.display='none';document.body.appendChild(probe);
 function pal(){for(const k in PK){probe.style.color='var('+PK[k]+')';PAL[k]=getComputedStyle(probe).color}}
 const K=c=>PAL[c]||c;pal();
+let pw=1,ls=0; // the exponent and the logarithm of the scale of the ordinates that are drawn: sign(f)·|f/scale|^pw
+const fd=x=>{const y=fn(x);return pw===1?y:signedPower(y,pw,ls)};
 const retheme=()=>{pal();render();drawConv()};
 new MutationObserver(retheme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','class','style']});
 try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',retheme)}catch(e){}
@@ -555,7 +751,7 @@ function drawAxes(){
 function drawF(){
   ctx.beginPath();ctx.strokeStyle=K('curve');ctx.lineWidth=2.2;let pen=false,py=0;
   const N=Math.ceil((PL.r-PL.l)/1.5);
-  for(let k=0;k<=N;k++){const x=cam.xa+(cam.xb-cam.xa)*k/N,v=fn(x);if(!Number.isFinite(v)){pen=false;continue}
+  for(let k=0;k<=N;k++){const x=cam.xa+(cam.xb-cam.xa)*k/N,v=fd(x);if(!Number.isFinite(v)){pen=false;continue}
     const sx=X(x),sy=Y(v);if(pen&&Math.abs(sy-py)>4*H)pen=false;if(pen)ctx.lineTo(sx,sy);else ctx.moveTo(sx,sy);pen=true;py=sy}
   ctx.stroke();
 }
@@ -581,8 +777,8 @@ function drawBase(b,p){
   lab(G.na,xa,PL.t+12,C.lw,-6,0,'right');lab(G.nb,xb,PL.t+12,C.lw,6,0,'left');
   if(ab){
     for(const[x,f,nm]of G.drop){if(!Number.isFinite(x))continue;if(!offEdge(x,f,nm,C.gh)){dot(X(x),Y(f),4.5,C.gh,1);lab(nm,X(x),Y(f),C.gh)}}
-    const y0=axisY();
-    for(const[x,y,f,nm,s]of[[a,ya,fa,'w·f(a)',-1],[bb,yb,fb,'w·f(a)',1]]){
+    const y0=axisY(),wf=pw!==1?'w·F(a)':'w·f(a)';
+    for(const[x,y,f,nm,s]of[[a,ya,fa,wf,-1],[bb,yb,fb,wf,1]]){
       if(Math.abs(y-f)>1e-12*Math.abs(f)){seg(X(x),y0,X(x),Y(f),'gh',1.2,1);seg(X(x),y0,X(x),Y(y),K('bar'),9);seg(X(x)-6,Y(y),X(x)+6,Y(y),C.co,2);dot(X(x),Y(y),5,C.co);lab(nm,X(x),Y(y),C.co,s*9,0,s<0?'right':'left')}
     }
   }
@@ -605,7 +801,7 @@ function drawItem(it,p,base){
   case'crv':{ctx.save();ctx.beginPath();ctx.rect(PL.l,PL.t,(PL.r-PL.l)*p,PL.b-PL.t);ctx.clip();ctx.beginPath();ctx.strokeStyle=K(it.c);ctx.lineWidth=2;ctx.setLineDash([7,4]);
     let pen=false,py=0;const N=Math.ceil((PL.r-PL.l)/2);
     for(let k=0;k<=N;k++){const x=cam.xa+(cam.xb-cam.xa)*k/N,v=it.fn(x);if(!Number.isFinite(v)){pen=false;continue}const sx=X(x),sy=Y(v);if(pen&&Math.abs(sy-py)>2*H)pen=false;if(pen)ctx.lineTo(sx,sy);else ctx.moveTo(sx,sy);pen=true;py=sy}
-    ctx.stroke();ctx.restore();if(p>.9){const xl=PL.l+(PL.r-PL.l)*.08,v=it.fn(cam.xa+(cam.xb-cam.xa)*.08);if(Number.isFinite(v)&&Y(v)>PL.t&&Y(v)<PL.b)lab('g(x)',xl,Y(v),it.c,0,-12)}break}
+    ctx.stroke();ctx.restore();if(p>.9){const xl=PL.l+(PL.r-PL.l)*.08,v=it.fn(cam.xa+(cam.xb-cam.xa)*.08);if(Number.isFinite(v)&&Y(v)>PL.t&&Y(v)<PL.b)lab(it.label||'g(x)',xl,Y(v),it.c,0,-12)}break}
   case'mv':{const q=ease(p),x=it.x0+(it.x1-it.x0)*q,y0=axisY();seg(X(it.x0),y0,X(x),y0,it.c,2.5,1);dot(X(it.x0),y0,3.5,it.c,1);dot(X(x),y0,5,it.c);break}
   case'xm':{const x=X(it.x);if(x<PL.l-2||x>PL.r+2)break;const y0=axisY();ctx.globalAlpha=Math.min(1,p*1.6);seg(x,y0-7,x,y0+7,it.c,2);
     const ly=y0+16+it.row*16,up=it.up||ly>PL.b-6;lab(it.label,x,up?y0-18-it.row*16:ly,it.c,0,0,'center');ctx.globalAlpha=1;break}
@@ -627,9 +823,15 @@ function drawItem(it,p,base){
   }
 }
 function render(){
-  if(!S.length||!W)return;const s=S[idx],d=durs(idx);
-  cam=d.cam?lerpV(S[idx-1].view,s.view,ease(clamp(t/d.cam))):s.view;
-  const p=ease(clamp((t-d.cam)/d.draw));
+  if(!S.length||!W)return;let s=S[idx];const d=durs(idx);
+  cam=d.cam?lerpV(vEnd(S[idx-1]),s.view,ease(clamp(t/d.cam))):s.view;
+  const p=ease(clamp((t-d.cam)/d.draw));pw=s.pw;ls=s.ls;
+  if(s.morph){ // the exponent and the scale change: sign(y)·|y/scale|^e, which is a geometric interpolation of each ordinate
+    const[e0,e1,l0,l1]=s.morph;pw=e0+(e1-e0)*p;ls=l0+(l1-l0)*p;
+    const q=y=>Math.sign(y)*Math.exp(pw*(Math.log(Math.abs(y))/e0+l0-ls)),o=s.base,geo=(u,v)=>Math.sign(u)*Math.abs(u)**(1-p)*Math.abs(v)**p;
+    if(!d.cam||t>d.cam)cam={xa:s.view.xa,xb:s.view.xb,ya:geo(s.view.ya,s.view1.ya),yb:geo(s.view.yb,s.view1.yb)};
+    s=Object.assign({},s,{base:Object.assign({},o,{fa:q(o.fa),fb:q(o.fb),ya:q(o.ya),yb:q(o.yb),drop:o.drop.map(([x,y,t])=>[x,q(y),t])})});
+  }
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
   drawAxes();ctx.save();ctx.beginPath();ctx.rect(PL.l,PL.t-30,PL.r-PL.l,PL.b-PL.t+30);ctx.clip();
   const bp=s.base&&s.base.to?p:1;
@@ -651,7 +853,7 @@ function showScene(){
   $('sti').textContent=s.title;$('stx').innerHTML=s.html;
   const st=s.st;
   $('stg').innerHTML=[['Mode',st.mode],['Weight w',fy(st.weight)],['Margin',String(st.margin)],['Evals',String(st.n)]].map(([a,b])=>`<div><small>${a}</small>${b}</div>`).join('');
-  $('bm').textContent=s.kind==='done'?'Result':s.kind==='init'?'Start':`Iteration ${s.it} · ${s.st.mode}`;
+  $('bm').textContent=s.kind==='done'?'Result':s.kind==='init'?'Start':`Iteration ${s.it} · ${s.st.mode}`+(s.st.F?` · F = ${s.st.F}`:'');
   $('bn').textContent=`f evaluations: ${s.st.n}`;
   const done=s.kind==='done';
   R.L.forEach((r,k)=>{const tr=$('log').children[k];if(!tr)return;tr.hidden=!(done||r.se<=idx);
@@ -660,7 +862,7 @@ function showScene(){
   drawConv();
 }
 function fillLog(){
-  $('log').innerHTML=R.L.map(r=>`<tr data-it="${r.it}" hidden${r.res?' class="res" title="Returned by the solver without evaluation; f(x*) shown for reference only"':''}><td>${r.it}</td><td class="m"><i style="background:var(--c-${mcol(r)})${r.res?';opacity:.4':''}"></i>${r.res?'Result':r.meth.replace('&','&amp;')}</td><td>${fx(r.x3)}</td><td>${fy(r.y3)}</td><td></td><td>${r.n}</td></tr>`).join('');
+  $('log').innerHTML=R.L.map((r,k)=>`<tr data-it="${r.it}" hidden${r.res?' class="res" title="Returned by the solver without evaluation; f(x*) shown for reference only"':''}><td>${r.res?'':r.it}</td><td class="m"><i style="background:var(--c-${mcol(r)})${r.res?';opacity:.4':''}"></i>${r.res?(k&&R.L[k-1].meth.includes('closing')?'Result after closing':'Result'):r.meth.replace('&','&amp;')}</td><td>${fx(r.x3)}</td><td>${fy(r.y3)}</td><td></td><td>${r.n}</td></tr>`).join('');
 }
 const cc=$('conv'),cx=cc.getContext('2d');
 function drawConv(){
@@ -679,21 +881,33 @@ function drawConv(){
   cx.font='12.5px "Hanken Grotesk",system-ui,sans-serif';cx.fillStyle=mut;cx.strokeStyle='rgba(128,128,128,.22)';cx.lineWidth=1;
   for(let v=lo;v<=hi;v+=ys){cx.beginPath();cx.moveTo(ml,PY(v));cx.lineTo(w-mr,PY(v));cx.stroke();cx.textAlign='right';cx.textBaseline='middle';cx.fillText('1e'+v,ml-6,PY(v))}
   if(zero){cx.textAlign='right';cx.textBaseline='middle';cx.fillText('0',ml-6,YB);cx.setLineDash([2,3]);cx.beginPath();cx.moveTo(ml,YB);cx.lineTo(w-mr,YB);cx.stroke();cx.setLineDash([])}
-  const xs=Math.max(1,Math.ceil(N/10));cx.textAlign='center';cx.textBaseline='top';for(let i=1;i<=N;i+=xs)cx.fillText(i,PX(i),h-mb+8);
-  const cur=S[idx],dn=cur.kind==='done',vw=L.filter(r=>(dn||r.si<=idx)&&ok(r.w)),vf=L.filter(r=>(dn||r.se<=idx)&&Number.isFinite(r.y3));
-  cx.strokeStyle=ink;cx.lineWidth=2;cx.beginPath();vw.forEach((r,k)=>{const X=PX(r.it),Y=PY(lg(r.w));k?cx.lineTo(X,Y):cx.moveTo(X,Y)});cx.stroke();
-  for(const r of vw){cx.beginPath();cx.arc(PX(r.it),PY(lg(r.w)),2.5,0,7);cx.fillStyle=ink;cx.fill()}
-  const vn=vf.filter(r=>r.y3!==0);
-  cx.strokeStyle='rgba(128,128,128,.5)';cx.setLineDash([3,4]);cx.beginPath();vn.forEach((r,k)=>{const X=PX(r.it),Y=PY(lg(r.y3));k?cx.lineTo(X,Y):cx.moveTo(X,Y)});cx.stroke();cx.setLineDash([]);
-  for(const r of vn){cx.beginPath();cx.arc(PX(r.it),PY(lg(r.y3)),5.5,0,7);cx.fillStyle=K(mcol(r));cx.globalAlpha=r.res?.4:1;cx.fill();cx.globalAlpha=1;}
-  for(const r of vf)if(r.y3===0){const prev=vn.filter(q=>q.it<r.it).pop();if(!prev)continue;const X=PX(prev.it),Y0=PY(lg(prev.y3));
-    cx.strokeStyle='rgba(128,128,128,.5)';cx.lineWidth=2;cx.setLineDash([3,4]);cx.beginPath();cx.moveTo(X,Y0+6);cx.lineTo(X,YB);cx.stroke();cx.setLineDash([]);
-    cx.fillStyle=ink;cx.textAlign='left';cx.textBaseline='bottom';cx.fillText('f(x) = 0',X+8,YB-4)}
+  // the returned x of an exit on the bracket width is not a step: it has a dot for |f|, but no number and no width
+  const NI=L.filter(r=>!r.res).length,xs=Math.max(1,Math.ceil(N/10));cx.textAlign='center';cx.textBaseline='top';for(let i=1;i<=NI;i+=xs)cx.fillText(i,PX(i),h-mb+8);
+  const cur=S[idx],dn=cur.kind==='done',vw=L.filter(r=>(dn||r.si<=idx)&&!r.res&&ok(r.w)),vf=L.filter(r=>(dn||r.se<=idx)&&Number.isFinite(r.y3));
+  // the circles in the colour of the step are on the width line; |f(x)| has dots of half their radius
+  const RW=5.5,RF=RW/2,vn=vf.filter(r=>r.y3!==0);
+  // dashed verticals after the steps that change the method, if another step follows
+  cx.lineWidth=1.2;cx.setLineDash([4,3]);for(const r of L)if(r.ev&&r.it<NI&&(dn||r.si<=idx)){const X=PX(r.it+.5);cx.strokeStyle=K({sw:'grn',back:C.co,pow:C.vio}[r.ev]);cx.beginPath();cx.moveTo(X,mt);cx.lineTo(X,YB);cx.stroke()}
+  cx.setLineDash([]);
+  cx.lineWidth=2;cx.strokeStyle='rgba(128,128,128,.5)';cx.setLineDash([3,4]);cx.beginPath();vn.forEach((r,k)=>{const X=PX(r.it),Y=PY(lg(r.y3));k?cx.lineTo(X,Y):cx.moveTo(X,Y)});
+  // a step that lands on an exact zero goes down to the zero line, at its own iteration
+  const vz=vf.filter(r=>r.y3===0);
+  for(const r of vz){const prev=vn.filter(q=>q.it<r.it).pop();if(prev){cx.moveTo(PX(prev.it),PY(lg(prev.y3)));cx.lineTo(PX(r.it),YB)}}
+  cx.stroke();cx.setLineDash([]);
+  for(const r of vn){cx.beginPath();cx.arc(PX(r.it),PY(lg(r.y3)),RF,0,7);cx.fillStyle=K(mcol(r));cx.globalAlpha=r.res?.4:1;cx.fill();cx.globalAlpha=1;}
+  for(const r of vz){const X=PX(r.it),tw=cx.measureText('f(x) = 0').width,fits=X+9+tw<=w-2;
+    cx.beginPath();cx.arc(X,YB,RF,0,7);cx.fillStyle=K(mcol(r));cx.globalAlpha=r.res?.4:1;cx.fill();cx.globalAlpha=1;
+    cx.fillStyle=ink;cx.textAlign='left';cx.textBaseline=fits?'middle':'bottom';cx.fillText('f(x) = 0',fits?X+9:w-2-tw,fits?YB:YB-8)}
+  cx.strokeStyle=ink;cx.beginPath();vw.forEach((r,k)=>{const X=PX(r.it),Y=PY(lg(r.w));k?cx.lineTo(X,Y):cx.moveTo(X,Y)});cx.stroke();
+  // a closing step has a ring around its circle
+  const isCl=r=>!r.res&&r.meth.includes('closing'),ring=(X,Y,rad,c)=>{cx.beginPath();cx.arc(X,Y,rad+3.5,0,7);cx.strokeStyle=c;cx.lineWidth=1.5;cx.stroke()};
+  for(const r of vw){const X=PX(r.it),Y=PY(lg(r.w)),c=K(mcol(r));cx.beginPath();cx.arc(X,Y,RW,0,7);cx.fillStyle=c;cx.fill();if(isCl(r))ring(X,Y,RW,c)}
+  for(const r of vz)if(isCl(r))ring(PX(r.it),YB,RF,K(mcol(r))); // one that lands on an exact zero has no width
   const lw=vw[vw.length-1],lf=vf[vf.length-1];
   // series labels to the right of each line's last point; pushed apart if they would collide
-  const labs=[];if(lw)labs.push({t:'width',x:PX(lw.it)+9,y:PY(lg(lw.w))});if(lf&&lf.y3!==0)labs.push({t:'|f(x)|',x:PX(lf.it)+12,y:fyv(lf.y3)});
+  const labs=[];if(lw)labs.push({t:'width',x:PX(lw.it)+(isCl(lw)?16:12),y:PY(lg(lw.w))});if(lf&&lf.y3!==0)labs.push({t:'|f(x)|',x:PX(lf.it)+9,y:fyv(lf.y3)});
   if(labs.length===2&&Math.abs(labs[0].x-labs[1].x)<50&&Math.abs(labs[0].y-labs[1].y)<16){const[u,d]=labs[0].y<=labs[1].y?labs:[labs[1],labs[0]],m=mid(u.y,d.y);u.y=m-8;d.y=m+8}
-  cx.fillStyle=ink;cx.textAlign='left';cx.textBaseline='middle';for(const l of labs)cx.fillText(l.t,l.x,l.y);
+  cx.fillStyle=ink;cx.textAlign='left';cx.textBaseline='middle';cx.strokeStyle=K('halo');cx.lineWidth=4;cx.lineJoin='round';for(const l of labs){cx.strokeText(l.t,l.x,l.y);cx.fillText(l.t,l.x,l.y)}
 }
 
 // ---------- control ----------

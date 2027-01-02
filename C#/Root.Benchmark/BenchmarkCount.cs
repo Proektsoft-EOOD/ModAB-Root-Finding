@@ -114,6 +114,7 @@ List of algorithms:
 - modAB	 – Modified Anderson-Björck April 2026 MDPI Algorithms + fixes
 - RModAB	 – Rational Modified Anderson-Björck (rational correction + closing step) Nov 2026"
                 );
+            const string tableHeader = "|   Func |    bs |    fp |   ill |    ab |   ITP |   rid |    br | modAB | RModAB";
             for (int k = 0; k < 4; ++k)
             {
                 switch (k)
@@ -123,7 +124,7 @@ List of algorithms:
                     case 2: Console.WriteLine("\r\n### Return codes\r\n"); break;
                     case 3: Console.WriteLine("\r\n### Evaluation count\r\n"); break;
                 }
-                Console.WriteLine("|   Func |    bs |    fp |   ill |    ab |   ITP |   rid |    br | modAB | RModAB");
+                Console.WriteLine(tableHeader);
                 Console.WriteLine("| ------ | ----- | ----- | ----- | ----- | ----- | ----- | ----- | ----- | ------");
                 for (int i = 0; i < problemCount; ++i)
                 {
@@ -191,6 +192,7 @@ List of algorithms:
             WriteRow("Invalid", invalidCount);
             WriteRow("False", falseConvergenceCount);
             WriteRow("MaxIter", maxCount);
+            Console.WriteLine(tableHeader);
             Console.WriteLine("\r\nPress any key to continue...");
             Console.ReadKey();
         }

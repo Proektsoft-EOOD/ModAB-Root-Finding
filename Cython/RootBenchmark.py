@@ -332,7 +332,6 @@ def run():
     for t in totals:
         line += f"{t:>{cnt_w}}| "
     print(line)
-    print()
 
     # Stats block for eval counts
     _print_stats_block(count_data, cnt_w, [n for n, _ in solvers], integer_vals=True)
@@ -367,7 +366,6 @@ def run():
     for t in total_time:
         line += f"{t:>{cnt_w}.2f}| "
     print(line)
-    print()
 
     # Stats block for timing
     _print_stats_block(time_data, cnt_w, [n for n, _ in solvers], integer_vals=False)

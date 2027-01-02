@@ -5,8 +5,8 @@ running side by side on the same interval, over a 101-problem benchmark set.
 
 * **Rational ModAB** — ported line by line from `Python/Native/ModAB.py`
   in [ModAB-Root-Finding](https://github.com/Proektsoft-EOOD/ModAB-Root-Finding).
-  It evaluates f at the same points, bit for bit: 1844 evaluations on the 101 problems
-  with the brackets of `ModAB_test.py`. The page has 1849, because it starts f01 from
+  It evaluates f at the same points as that version, bit for bit: 1259 evaluations on the 101 problems
+  with the brackets of `ModAB_test.py`. The page has 1264, because it starts f01 from
   [0, 1.5]. With the original [0.5, 1.5], the first midpoint is the root.
 * **Brent** — ported from `C#/Root/Solvers/Brent.cs` there, the Numerical Recipes
   *zbrent* form of Brent (1971).
@@ -22,13 +22,16 @@ exist (then the model goes through 3 points and p = 0). The square is the ordina
 with its Anderson–Björck weight, and the band shows the allowed step: 0.3 to 1.7 of the
 secant step.
 
+At a flat (multiple) or a steep root, f(x) ≈ c·(x − r)^m with m > 1 or m < 1, Rational ModAB finds m
+from the bisection steps, or at a steep root from two slow interpolation steps.
+The panel then draws F = sign(f)·|f|^(1/m), the function that it solves, instead of f.
+
 Each step forward animates the reduction of the bracket: its ends close in on the next
 bracket, and the part that is cut off is grey. After a method has finished, its plot does not
 change. The options are:
 
-* *Zoom to the bracket* (Z) — the view zooms in while the bracket shrinks, so the ends of the
-  bracket stay still. The y axis follows the bracket too. With it off, the view stays on the whole
-  interval, and only the bracket shrinks.
+* *Zoom to the bracket* (Z) — after the bracket has shrunk, the view zooms to it, on both axes.
+  With it off, the view stays on the whole interval, and only the bracket shrinks.
 * *Relative to the widest* (W) — the view of each running method is as wide as the widest bracket
   of them. They then have the same scale, and the narrower brackets look as narrow as they are in
   comparison. It is off at first.

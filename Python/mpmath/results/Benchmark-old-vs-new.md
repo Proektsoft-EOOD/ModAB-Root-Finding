@@ -25,15 +25,15 @@ mpmath 1.5.0a2.dev39+g7783b37e7, backend: gmpy, Python 3.14.11.
 
 | | problems | old | new | change |
 |---|---|---|---|---|
-| all | 101 | 3481 | 3285 | -5.6 % |
-| superlinear | 81 | 1216 | 1061 | -12.7 % |
-| bisection-bound | 20 | 2265 | 2224 | -1.8 % |
+| all | 101 | 3481 | 1850 | -46.9 % |
+| superlinear | 81 | 1216 | 972 | -20.1 % |
+| bisection-bound | 20 | 2265 | 878 | -61.2 % |
 
-New better on 72, worse on 5, same on 24. Solved: old 101, new 101. More steps than the default maxsteps: old 0, new 0.
+New better on 84, worse on 4, same on 13. Solved: old 101, new 101. More steps than the default maxsteps: old 0, new 0.
 
 | time, s | old | new | new, gmpy2 |
 |---|---:|---:|---:|
-| all 101 | 0.134 | 0.109 | 0.026 |
+| all 101 | 0.129 | 0.091 | 0.025 |
 
 `find_root_mp` gives the same root and evaluations as the new ModAB on all 101 problems.
 
@@ -66,28 +66,28 @@ On gmpy2 the root and the evaluations are the same on all 101 problems.
 | f21 | 11 | 10 | -1 |  |
 | f22 | 11 | 11 | +0 |  |
 | f23 | 11 | 10 | -1 |  |
-| f24 | 114 | 114 | +0 |  |
-| f25 | 114 | 114 | +0 |  |
-| f26 | 114 | 114 | +0 |  |
-| f27 | 28 | 28 | +0 |  |
-| f28 | 52 | 52 | +0 |  |
-| f29 | 26 | 26 | +0 |  |
+| f24 | 114 | 10 | -104 |  |
+| f25 | 114 | 10 | -104 |  |
+| f26 | 114 | 12 | -102 |  |
+| f27 | 28 | 6 | -22 | different roots 1.88889 / 1.88889 |
+| f28 | 52 | 8 | -44 |  |
+| f29 | 26 | 7 | -19 | different roots 3.0 / 3.0 |
 | f30 | 15 | 12 | -3 |  |
 | f31 | 11 | 9 | -2 |  |
 | f32 | 15 | 12 | -3 |  |
 | f33 | 13 | 12 | -1 |  |
 | f34 | 13 | 12 | -1 |  |
 | f35 | 17 | 15 | -2 |  |
-| f36 | 116 | 121 | +5 |  |
-| f37 | 18 | 17 | -1 |  |
+| f36 | 116 | 7 | -109 |  |
+| f37 | 18 | 13 | -5 |  |
 | f38 | 119 | 119 | +0 |  |
 | f39 | 119 | 119 | +0 |  |
 | f40 | 119 | 119 | +0 |  |
 | f41 | 15 | 12 | -3 |  |
 | f42 | 13 | 13 | +0 |  |
-| f43 | 116 | 116 | +0 |  |
-| f44 | 116 | 116 | +0 |  |
-| f45 | 116 | 116 | +0 |  |
+| f43 | 116 | 6 | -110 |  |
+| f44 | 116 | 6 | -110 |  |
+| f45 | 116 | 6 | -110 |  |
 | f46 | 16 | 14 | -2 |  |
 | f47 | 18 | 16 | -2 |  |
 | f48 | 16 | 12 | -4 |  |
@@ -114,10 +114,10 @@ On gmpy2 the root and the evaluations are the same on all 101 problems.
 | f69 | 12 | 10 | -2 |  |
 | f70 | 15 | 13 | -2 |  |
 | f71 | 8 | 7 | -1 |  |
-| f72 | 116 | 115 | -1 |  |
-| f73 | 116 | 115 | -1 |  |
-| f74 | 116 | 115 | -1 |  |
-| f75 | 62 | 62 | +0 |  |
+| f72 | 116 | 7 | -109 |  |
+| f73 | 116 | 11 | -105 |  |
+| f74 | 116 | 10 | -106 |  |
+| f75 | 62 | 8 | -54 | different roots 0.33333333 / 0.33333333 |
 | f76 | 110 | 114 | +4 |  |
 | f77 | 116 | 115 | -1 |  |
 | f78 | 10 | 10 | +0 |  |
@@ -125,7 +125,7 @@ On gmpy2 the root and the evaluations are the same on all 101 problems.
 | f80 | 19 | 21 | +2 | different roots -0.05057284 / -0.050905845 |
 | f81 | 19 | 15 | -4 |  |
 | f82 | 5 | 5 | +0 |  |
-| f83 | 116 | 115 | -1 |  |
+| f83 | 116 | 7 | -109 | different roots 0.19851485 / 0.05 |
 | f84 | 21 | 10 | -11 | different roots 5.0020744 / 3.0125024 |
 | f85 | 13 | 15 | +2 |  |
 | f86 | 16 | 14 | -2 |  |
@@ -142,8 +142,8 @@ On gmpy2 the root and the evaluations are the same on all 101 problems.
 | f97 | 26 | 20 | -6 |  |
 | f98 | 25 | 21 | -4 |  |
 | f99 | 26 | 20 | -6 |  |
-| f100 | 100 | 100 | +0 |  |
-| f101 | 171 | 126 | -45 |  |
+| f100 | 100 | 12 | -88 |  |
+| f101 | 171 | 101 | -70 |  |
 
 </details>
 
@@ -151,15 +151,15 @@ On gmpy2 the root and the evaluations are the same on all 101 problems.
 
 | | problems | old | new | change |
 |---|---|---|---|---|
-| all | 101 | 8323 | 8045 | -3.3 % |
-| superlinear | 81 | 1441 | 1305 | -9.4 % |
-| bisection-bound | 20 | 6882 | 6740 | -2.1 % |
+| all | 101 | 8323 | 3726 | -55.2 % |
+| superlinear | 81 | 1441 | 1164 | -19.2 % |
+| bisection-bound | 20 | 6882 | 2562 | -62.8 % |
 
-New better on 72, worse on 13, same on 16. Solved: old 101, new 101. More steps than the default maxsteps: old 19, new 0.
+New better on 83, worse on 10, same on 8. Solved: old 101, new 101. More steps than the default maxsteps: old 19, new 0.
 
 | time, s | old | new | new, gmpy2 |
 |---|---:|---:|---:|
-| all 101 | 0.330 | 0.313 | 0.086 |
+| all 101 | 0.324 | 0.187 | 0.058 |
 
 `find_root_mp` gives the same root and evaluations as the new ModAB on all 101 problems.
 
@@ -192,28 +192,28 @@ On gmpy2 the root and the evaluations are the same on all 101 problems.
 | f21 | 13 | 12 | -1 |  |
 | f22 | 14 | 13 | -1 |  |
 | f23 | 13 | 14 | +1 |  |
-| f24 | 347 | 347 | +0 | old > maxsteps |
-| f25 | 346 | 346 | +0 | old > maxsteps |
-| f26 | 347 | 347 | +0 | old > maxsteps |
-| f27 | 51 | 54 | +3 |  |
-| f28 | 52 | 55 | +3 |  |
-| f29 | 72 | 72 | +0 |  |
+| f24 | 347 | 12 | -335 | old > maxsteps |
+| f25 | 346 | 12 | -334 | old > maxsteps |
+| f26 | 347 | 14 | -333 | old > maxsteps |
+| f27 | 51 | 26 | -25 | different roots 1.88889 / 1.88889 |
+| f28 | 52 | 9 | -43 |  |
+| f29 | 72 | 9 | -63 | different roots 3.0 / 3.0 |
 | f30 | 17 | 14 | -3 |  |
 | f31 | 12 | 13 | +1 |  |
 | f32 | 17 | 13 | -4 |  |
 | f33 | 16 | 15 | -1 |  |
 | f34 | 15 | 14 | -1 |  |
 | f35 | 20 | 16 | -4 |  |
-| f36 | 358 | 354 | -4 | old > maxsteps |
-| f37 | 22 | 19 | -3 |  |
+| f36 | 358 | 11 | -347 | old > maxsteps |
+| f37 | 22 | 15 | -7 |  |
 | f38 | 352 | 352 | +0 | old > maxsteps |
 | f39 | 352 | 352 | +0 | old > maxsteps |
 | f40 | 352 | 352 | +0 | old > maxsteps |
 | f41 | 17 | 14 | -3 |  |
 | f42 | 15 | 14 | -1 |  |
-| f43 | 349 | 349 | +0 | old > maxsteps |
-| f44 | 349 | 349 | +0 | old > maxsteps |
-| f45 | 349 | 349 | +0 | old > maxsteps |
+| f43 | 349 | 9 | -340 | old > maxsteps |
+| f44 | 349 | 9 | -340 | old > maxsteps |
+| f45 | 349 | 9 | -340 | old > maxsteps |
 | f46 | 19 | 16 | -3 |  |
 | f47 | 22 | 18 | -4 |  |
 | f48 | 18 | 14 | -4 |  |
@@ -240,10 +240,10 @@ On gmpy2 the root and the evaluations are the same on all 101 problems.
 | f69 | 14 | 12 | -2 |  |
 | f70 | 16 | 15 | -1 |  |
 | f71 | 9 | 10 | +1 |  |
-| f72 | 349 | 348 | -1 | old > maxsteps |
-| f73 | 349 | 348 | -1 | old > maxsteps |
-| f74 | 349 | 348 | -1 | old > maxsteps |
-| f75 | 179 | 179 | +0 |  |
+| f72 | 349 | 7 | -342 | old > maxsteps |
+| f73 | 349 | 13 | -336 | old > maxsteps |
+| f74 | 349 | 11 | -338 | old > maxsteps |
+| f75 | 179 | 10 | -169 | different roots 0.33333333 / 0.33333333 |
 | f76 | 357 | 351 | -6 | old > maxsteps |
 | f77 | 349 | 348 | -1 | old > maxsteps |
 | f78 | 11 | 14 | +3 |  |
@@ -251,7 +251,7 @@ On gmpy2 the root and the evaluations are the same on all 101 problems.
 | f80 | 21 | 23 | +2 | different roots -0.05057284 / -0.050905845 |
 | f81 | 29 | 26 | -3 |  |
 | f82 | 5 | 10 | +5 |  |
-| f83 | 349 | 348 | -1 | old > maxsteps |
+| f83 | 349 | 15 | -334 | old > maxsteps; different roots 0.19851485 / 0.05 |
 | f84 | 23 | 12 | -11 | different roots 5.0020744 / 3.0125024 |
 | f85 | 15 | 16 | +1 |  |
 | f86 | 17 | 16 | -1 |  |
@@ -268,8 +268,8 @@ On gmpy2 the root and the evaluations are the same on all 101 problems.
 | f97 | 28 | 22 | -6 |  |
 | f98 | 27 | 23 | -4 |  |
 | f99 | 28 | 22 | -6 |  |
-| f100 | 286 | 289 | +3 | old > maxsteps |
-| f101 | 491 | 361 | -130 | old > maxsteps |
+| f100 | 286 | 14 | -272 | old > maxsteps |
+| f101 | 491 | 338 | -153 | old > maxsteps |
 
 </details>
 
@@ -277,15 +277,15 @@ On gmpy2 the root and the evaluations are the same on all 101 problems.
 
 | | problems | old | new | change |
 |---|---|---|---|---|
-| all | 101 | 21823 | 21199 | -2.9 % |
-| superlinear | 81 | 1779 | 1591 | -10.6 % |
-| bisection-bound | 20 | 20044 | 19608 | -2.2 % |
+| all | 101 | 21823 | 8562 | -60.8 % |
+| superlinear | 81 | 1779 | 1303 | -26.8 % |
+| bisection-bound | 20 | 20044 | 7259 | -63.8 % |
 
-New better on 74, worse on 11, same on 16. Solved: old 101, new 101. More steps than the default maxsteps: old 21, new 0.
+New better on 85, worse on 8, same on 8. Solved: old 101, new 101. More steps than the default maxsteps: old 21, new 0.
 
 | time, s | old | new | new, gmpy2 |
 |---|---:|---:|---:|
-| all 101 | 0.978 | 0.830 | 0.262 |
+| all 101 | 0.956 | 0.396 | 0.131 |
 
 `find_root_mp` gives the same root and evaluations as the new ModAB on all 101 problems.
 
@@ -318,28 +318,28 @@ On gmpy2 the root and the evaluations are the same on all 101 problems.
 | f21 | 16 | 14 | -2 |  |
 | f22 | 16 | 16 | +0 |  |
 | f23 | 16 | 15 | -1 |  |
-| f24 | 1011 | 1011 | +0 | old > maxsteps |
-| f25 | 1010 | 1010 | +0 | old > maxsteps |
-| f26 | 1011 | 1011 | +0 | old > maxsteps |
-| f27 | 51 | 54 | +3 |  |
-| f28 | 52 | 55 | +3 |  |
-| f29 | 206 | 206 | +0 | old > maxsteps |
+| f24 | 1011 | 14 | -997 | old > maxsteps |
+| f25 | 1010 | 13 | -997 | old > maxsteps |
+| f26 | 1011 | 15 | -996 | old > maxsteps |
+| f27 | 51 | 10 | -41 |  |
+| f28 | 52 | 10 | -42 |  |
+| f29 | 206 | 11 | -195 | old > maxsteps; different roots 3.0 / 3.0 |
 | f30 | 19 | 16 | -3 |  |
 | f31 | 12 | 15 | +3 |  |
 | f32 | 19 | 15 | -4 |  |
 | f33 | 17 | 17 | +0 |  |
 | f34 | 17 | 14 | -3 |  |
 | f35 | 22 | 18 | -4 |  |
-| f36 | 1031 | 1018 | -13 | old > maxsteps |
-| f37 | 24 | 21 | -3 |  |
+| f36 | 1031 | 11 | -1020 | old > maxsteps |
+| f37 | 24 | 17 | -7 |  |
 | f38 | 1016 | 1016 | +0 | old > maxsteps |
 | f39 | 1016 | 1016 | +0 | old > maxsteps |
 | f40 | 1016 | 1016 | +0 | old > maxsteps |
 | f41 | 19 | 15 | -4 |  |
 | f42 | 17 | 15 | -2 |  |
-| f43 | 1013 | 1013 | +0 | old > maxsteps |
-| f44 | 1013 | 1013 | +0 | old > maxsteps |
-| f45 | 1013 | 1013 | +0 | old > maxsteps |
+| f43 | 1013 | 9 | -1004 | old > maxsteps |
+| f44 | 1013 | 9 | -1004 | old > maxsteps |
+| f45 | 1013 | 9 | -1004 | old > maxsteps |
 | f46 | 22 | 18 | -4 |  |
 | f47 | 23 | 19 | -4 |  |
 | f48 | 21 | 16 | -5 |  |
@@ -366,10 +366,10 @@ On gmpy2 the root and the evaluations are the same on all 101 problems.
 | f69 | 16 | 14 | -2 |  |
 | f70 | 19 | 17 | -2 |  |
 | f71 | 8 | 11 | +3 |  |
-| f72 | 1013 | 1012 | -1 | old > maxsteps |
-| f73 | 1013 | 1012 | -1 | old > maxsteps |
-| f74 | 1013 | 1012 | -1 | old > maxsteps |
-| f75 | 511 | 511 | +0 | old > maxsteps |
+| f72 | 1013 | 11 | -1002 | old > maxsteps |
+| f73 | 1013 | 15 | -998 | old > maxsteps |
+| f74 | 1013 | 13 | -1000 | old > maxsteps |
+| f75 | 511 | 12 | -499 | old > maxsteps; different roots 0.33333333 / 0.33333333 |
 | f76 | 1063 | 1015 | -48 | old > maxsteps |
 | f77 | 1013 | 1012 | -1 | old > maxsteps |
 | f78 | 45 | 29 | -16 |  |
@@ -377,7 +377,7 @@ On gmpy2 the root and the evaluations are the same on all 101 problems.
 | f80 | 23 | 25 | +2 | different roots -0.05057284 / -0.050905845 |
 | f81 | 49 | 42 | -7 |  |
 | f82 | 5 | 10 | +5 |  |
-| f83 | 1013 | 1012 | -1 | old > maxsteps |
+| f83 | 1013 | 17 | -996 | old > maxsteps; different roots 0.19851485 / 0.05 |
 | f84 | 25 | 14 | -11 | different roots 5.0020744 / 3.0125024 |
 | f85 | 17 | 18 | +1 |  |
 | f86 | 21 | 17 | -4 |  |
@@ -394,8 +394,8 @@ On gmpy2 the root and the evaluations are the same on all 101 problems.
 | f97 | 30 | 24 | -6 |  |
 | f98 | 30 | 24 | -6 |  |
 | f99 | 30 | 24 | -6 |  |
-| f100 | 838 | 842 | +4 | old > maxsteps |
-| f101 | 1399 | 1028 | -371 | old > maxsteps |
+| f100 | 838 | 16 | -822 | old > maxsteps |
+| f101 | 1399 | 1005 | -394 | old > maxsteps |
 
 </details>
 
@@ -403,15 +403,15 @@ On gmpy2 the root and the evaluations are the same on all 101 problems.
 
 | | problems | old | new | change |
 |---|---|---|---|---|
-| all | 101 | 72049 | 69191 | -4.0 % |
-| superlinear | 80 | 2396 | 2203 | -8.1 % |
-| bisection-bound | 21 | 69653 | 66988 | -3.8 % |
+| all | 101 | 72049 | 27412 | -62.0 % |
+| superlinear | 80 | 2396 | 1454 | -39.3 % |
+| bisection-bound | 21 | 69653 | 25958 | -62.7 % |
 
-New better on 73, worse on 12, same on 16. Solved: old 101, new 101. More steps than the default maxsteps: old 22, new 0.
+New better on 84, worse on 9, same on 8. Solved: old 101, new 101. More steps than the default maxsteps: old 22, new 0.
 
 | time, s | old | new | new, gmpy2 |
 |---|---:|---:|---:|
-| all 101 | 6.150 | 4.631 | 2.240 |
+| all 101 | 5.415 | 1.317 | 0.633 |
 
 `find_root_mp` gives the same root and evaluations as the new ModAB on all 101 problems.
 
@@ -444,28 +444,28 @@ On gmpy2 the root and the evaluations are the same on all 101 problems.
 | f21 | 18 | 16 | -2 |  |
 | f22 | 18 | 17 | -1 |  |
 | f23 | 18 | 18 | +0 |  |
-| f24 | 3336 | 3336 | +0 | old > maxsteps |
-| f25 | 3335 | 3335 | +0 | old > maxsteps |
-| f26 | 3336 | 3336 | +0 | old > maxsteps |
-| f27 | 51 | 54 | +3 |  |
-| f28 | 52 | 55 | +3 |  |
-| f29 | 670 | 670 | +0 | old > maxsteps |
+| f24 | 3336 | 16 | -3320 | old > maxsteps |
+| f25 | 3335 | 16 | -3319 | old > maxsteps |
+| f26 | 3336 | 18 | -3318 | old > maxsteps |
+| f27 | 51 | 10 | -41 |  |
+| f28 | 52 | 10 | -42 |  |
+| f29 | 670 | 13 | -657 | old > maxsteps; different roots 3.0 / 3.0 |
 | f30 | 21 | 18 | -3 |  |
 | f31 | 11 | 16 | +5 |  |
 | f32 | 21 | 16 | -5 |  |
 | f33 | 20 | 19 | -1 |  |
 | f34 | 19 | 16 | -3 |  |
 | f35 | 24 | 20 | -4 |  |
-| f36 | 3353 | 3343 | -10 | old > maxsteps |
-| f37 | 25 | 23 | -2 |  |
+| f36 | 3353 | 11 | -3342 | old > maxsteps |
+| f37 | 25 | 20 | -5 |  |
 | f38 | 3341 | 3341 | +0 | old > maxsteps |
 | f39 | 3341 | 3341 | +0 | old > maxsteps |
 | f40 | 3341 | 3341 | +0 | old > maxsteps |
 | f41 | 20 | 17 | -3 |  |
 | f42 | 19 | 18 | -1 |  |
-| f43 | 3338 | 3338 | +0 | old > maxsteps |
-| f44 | 3338 | 3338 | +0 | old > maxsteps |
-| f45 | 3338 | 3338 | +0 | old > maxsteps |
+| f43 | 3338 | 9 | -3329 | old > maxsteps |
+| f44 | 3338 | 9 | -3329 | old > maxsteps |
+| f45 | 3338 | 9 | -3329 | old > maxsteps |
 | f46 | 23 | 20 | -3 |  |
 | f47 | 24 | 21 | -3 |  |
 | f48 | 22 | 18 | -4 |  |
@@ -492,10 +492,10 @@ On gmpy2 the root and the evaluations are the same on all 101 problems.
 | f69 | 18 | 15 | -3 |  |
 | f70 | 21 | 18 | -3 |  |
 | f71 | 8 | 13 | +5 |  |
-| f72 | 3338 | 3337 | -1 | old > maxsteps |
-| f73 | 3338 | 3337 | -1 | old > maxsteps |
-| f74 | 3338 | 3337 | -1 | old > maxsteps |
-| f75 | 1673 | 1673 | +0 | old > maxsteps |
+| f72 | 3338 | 11 | -3327 | old > maxsteps |
+| f73 | 3338 | 16 | -3322 | old > maxsteps |
+| f74 | 3338 | 14 | -3324 | old > maxsteps |
+| f75 | 1673 | 13 | -1660 | old > maxsteps; different roots 0.33333333 / 0.33333333 |
 | f76 | 3532 | 3340 | -192 | old > maxsteps |
 | f77 | 3338 | 3337 | -1 | old > maxsteps |
 | f78 | 3501 | 2411 | -1090 | old > maxsteps |
@@ -503,7 +503,7 @@ On gmpy2 the root and the evaluations are the same on all 101 problems.
 | f80 | 26 | 27 | +1 | different roots -0.05057284 / -0.050905845 |
 | f81 | 92 | 73 | -19 |  |
 | f82 | 5 | 10 | +5 |  |
-| f83 | 3338 | 3337 | -1 | old > maxsteps |
+| f83 | 3338 | 15 | -3323 | old > maxsteps; different roots 0.19851485 / 0.05 |
 | f84 | 27 | 17 | -10 | different roots 5.0020744 / 3.0125024 |
 | f85 | 19 | 20 | +1 |  |
 | f86 | 22 | 19 | -3 |  |
@@ -520,8 +520,8 @@ On gmpy2 the root and the evaluations are the same on all 101 problems.
 | f97 | 32 | 26 | -6 |  |
 | f98 | 31 | 25 | -6 |  |
 | f99 | 32 | 26 | -6 |  |
-| f100 | 2782 | 2794 | +12 | old > maxsteps |
-| f101 | 4735 | 3358 | -1377 | old > maxsteps |
+| f100 | 2782 | 18 | -2764 | old > maxsteps |
+| f101 | 4735 | 3332 | -1403 | old > maxsteps |
 
 </details>
 

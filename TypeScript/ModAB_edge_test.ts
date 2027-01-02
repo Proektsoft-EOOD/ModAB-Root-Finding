@@ -11,7 +11,9 @@
  *     npx tsc && node dist/ModAB_edge_test.js
  */
 import {
-    modABRoot, sameSign, safeMidpoint, isInside, isNearLinear, rationalStep, closingStep, nextAfter
+    modABRoot, sameSign, safeMidpoint, isInside, isNearLinear, rationalStep, closingStep, nextAfter,
+    canBePower, fitExponent, refineExponent, signedPower, inversePower, snapExponent,
+    fitSteepExponent, SteepRootDetector
 } from "./ModAB";
 
 let passed = 0;
@@ -34,6 +36,19 @@ function ckNear(name: string, got: number, want: number, tol: number): void {
 
 function ckClosing(i: number, got: [number, number], x: number, threshold: number): void {
     check(got[0] === x && got[1] === threshold, `closingStep[${i}]: got ${got} want ${x},${threshold}`);
+}
+
+function ckEvals(name: string, f: (x: number) => number, a: number, b: number, want: number, budget: number, y = 0.0): void {
+    for (const [x1, x2] of [[a, b], [b, a]]) {
+        let count = 0;
+        ckNear(name, modABRoot((x) => { count++; return f(x); }, x1, x2, y), want, 2e-14);
+        check(count <= budget, `${name}: ${count} evaluations`);
+    }
+}
+
+/** sign(x)*|x|^m */
+function spow(x: number, m: number): number {
+    return Math.sign(x) * Math.abs(x) ** m;
 }
 
 function ckRoot(name: string, f: (x: number) => number, a: number, b: number, want: number): void {
@@ -136,6 +151,133 @@ ckNear("clamp, short", rationalStep(0.0, -1.0, 1.0, 1.0, -Infinity, -1.0, 1.01, 
 // The model has no root: its denominator is 0 and the ratio is infinite. The plain secant
 ck("no root", 0, rationalStep(0.0, -2.0, 1.0, 2.0, -1.0, -0.25, 1.5, 16.0, 1.0), 0.5);
 ck("no root", 1, rationalStep(0.0, -2.0, 1.0, 2.0, -0.5, -16.0, 2.0, 0.25, 1.0), 0.5);
+// The same if the ratio overflows
+ck("infinite ratio", 0, rationalStep(0.0, -1e-219, 1.0, 1e90, -5e4, -1e-275, 200.0, 1e107, 1.0),
+   secant(0.0, -1e-219, 1.0, 1e90, 1.0));
+
+// --- canBePower ---
+ck("canBePower", 0, canBePower(-1.0, 27.0, 1.0), true); // Flat
+ck("canBePower", 1, canBePower(-27.0, 1.0, -1.0), true);
+ck("canBePower", 2, canBePower(-1.0, 3.0, 1.0), true); // Linear
+ck("canBePower", 3, canBePower(-1.0, 1.5, 1.0), true); // Steep
+ck("canBePower", 4, canBePower(-1.5, 1.0, -1.0), true);
+ck("canBePower", 5, canBePower(-1.0, 27.0, -1.0), false); // The root is not on the side of y3
+ck("canBePower", 6, canBePower(-27.0, 1.0, 1.0), false);
+ck("canBePower", 7, canBePower(-1.0, 2.0, 3.0), false); // y3 exceeds the end on its side
+ck("canBePower", 8, canBePower(-2.0, 1.0, -3.0), false);
+ck("canBePower", 9, canBePower(-Infinity, Infinity, 1.0), false);
+
+// --- fitExponent and refineExponent ---
+ckNear("fitExponent, m = 3", fitExponent(Math.log(64.0), Math.log(8.0)), 1.0 / 3.0, 5e-4);
+ckNear("fitExponent, m = 10", fitExponent(Math.log(1048576.0), Math.log(1024.0)), 0.1, 2e-4);
+ck("fitExponent", 0, fitExponent(Math.log(1e300), Math.log(1e-300)) > 0.0, true);
+// f = x^3 in [d - 2, d], with p and q relative to the midpoint
+let err1 = 0.0, err2 = 0.0, hMin = 1.0;
+for (let i = 1; i < 990; ++i) {
+    const d = 0.001 * i, p = (1.0 + 1.0 / d) ** 3, q = (1.0 / d - 1.0) ** 3;
+    const lnp = Math.log(p), lnq = Math.log(q);
+    const h1 = fitExponent(lnp, lnq), h2 = refineExponent(lnp, lnq, h1);
+    hMin = Math.min(hMin, h1, h2);
+    if (i >= 35) {
+        err1 = Math.max(err1, Math.abs(3.0 * h1 - 1.0));
+        err2 = Math.max(err2, Math.abs(3.0 * h2 - 1.0));
+    }
+}
+ckNear("fitExponent, error", err1, 0.0, 1.5e-3);
+ckNear("refineExponent, error", err2, 0.0, 1e-5);
+ck("fitExponent", 1, hMin > 0.2, true);
+
+// --- signedPower and inversePower ---
+ckNear("signedPower 0", signedPower(-8.0, 1.0 / 3.0, 0.0), -2.0, 1e-14);
+ckNear("signedPower 1", signedPower(8.0, 3.0, Math.log(4.0)), 8.0, 1e-13); // (8/4)^3
+ck("signedPower", 2, signedPower(1e-300, 12.0, 0.0), Number.MIN_VALUE); // Not 0: the sign is kept
+ck("signedPower", 3, signedPower(-1e-300, 12.0, 0.0), -Number.MIN_VALUE);
+ck("signedPower", 4, signedPower(-Infinity, 3.0, 0.0), -Infinity);
+ck("signedPower", 5, signedPower(-1e200, 3.0, 0.0), -Infinity);
+ckNear("inversePower 0", inversePower(-8.0, 1.0 / 3.0, Math.log(4.0)), -8.0, 1e-13); // 8^(1/3)*4
+ckNear("inversePower 1", inversePower(signedPower(1e300, 5.0, Math.log(2e300)), 0.2, Math.log(2e300)) / 1e300,
+       1.0, 1e-13);
+ck("inversePower", 2, inversePower(-1e-300, 12.0, 0.0), -Number.MIN_VALUE);
+
+// --- snapExponent ---
+ck("snapExponent", 0, snapExponent(3.2, 0.0, 1.0), 3.0); // Within 10 % of an odd number
+ck("snapExponent", 1, snapExponent(3.2, 0.0, 0.5), 0.0); // Stricter margin
+ck("snapExponent", 2, snapExponent(2.0, 0.0, 1.0), 2.0); // Multiples of 1/2
+ck("snapExponent", 3, snapExponent(2.501, 0.0, 1.0), 2.5);
+ck("snapExponent", 4, snapExponent(2.3, 0.0, 1.0), 0.0);
+ck("snapExponent", 5, snapExponent(2.3, 0.1, 1.0), 2.5); // A larger error of the fit allows more
+
+// --- fitSteepExponent ---
+// f = sign(x)*|x|^(1/3) at a = -1, b = 0.5, b0 = 2, and at a = -2, b = 0.5, b0 = 1, where q > p
+ckNear("fitSteepExponent 0", fitSteepExponent(Math.cbrt(4.0), Math.cbrt(2.0), 2.0), 3.0, 6e-3);
+ckNear("fitSteepExponent 1", fitSteepExponent(Math.cbrt(2.0), Math.cbrt(4.0), 1.2), 3.0, 6e-2);
+ckNear("fitSteepExponent 2", fitSteepExponent(4.0 ** 0.1, 2.0 ** 0.1, 2.0), 10.0, 2e-2);
+ck("fitSteepExponent", 3, fitSteepExponent(64.0, 8.0, 2.0), NaN); // m = 3: a flat root
+ck("fitSteepExponent", 4, fitSteepExponent(4.0, 2.0, 2.0), NaN); // m = 1
+ck("fitSteepExponent", 5, fitSteepExponent(4.0 ** 0.05, 2.0 ** 0.05, 2.0), NaN); // 1/m = 20
+ck("fitSteepExponent", 6, fitSteepExponent(0.5, 2.0, 2.0), NaN); // Out of range
+ck("fitSteepExponent", 7, fitSteepExponent(2.0, -1.0, 2.0), NaN);
+ck("fitSteepExponent", 8, fitSteepExponent(2.0, 1.0, 1.0), NaN);
+ck("fitSteepExponent", 9, fitSteepExponent(Infinity, 2.0, 2.0), NaN);
+ck("fitSteepExponent", 10, fitSteepExponent(2.0, Infinity, 2.0), NaN);
+ck("fitSteepExponent", 11, fitSteepExponent(NaN, 2.0, 2.0), NaN);
+ck("fitSteepExponent", 12, fitSteepExponent(1e300, 1e-300, 2.0), NaN); // Both powers underflow
+// The error for m from 0.1 to 0.9, the root at 0, a = -1, and all b and b0 = 2*b, where p > q
+let steepErr = 0.0;
+for (let j = 1; j < 10; ++j) {
+    for (let i = 1; i < 100; ++i) {
+        const m = 0.1 * j, xb = 1.01 + 0.1 * i;
+        const hs = fitSteepExponent(2.0 ** m, (1.0 / xb) ** m, (2.0 * xb + 1.0) / (xb + 1.0));
+        steepErr = Math.max(steepErr, Number.isNaN(hs) ? 1.0 : Math.abs(m * hs - 1.0));
+    }
+}
+ckNear("fitSteepExponent 13", steepErr, 0.0, 2e-3);
+
+// Steps without an exponent are found before any logarithm: those at a jump, with p > q or not
+ck("fitSteepExponent", 14, fitSteepExponent(1.001, 1.0005, 1.9), NaN);
+ck("fitSteepExponent", 15, fitSteepExponent(1.001, 1.5, 2.5), NaN);
+// A step of a power function with m >= 0.1 and p > q always has one, wherever a, b and b0 are
+let rejected = 0;
+for (let j = 1; j < 10; ++j) {
+    for (let i = 1; i < 100; ++i) {
+        for (let k = 1; k < 100; ++k) {
+            const m = 0.1 * j, xb = 0.1 * i, xb0 = xb * (1.0 + 0.1 * k);
+            const p = (xb0 / xb) ** m, q = (1.0 / xb) ** m;
+            if (p > q && !(Math.abs(m * fitSteepExponent(p, q, (xb0 + 1.0) / (xb + 1.0)) - 1.0) < 1e-3)) {
+                ++rejected;
+            }
+        }
+    }
+}
+ck("fitSteepExponent", 16, rejected, 0);
+
+// --- SteepRootDetector ---
+// Two steps in a row that fit the cube root: the first one is only stored
+const steep = new SteepRootDetector();
+ck("steepRootPower", 0, steep.power(-1.0, -1.0, 0.5, Math.cbrt(0.5), 2.0, Math.cbrt(2.0), 1.0), 1.0);
+ck("steepRootPower", 1, steep.power(-1.0, -1.0, 0.25, Math.cbrt(0.25), 0.5, Math.cbrt(0.5), 1.0), 3.0);
+// A step that does not look steep starts over
+ck("steepRootPower", 2, steep.power(-1.0, -1.0, 0.25, 0.25, 0.5, 0.5, 1.0), 1.0);
+ck("steepRootPower", 3, steep.c, 0.0);
+ck("steepRootPower", 4, steep.power(-1.0, -1.0, 0.5, Math.cbrt(0.5), 2.0, Math.cbrt(2.0), 1.0), 1.0);
+// An exponent that is neither odd, nor a multiple of 1/2, is used as fitted: m = 0.44
+steep.reset();
+steep.power(-1.0, -1.0, 0.5, 0.5 ** 0.44, 2.0, 2.0 ** 0.44, 1.0);
+ckNear("steepRootPower 5", steep.power(-1.0, -1.0, 0.25, 0.25 ** 0.44, 0.5, 0.5 ** 0.44, 1.0), 1.0 / 0.44, 2e-2);
+// A fit that fails is not paired with the step before it, which is then not fitted at all
+steep.reset();
+steep.power(-1.0, -1.0, 0.5, Math.cbrt(0.5), 2.0, Math.cbrt(2.0), 1.0);
+ck("steepRootPower", 7, steep.power(0.0, -1.0005, 1.0, 1.0, 1.9, 1.001, 1.0), 1.0);
+ck("steepRootPower", 8, steep.h, -1.0);
+ck("steepRootPower", 9, steep.power(-1.0, -1.0, 0.5, Math.cbrt(0.5), 2.0, Math.cbrt(2.0), 1.0), 1.0);
+ck("steepRootPower", 10, steep.power(-1.0, -1.0, 0.25, Math.cbrt(0.25), 0.5, Math.cbrt(0.5), 1.0), 3.0);
+// An exponent that repeats within 0.1 % is not rounded to an odd number more than 0.2 % away: m = 1/3.2
+steep.reset();
+steep.power(-1.0, -1.0, 0.5, 0.5 ** 0.3125, 2.0, 2.0 ** 0.3125, 1.0);
+ckNear("steepRootPower 11", steep.power(-1.0, -1.0, 0.25, 0.25 ** 0.3125, 0.5, 0.5 ** 0.3125, 1.0), 3.2, 4e-3);
+// The fits stop at the limit
+steep.fits = 12;
+ck("steepRootPower", 6, steep.power(-1.0, -1.0, 0.25, Math.cbrt(0.25), 0.5, Math.cbrt(0.5), 1.0), 1.0);
 
 // --- closingStep: the new point and threshold ---
 // At b: eps/2 inside
@@ -184,7 +326,40 @@ ck("solver", 8, modABRoot((x) => x, -1.0, 0.0, 0.0, 1e-14, 0.0, 200), 0.0);
 ck("solver", 9, modABRoot((x) => x * x - 2.0, 1.0, 2.0, 0.0, 0.0, 0.0, 200), NaN);
 ckNear("reversed bracket", modABRoot((x) => x * x * x - 0.2, 1.0, 0.0, 0.0, 1e-14, 0.0, 200), Math.cbrt(0.2), 1e-14);
 ckNear("nonzero y", modABRoot((x) => x * x * x, 0.0, 3.0, 8.0, 1e-14, 0.0, 200), 2.0, 2e-14);
+// An infinite y makes the tolerance for f(x) infinite too, so any point would pass for a root
+ck("infinite y", 0, modABRoot((x) => x * x * x, 0.0, 3.0, Infinity, 1e-14, 1e-3, 200), NaN);
+ck("infinite y", 1, modABRoot((x) => x * x * x, 0.0, 3.0, -Infinity, 1e-14, 1e-3, 200), NaN);
 ckNear("tolerance for y", modABRoot((x) => x * x * x, 0.0, 3.0, 8.0, 0.0, 1e-3, 200), 2.0, 8e-3 / 12.0 * 1.01);
+
+// --- flat roots, f ~ c*(x - r)^m. Bisection alone takes about 50 evaluations for these. ---
+ckEvals("flat m=3", (x) => (x - 0.3) ** 3 * Math.exp(x), -1.0, 2.0, 0.3, 15);
+ckEvals("flat m=9", (x) => -((x - 0.3) ** 9) * Math.exp(x), -1.0, 2.0, 0.3, 15);
+ckEvals("flat m=2", (x) => (x - 0.3) * Math.abs(x - 0.3), -1.0, 2.0, 0.3, 12);
+ckEvals("flat m=2.5", (x) => Math.sign(x - 0.3) * Math.abs(x - 0.3) ** 2.5 * Math.exp(x), -1.0, 2.0, 0.3, 20);
+// Rounding these powers to 3 and 1/3 would leave a curved function
+ckEvals("flat m=3.2", (x) => Math.sign(x - 0.3) * Math.abs(x - 0.3) ** 3.2, -1.0, 2.0, 0.3, 10);
+ckEvals("steep m=1/3.2", (x) => Math.sign(x - 0.3) * Math.abs(x - 0.3) ** 0.3125, -1.0, 2.0, 0.3, 10);
+// These look like a pure power from far away, but the root is simple
+ckEvals("flat from far", (x) => x * x * x - 0.001, -10.0, 10.0, 0.1, 20);
+ckEvals("nearly flat", (x) => (x - 0.3) ** 3 + 1e-3 * (x - 0.3), -11.0, 9.0, 0.3, 20);
+// Infinite residuals far from the root, and subnormal ones
+ckEvals("flat huge", (x) => (1e110 * (x - 0.3)) ** 3, -1.0, 2.0, 0.3, 35);
+ck("flat, subnormal", 0, Number.isFinite(modABRoot((x) => 1e-318 * (x - 0.3) ** 3, -1.0, 2.0, 0.0)), true);
+
+// --- steep roots, f(x) - y ~ c*(x - r)^m with m < 1. Without this step, they take 30 to 50 evaluations ---
+for (const m of [0.2, 1.0 / 3.0, 0.5, 0.7]) {
+    for (const sign of [1.0, -1.0]) {
+        ckEvals(`steep m=${m}`, (x) => sign * spow(x - 0.3, m) * Math.exp(x), -1.0, 2.0, 0.3, 20);
+    }
+}
+// The ordinates are scaled, so their powers do not overflow or underflow
+ckEvals("steep tiny", (x) => 1e-300 * Math.cbrt(x - 0.3), -1.0, 2.0, 0.3, 20);
+ckEvals("steep huge", (x) => 1e300 * Math.cbrt(x - 0.3), -1.0, 2.0, 0.3, 20);
+// These look steep from far away, but the root is simple
+ckEvals("steep from far", (x) => { const t = 1e4 * (x - 0.3); return Math.log(t + Math.sqrt(t * t + 1.0)); }, -1.0, 2.0, 0.3, 25);
+ckEvals("nearly steep", (x) => (x - 0.3) / Math.sqrt(Math.abs(x - 0.3) + 1e-3), -1.0, 2.0, 0.3, 25);
+// A nonzero y: the root of f(x) = y is steep, not that of f
+ckEvals("steep, nonzero y", (x) => 1.0 + Math.cbrt(x - 0.3), -1.0, 2.0, 0.3, 20, 1.0);
 
 // --- interpolation keeps a few residual-only steps while the bracket lags ---
 ckBudget(1e-6, 21);

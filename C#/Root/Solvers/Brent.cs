@@ -15,7 +15,7 @@
             out ReturnCode returnCode,
             double aTol = 1e-14, double rTol = 1e-14)
         {
-            if (!Initialize(f, x1, x2, aTol, rTol, out Node p1, out Node p2, out var F))
+            if (!Initialize(f, x1, x2, aTol, rTol, out Node p1, out Node p2))
             {
                 returnCode = ReturnCode.Invalid;
                 return double.NaN;
@@ -86,7 +86,7 @@
                 else
                     p2.X += Math.Abs(xTol) * Math.Sign(xm);
 
-                p2.Y = F(p2.X);
+                p2.Y = EvaluateAndCount(f, p2.X);
             }
             returnCode = ReturnCode.MaxIterationsExceeded;
             return double.NaN;

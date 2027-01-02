@@ -7,8 +7,8 @@ function [x, evals] = modAB_root(f, x1, x2, y, xtol, ytol, maxiter)
 %   and at most MAXITER iterations (default 200). An empty argument takes
 %   its default.
 %   [X, EVALS] = MODAB_ROOT(...) also returns the number of evaluations of F.
-%   X is NaN when F(X1) - Y and F(X2) - Y have the same sign, when X1 or X2
-%   is not finite, when a residual is NaN, or when MAXITER iterations do not
+%   X is NaN when F(X1) - Y and F(X2) - Y have the same sign, when X1, X2
+%   or Y is not finite, when a residual is NaN, or when MAXITER iterations do not
 %   converge. F(x) must be continuous.
 %
 %   Rational version of the modified Anderson-Bjorck method (RModAB):
@@ -23,6 +23,17 @@ function [x, evals] = modAB_root(f, x1, x2, y, xtol, ytol, maxiter)
 %   weight. A step too close to an end of the bracket is moved inside
 %   (closing_step). The method returns to bisection when the bracket lags
 %   behind, unless the residual drops fast.
+%
+%   At a flat (multiple) root, f ~ c*(x - r)^m, the function never gets close to
+%   linear. When it looks like that, m is found from the bisection steps
+%   (flat_root_power). Then the method interpolates sign(f)*|f|^(1/m),
+%   which has a simple root there. It returns to bisection as above, or if a step
+%   does not even halve it.
+%
+%   At a steep root, which is the same with m < 1, the interpolation steps are slow,
+%   but the bracket does not lag behind. So, m is found from two such steps
+%   (steep_root_power). If a step with the transformed function does not drop it
+%   8 times, the interpolation goes on without it.
 %
 %   This is the MATLAB form of the reference implementation in
 %   C#/Root/Solvers/RModAB.cs. The helpers in private/ hold the numerics and
@@ -41,7 +52,7 @@ if nargin < 7 || isempty(maxiter), maxiter = 200; end
 
 x = NaN;
 evals = 0;
-if ~(isfinite(x1) && isfinite(x2))
+if ~(isfinite(x1) && isfinite(x2) && isfinite(y))
     return;
 end
 epsy = ytol * max(abs(y), 1);
@@ -77,6 +88,14 @@ margin = 1; % Reduces the deviation allowed by the switching test: halved on eac
 threshold = 0; % Bracket width that bisection would have reached, times 4
 slow_steps = 0; % Steps in a row that lag behind, with the residual dropping 4 times
 fast_steps = 0; % The same, dropping 42 times
+power = 1; % Exponent 1/m of the ordinates: below 1 while solving for a flat root, above 1 for a steep one
+log_scale = 0; % Large exponents need scaling of the ordinates, against overflow
+flat_steps = 0; % Bisection steps in a row that look flat
+first_ya = 0; first_yb = 0; first_y = 0; % The first of them: both ends and the midpoint
+h1 = 0; h2 = 0; % Exponents fitted to the last two of them
+unsettled = 0; % Steps with exponents that did not settle. At the limit, the fits stop.
+% The same for m < 1, from the slow interpolation steps: see steep_root_power
+steep_fits = 0; steep_p = 0; steep_q = 0; steep_c = 0; steep_h = 0;
 for iter = 1:maxiter
     x3 = 0.5 * xa + 0.5 * xb; % xa + xb can overflow
     if ~bisection
@@ -108,7 +127,29 @@ for iter = 1:maxiter
         end
         return;
     end
-    switching = bisection && is_near_linear(ya, yb, y3, margin);
+    switching = false;
+    if ~bisection
+        if power ~= 1
+            y3 = signed_power(y3, power, log_scale);
+            ay3 = abs(y3);
+        end
+    elseif is_near_linear(ya, yb, y3, margin)
+        switching = true;
+    elseif (y3 > 0 && ya + yb > 0 && (ya > y3 || yb > y3)) || ...
+           (y3 < 0 && ya + yb < 0 && (ya < y3 || yb < y3))
+        % c*(x - r)^m, with any m > 0, can pass through both ends and the midpoint: the end on the
+        % side of the midpoint exceeds both y3 and the opposite end
+        flat_steps = flat_steps + 1;
+        if flat_steps == 1
+            first_ya = ya; first_yb = yb; first_y = y3;
+        elseif flat_steps >= 3 && unsettled < 12
+            [power, h1, h2, unsettled] = flat_root_power(ya, yb, yb0, y3, margin, ...
+                flat_steps, first_ya, first_yb, first_y, h1, h2, unsettled);
+            switching = power ~= 1;
+        end
+    else
+        flat_steps = 0;
+    end
     if (yb < 0) == (y3 < 0) % The same sign: neither of them is zero or NaN
         if ~bisection % a is retained once more: Anderson-Bjorck
             m = 1 - y3 / yb;
@@ -128,30 +169,72 @@ for iter = 1:maxiter
     xb = x3; yb = y3;
     if switching
         bisection = false;
+        flat_steps = 0;
         threshold = min(width, realmax);
     elseif ~bisection
-        % Return to bisection if the bracket lags behind, unless the residual drops 42 times
-        % for up to 7 steps, or 4 times for up to 3 steps. A closing step that lags behind
-        % always returns. Each return makes the next switch stricter.
-        if abs(xb - xa) <= threshold
+        % The smaller residual of the bracket before this step. Its ends are now a and b0.
+        y_min = min(abs(ya), abs(yb0));
+        is_lagging = ~(abs(xb - xa) <= threshold);
+        % At a steep root, the steps are slow, but the bracket does not lag behind. A lagging
+        % step is not checked: a switch there would renew the limits below and weaken the worst case.
+        if power == 1 && 6 * ay3 > y_min && ~closing && ~is_lagging
+            [power, steep_fits, steep_p, steep_q, steep_c, steep_h] = steep_root_power( ...
+                xa, ya, xb, yb, xb0, yb0, margin, steep_fits, steep_p, steep_q, steep_c, steep_h);
+            switching = power > 1;
+        end
+        if switching
+            weight = 1;
             slow_steps = 0;
             fast_steps = 0;
+            threshold = 0.5 * abs(xb0 - xa);
         else
-            % The smaller residual of the bracket before this step. Its ends are now a and b0.
-            y_min = min(abs(ya), abs(yb0));
-            if ~closing && 42 * ay3 < y_min && fast_steps < 7
+            % Return to bisection if the bracket lags behind, unless the residual drops 42 times
+            % for up to 7 steps, or 4 times for up to 3 steps. A closing step that lags behind
+            % always returns. Each return makes the next switch stricter.
+            % The limits apply to the transformed residuals at a flat root. The true ones drop m
+            % times faster in digits, so they would let the bracket lag for too long.
+            % The power is wrong if the residual does not even halve at a flat root, or drop 8
+            % times at a steep one. In the second case, the interpolation goes on without it,
+            % unless the bracket lags behind.
+            is_wrong_power = (power < 1 && 2 * ay3 > y_min) || (power > 1 && 8 * ay3 > y_min);
+            can_go_on = ~(closing || is_wrong_power);
+            if ~(is_lagging || is_wrong_power)
+                slow_steps = 0;
+                fast_steps = 0;
+            elseif can_go_on && 42 * ay3 < y_min && fast_steps < 7
                 fast_steps = fast_steps + 1;
-            elseif ~closing && 4 * ay3 < y_min && slow_steps < 3
+            elseif can_go_on && 4 * ay3 < y_min && slow_steps < 3
                 slow_steps = slow_steps + 1;
             else
-                bisection = true;
+                bisection = ~(power > 1 && is_wrong_power && ~closing && ~is_lagging);
                 weight = 1;
                 margin = margin * 0.5;
                 slow_steps = 0;
                 fast_steps = 0;
+                steep_c = 0;
+                steep_h = 0;
+                if power ~= 1 % Restore the ordinates
+                    m = 1 / power;
+                    ya = inverse_power(ya, m, log_scale);
+                    yb = inverse_power(yb, m, log_scale);
+                    ya0 = inverse_power(ya0, m, log_scale);
+                    yb0 = inverse_power(yb0, m, log_scale);
+                    power = 1;
+                end
             end
+            threshold = threshold * 0.5;
         end
-        threshold = threshold * 0.5;
+    end
+    if switching && power ~= 1 % Transform the ordinates
+        if power > 1
+            log_scale = log(max(abs(ya), abs(yb)));
+        else
+            log_scale = 0;
+        end
+        ya = signed_power(ya, power, log_scale);
+        yb = signed_power(yb, power, log_scale);
+        ya0 = signed_power(ya0, power, log_scale);
+        yb0 = signed_power(yb0, power, log_scale);
     end
 end
 % Out of iterations, or of numbers inside the bracket. The tolerance is out of reach, unless the

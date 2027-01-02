@@ -55,6 +55,24 @@ public class ModABEdgeTest {
         check(count[0] <= budget, "skewed " + xtol + ": " + count[0] + " evaluations");
     }
 
+    static void ckEvals(String name, DoubleUnaryOperator f, double a, double b, double want, int budget) {
+        ckEvals(name, f, a, b, want, budget, 0.0);
+    }
+
+    static void ckEvals(String name, DoubleUnaryOperator f, double a, double b, double want, int budget, double y) {
+        for (int i = 0; i < 2; i++) { // Both orders of the ends
+            int[] count = { 0 };
+            DoubleUnaryOperator g = x -> { count[0]++; return f.applyAsDouble(x); };
+            ckNear(name, i == 0 ? ModAB.modABRoot(g, a, b, y) : ModAB.modABRoot(g, b, a, y), want, 2e-14);
+            check(count[0] <= budget, name + ": " + count[0] + " evaluations");
+        }
+    }
+
+    /** sign(x)*|x|^m */
+    static double spow(double x, double m) { return Math.copySign(Math.pow(Math.abs(x), m), x); }
+
+    static double cube(double x) { return x * x * x; }
+
     /** rationalStep without dropped points */
     static double secant(double x1, double y1, double x2, double y2, double weight) {
         return ModAB.rationalStep(x1, y1, x2, y2, -INF, y1, INF, y2, weight);
@@ -144,6 +162,132 @@ public class ModABEdgeTest {
         ck("no root", 0, ModAB.rationalStep(0.0, -2.0, 1.0, 2.0, -1.0, -0.25, 1.5, 16.0, 1.0), 0.5);
         ck("no root", 1, ModAB.rationalStep(0.0, -2.0, 1.0, 2.0, -0.5, -16.0, 2.0, 0.25, 1.0), 0.5);
 
+        // The same if the ratio overflows
+        ck("infinite ratio", 0, ModAB.rationalStep(0.0, -1e-219, 1.0, 1e90, -5e4, -1e-275, 200.0, 1e107, 1.0),
+           secant(0.0, -1e-219, 1.0, 1e90, 1.0));
+
+        // --- canBePower ---
+        ck("canBePower", 0, ModAB.canBePower(-1.0, 27.0, 1.0), true); // Flat
+        ck("canBePower", 1, ModAB.canBePower(-27.0, 1.0, -1.0), true);
+        ck("canBePower", 2, ModAB.canBePower(-1.0, 3.0, 1.0), true); // Linear
+        ck("canBePower", 3, ModAB.canBePower(-1.0, 1.5, 1.0), true); // Steep
+        ck("canBePower", 4, ModAB.canBePower(-1.5, 1.0, -1.0), true);
+        ck("canBePower", 5, ModAB.canBePower(-1.0, 27.0, -1.0), false); // The root is not on the side of y3
+        ck("canBePower", 6, ModAB.canBePower(-27.0, 1.0, 1.0), false);
+        ck("canBePower", 7, ModAB.canBePower(-1.0, 2.0, 3.0), false); // y3 exceeds the end on its side
+        ck("canBePower", 8, ModAB.canBePower(-2.0, 1.0, -3.0), false);
+        ck("canBePower", 9, ModAB.canBePower(-INF, INF, 1.0), false);
+
+        // --- fitExponent and refineExponent ---
+        ckNear("fitExponent, m = 3", ModAB.fitExponent(Math.log(64.0), Math.log(8.0)), 1.0 / 3.0, 5e-4);
+        ckNear("fitExponent, m = 10", ModAB.fitExponent(Math.log(1048576.0), Math.log(1024.0)), 0.1, 2e-4);
+        ck("fitExponent", 0, ModAB.fitExponent(Math.log(1e300), Math.log(1e-300)) > 0.0, true);
+        // f = x^3 in [d - 2, d], with p and q relative to the midpoint
+        double err1 = 0.0, err2 = 0.0, hMin = 1.0;
+        for (int i = 1; i < 990; ++i) {
+            double d = 0.001 * i, lnp = Math.log(cube(1.0 + 1.0 / d)), lnq = Math.log(cube(1.0 / d - 1.0));
+            double h1 = ModAB.fitExponent(lnp, lnq), h2 = ModAB.refineExponent(lnp, lnq, h1);
+            hMin = Math.min(hMin, Math.min(h1, h2));
+            if (i >= 35) {
+                err1 = Math.max(err1, Math.abs(3.0 * h1 - 1.0));
+                err2 = Math.max(err2, Math.abs(3.0 * h2 - 1.0));
+            }
+        }
+        ckNear("fitExponent, error", err1, 0.0, 1.5e-3);
+        ckNear("refineExponent, error", err2, 0.0, 1e-5);
+        ck("fitExponent", 1, hMin > 0.2, true);
+
+        // --- signedPower and inversePower ---
+        ckNear("signedPower 0", ModAB.signedPower(-8.0, 1.0 / 3.0, 0.0), -2.0, 1e-14);
+        ckNear("signedPower 1", ModAB.signedPower(8.0, 3.0, Math.log(4.0)), 8.0, 1e-13); // (8/4)^3
+        ck("signedPower", 2, ModAB.signedPower(1e-300, 12.0, 0.0), Double.MIN_VALUE); // Not 0: the sign is kept
+        ck("signedPower", 3, ModAB.signedPower(-1e-300, 12.0, 0.0), -Double.MIN_VALUE);
+        ck("signedPower", 4, ModAB.signedPower(-INF, 3.0, 0.0), -INF);
+        ck("signedPower", 5, ModAB.signedPower(-1e200, 3.0, 0.0), -INF);
+        ckNear("inversePower 0", ModAB.inversePower(-8.0, 1.0 / 3.0, Math.log(4.0)), -8.0, 1e-13); // 8^(1/3)*4
+        ckNear("inversePower 1", ModAB.inversePower(ModAB.signedPower(1e300, 5.0, Math.log(2e300)), 0.2, Math.log(2e300)) / 1e300,
+               1.0, 1e-13);
+        ck("inversePower", 2, ModAB.inversePower(-1e-300, 12.0, 0.0), -Double.MIN_VALUE);
+
+        // --- snapExponent ---
+        ck("snapExponent", 0, ModAB.snapExponent(3.2, 0.0, 1.0), 3.0); // Within 10 % of an odd number
+        ck("snapExponent", 1, ModAB.snapExponent(3.2, 0.0, 0.5), 0.0); // Stricter margin
+        ck("snapExponent", 2, ModAB.snapExponent(2.0, 0.0, 1.0), 2.0); // Multiples of 1/2
+        ck("snapExponent", 3, ModAB.snapExponent(2.501, 0.0, 1.0), 2.5);
+        ck("snapExponent", 4, ModAB.snapExponent(2.3, 0.0, 1.0), 0.0);
+        ck("snapExponent", 5, ModAB.snapExponent(2.3, 0.1, 1.0), 2.5); // A larger error of the fit allows more
+
+        // --- fitSteepExponent ---
+        // f = sign(x)*|x|^(1/3) at a = -1, b = 0.5, b0 = 2, and at a = -2, b = 0.5, b0 = 1, where q > p
+        ckNear("fitSteepExponent 0", ModAB.fitSteepExponent(Math.cbrt(4.0), Math.cbrt(2.0), 2.0), 3.0, 6e-3);
+        ckNear("fitSteepExponent 1", ModAB.fitSteepExponent(Math.cbrt(2.0), Math.cbrt(4.0), 1.2), 3.0, 6e-2);
+        ckNear("fitSteepExponent 2", ModAB.fitSteepExponent(Math.pow(4.0, 0.1), Math.pow(2.0, 0.1), 2.0), 10.0, 2e-2);
+        ck("fitSteepExponent", 3, ModAB.fitSteepExponent(64.0, 8.0, 2.0), Double.NaN); // m = 3: a flat root
+        ck("fitSteepExponent", 4, ModAB.fitSteepExponent(4.0, 2.0, 2.0), Double.NaN); // m = 1
+        ck("fitSteepExponent", 5, ModAB.fitSteepExponent(Math.pow(4.0, 0.05), Math.pow(2.0, 0.05), 2.0), Double.NaN); // 1/m = 20
+        ck("fitSteepExponent", 6, ModAB.fitSteepExponent(0.5, 2.0, 2.0), Double.NaN); // Out of range
+        ck("fitSteepExponent", 7, ModAB.fitSteepExponent(2.0, -1.0, 2.0), Double.NaN);
+        ck("fitSteepExponent", 8, ModAB.fitSteepExponent(2.0, 1.0, 1.0), Double.NaN);
+        ck("fitSteepExponent", 9, ModAB.fitSteepExponent(INF, 2.0, 2.0), Double.NaN);
+        ck("fitSteepExponent", 10, ModAB.fitSteepExponent(2.0, INF, 2.0), Double.NaN);
+        ck("fitSteepExponent", 11, ModAB.fitSteepExponent(Double.NaN, 2.0, 2.0), Double.NaN);
+        ck("fitSteepExponent", 12, ModAB.fitSteepExponent(1e300, 1e-300, 2.0), Double.NaN); // Both powers underflow
+        // The error for m from 0.1 to 0.9, the root at 0, a = -1, and all b and b0 = 2*b, where p > q
+        double steepErr = 0.0;
+        for (int j = 1; j < 10; ++j) {
+            for (int i = 1; i < 100; ++i) {
+                double m = 0.1 * j, xb = 1.01 + 0.1 * i;
+                double hs = ModAB.fitSteepExponent(Math.pow(2.0, m), Math.pow(1.0 / xb, m), (2.0 * xb + 1.0) / (xb + 1.0));
+                steepErr = Math.max(steepErr, Double.isNaN(hs) ? 1.0 : Math.abs(m * hs - 1.0));
+            }
+        }
+        ckNear("fitSteepExponent 13", steepErr, 0.0, 2e-3);
+
+        // Steps without an exponent are found before any logarithm: those at a jump, with p > q or not
+        ck("fitSteepExponent", 14, ModAB.fitSteepExponent(1.001, 1.0005, 1.9), Double.NaN);
+        ck("fitSteepExponent", 15, ModAB.fitSteepExponent(1.001, 1.5, 2.5), Double.NaN);
+        // A step of a power function with m >= 0.1 and p > q always has one, wherever a, b and b0 are
+        int rejected = 0;
+        for (int j = 1; j < 10; ++j) {
+            for (int i = 1; i < 100; ++i) {
+                for (int k = 1; k < 100; ++k) {
+                    double m = 0.1 * j, xb = 0.1 * i, xb0 = xb * (1.0 + 0.1 * k);
+                    double p = Math.pow(xb0 / xb, m), q = Math.pow(1.0 / xb, m);
+                    if (p > q && !(Math.abs(m * ModAB.fitSteepExponent(p, q, (xb0 + 1.0) / (xb + 1.0)) - 1.0) < 1e-3))
+                        ++rejected;
+                }
+            }
+        }
+        ck("fitSteepExponent", 16, rejected, 0);
+
+        // --- SteepRootDetector ---
+        // Two steps in a row that fit the cube root: the first one is only stored
+        ModAB.SteepRootDetector steep = new ModAB.SteepRootDetector();
+        ck("steepRootPower", 0, steep.power(-1.0, -1.0, 0.5, Math.cbrt(0.5), 2.0, Math.cbrt(2.0), 1.0), 1.0);
+        ck("steepRootPower", 1, steep.power(-1.0, -1.0, 0.25, Math.cbrt(0.25), 0.5, Math.cbrt(0.5), 1.0), 3.0);
+        // A step that does not look steep starts over
+        ck("steepRootPower", 2, steep.power(-1.0, -1.0, 0.25, 0.25, 0.5, 0.5, 1.0), 1.0);
+        ck("steepRootPower", 3, steep.c, 0.0);
+        ck("steepRootPower", 4, steep.power(-1.0, -1.0, 0.5, Math.cbrt(0.5), 2.0, Math.cbrt(2.0), 1.0), 1.0);
+        // An exponent that is neither odd, nor a multiple of 1/2, is used as fitted: m = 0.44
+        steep.reset();
+        steep.power(-1.0, -1.0, 0.5, Math.pow(0.5, 0.44), 2.0, Math.pow(2.0, 0.44), 1.0);
+        ckNear("steepRootPower 5", steep.power(-1.0, -1.0, 0.25, Math.pow(0.25, 0.44), 0.5, Math.pow(0.5, 0.44), 1.0), 1.0 / 0.44, 2e-2);
+        // A fit that fails is not paired with the step before it, which is then not fitted at all
+        steep.reset();
+        steep.power(-1.0, -1.0, 0.5, Math.cbrt(0.5), 2.0, Math.cbrt(2.0), 1.0);
+        ck("steepRootPower", 7, steep.power(0.0, -1.0005, 1.0, 1.0, 1.9, 1.001, 1.0), 1.0);
+        ck("steepRootPower", 8, steep.h, -1.0);
+        ck("steepRootPower", 9, steep.power(-1.0, -1.0, 0.5, Math.cbrt(0.5), 2.0, Math.cbrt(2.0), 1.0), 1.0);
+        ck("steepRootPower", 10, steep.power(-1.0, -1.0, 0.25, Math.cbrt(0.25), 0.5, Math.cbrt(0.5), 1.0), 3.0);
+        // An exponent that repeats within 0.1 % is not rounded to an odd number more than 0.2 % away: m = 1/3.2
+        steep.reset();
+        steep.power(-1.0, -1.0, 0.5, Math.pow(0.5, 0.3125), 2.0, Math.pow(2.0, 0.3125), 1.0);
+        ckNear("steepRootPower 11", steep.power(-1.0, -1.0, 0.25, Math.pow(0.25, 0.3125), 0.5, Math.pow(0.5, 0.3125), 1.0), 3.2, 4e-3);
+        // The fits stop at the limit
+        steep.fits = 12;
+        ck("steepRootPower", 6, steep.power(-1.0, -1.0, 0.25, Math.cbrt(0.25), 0.5, Math.cbrt(0.5), 1.0), 1.0);
+
         // --- closingStep: the new point and threshold ---
         // At b: eps/2 inside
         ckClosing(0, ModAB.closingStep(1.0, 0.0, -1.0, 1.0, -INF, -1.0, 0.25, 4.0), 0.875, 4.0);
@@ -191,7 +335,39 @@ public class ModABEdgeTest {
         ck("solver", 9, ModAB.modABRoot(x -> x * x - 2.0, 1.0, 2.0, 0.0, 0.0, 0.0, 200), Double.NaN);
         ckNear("reversed bracket", ModAB.modABRoot(x -> x * x * x - 0.2, 1.0, 0.0, 0.0, 1e-14, 0.0, 200), Math.cbrt(0.2), 1e-14);
         ckNear("nonzero y", ModAB.modABRoot(x -> x * x * x, 0.0, 3.0, 8.0, 1e-14, 0.0, 200), 2.0, 2e-14);
+        // An infinite y makes the tolerance for f(x) infinite too, so any point would pass for a root
+        ck("infinite y", 0, ModAB.modABRoot(x -> x * x * x, 0.0, 3.0, Double.POSITIVE_INFINITY, 1e-14, 1e-3, 200), Double.NaN);
+        ck("infinite y", 1, ModAB.modABRoot(x -> x * x * x, 0.0, 3.0, Double.NEGATIVE_INFINITY, 1e-14, 1e-3, 200), Double.NaN);
         ckNear("tolerance for y", ModAB.modABRoot(x -> x * x * x, 0.0, 3.0, 8.0, 0.0, 1e-3, 200), 2.0, 8e-3 / 12.0 * 1.01);
+
+        // --- flat roots, f ~ c*(x - r)^m. Bisection alone takes about 50 evaluations for these. ---
+        ckEvals("flat m=3", x -> cube(x - 0.3) * Math.exp(x), -1.0, 2.0, 0.3, 15);
+        ckEvals("flat m=9", x -> -cube(cube(x - 0.3)) * Math.exp(x), -1.0, 2.0, 0.3, 15);
+        ckEvals("flat m=2", x -> (x - 0.3) * Math.abs(x - 0.3), -1.0, 2.0, 0.3, 12);
+        ckEvals("flat m=2.5", x -> Math.signum(x - 0.3) * Math.pow(Math.abs(x - 0.3), 2.5) * Math.exp(x), -1.0, 2.0, 0.3, 20);
+        // Rounding these powers to 3 and 1/3 would leave a curved function
+        ckEvals("flat m=3.2", x -> Math.signum(x - 0.3) * Math.pow(Math.abs(x - 0.3), 3.2), -1.0, 2.0, 0.3, 10);
+        ckEvals("steep m=1/3.2", x -> Math.signum(x - 0.3) * Math.pow(Math.abs(x - 0.3), 0.3125), -1.0, 2.0, 0.3, 10);
+        // These look like a pure power from far away, but the root is simple
+        ckEvals("flat from far", x -> x * x * x - 0.001, -10.0, 10.0, 0.1, 20);
+        ckEvals("nearly flat", x -> cube(x - 0.3) + 1e-3 * (x - 0.3), -11.0, 9.0, 0.3, 20);
+        // Infinite residuals far from the root, and subnormal ones
+        ckEvals("flat huge", x -> cube(1e110 * (x - 0.3)), -1.0, 2.0, 0.3, 35);
+        ck("flat, subnormal", 0, Double.isFinite(ModAB.modABRoot(x -> 1e-318 * cube(x - 0.3), -1.0, 2.0, 0.0)), true);
+
+        // --- steep roots, f(x) - y ~ c*(x - r)^m with m < 1. Without this step, they take 30 to 50 evaluations ---
+        for (double m : new double[] { 0.2, 1.0 / 3.0, 0.5, 0.7 }) {
+            for (double sign : new double[] { 1.0, -1.0 })
+                ckEvals("steep m=" + m, x -> sign * spow(x - 0.3, m) * Math.exp(x), -1.0, 2.0, 0.3, 20);
+        }
+        // The ordinates are scaled, so their powers do not overflow or underflow
+        ckEvals("steep tiny", x -> 1e-300 * Math.cbrt(x - 0.3), -1.0, 2.0, 0.3, 20);
+        ckEvals("steep huge", x -> 1e300 * Math.cbrt(x - 0.3), -1.0, 2.0, 0.3, 20);
+        // These look steep from far away, but the root is simple
+        ckEvals("steep from far", x -> { double t = 1e4 * (x - 0.3); return Math.log(t + Math.sqrt(t * t + 1.0)); }, -1.0, 2.0, 0.3, 25);
+        ckEvals("nearly steep", x -> (x - 0.3) / Math.sqrt(Math.abs(x - 0.3) + 1e-3), -1.0, 2.0, 0.3, 25);
+        // A nonzero y: the root of f(x) = y is steep, not that of f
+        ckEvals("steep, nonzero y", x -> 1.0 + Math.cbrt(x - 0.3), -1.0, 2.0, 0.3, 20, 1.0);
 
         // --- interpolation keeps a few residual-only steps while the bracket lags ---
         ckBudget(1e-6, 21);

@@ -118,7 +118,8 @@ details.more:not([open]) > summary { white-space: nowrap; overflow: hidden; text
       <p>The solver is a line-by-line port of
       <code>MPFR/src/modab_mpfr.c</code> and runs on GNU MPFR, compiled to WebAssembly, in your browser.
       It evaluates f at the same points, bit for bit, as the C version. While the bracket is still wide, f is evaluated
-      at a lower precision, and the result is confirmed at the working precision.</p></details>
+      at a lower precision, and the result is confirmed at the working precision. At a flat (multiple) or a steep root, f(x) ≈ c·(x − r)<sup>m</sup>
+      with m &gt; 1 or m &lt; 1, it finds m from the steps and solves for sign(f)·|f|<sup>1/m</sup>.</p></details>
   </header>
 
   <div class="bar">
@@ -153,7 +154,8 @@ details.more:not([open]) > summary { white-space: nowrap; overflow: hidden; text
     <h2>Convergence</h2>
     <details class="more cap"><summary>The error of every evaluated point, log₁₀|xₖ − x*|, in the order of evaluation.</summary>
       <p>x* is a reference root, solved again with 64 more bits. The dashed band is the precision floor, 2¹⁰ units
-      in the last place of the working precision: errors below it are rounding, not convergence, and are not used for the order.</p></details>
+      in the last place of the working precision: errors below it are rounding, not convergence, and are not used for the order. A triangle at the bottom is a point
+      that is exactly x*: its error is 0, so it has no logarithm.</p></details>
     <div class="legend" id="cLegend"></div>
     <canvas id="cplot" aria-label="Convergence plot: log10 of the error of each point"></canvas>
   </section>
@@ -170,7 +172,7 @@ details.more:not([open]) > summary { white-space: nowrap; overflow: hidden; text
       Reference lines: 1.618 (golden ratio: new points on one side only), 1.870 (sides LLR or LRR, the typical case) and
       1.928 (sides alternate; LLRR gives almost the same, 1.932). √3 ≈ 1.732 and 1.839 are the orders of the 3-point step
       for LLRR and for alternating sides.
-      They hold for a simple root and a fixed precision of f. From 51 digits, the precision is incremental, and the residuals are only as accurate as
+      They hold for a simple root, or a flat or a steep one with the exact m, and a fixed precision of f. From 51 digits, the precision is incremental, and the residuals are only as accurate as
       needed. This keeps the typical order, 1.87 at 1000 digits, but for a single function the measured value can differ,
       mostly by less than 0.05. It can cost another
       evaluation, but most of them are much cheaper. Select “Fixed precision of f” to see the order of the method itself.</p></details>
@@ -189,7 +191,12 @@ details.more:not([open]) > summary { white-space: nowrap; overflow: hidden; text
     <p><b>Method.</b> Rational ModAB (RModAB): bisection until f looks close to linear, then Anderson–Björck steps whose
       point is the root of a rational model through the bracket and the last dropped endpoints (3 points, then 4), with
       the step kept between 0.3 and 1.7 of the secant step, and a fall-back to bisection when the
-      bracket does not shrink. The port follows <code>MPFR/src/modab_mpfr.c</code> in the
+      bracket does not shrink. If the root is flat, f(x) ≈ c·(x − r)<sup>m</sup> with m &gt; 1, m is found from three or more bisection steps
+      by fitting this function to both ends of the bracket and the midpoint, and the same steps solve for sign(f)·|f|<sup>1/m</sup>,
+      which has a simple root there. If the root is steep, m &lt; 1, m is found in the same way, or from two slow interpolation steps, by fitting
+      the function to both ends of the bracket and the new point. An m, or 1/m at a steep root, that is close to an odd number or to a multiple
+      of 1/2 or 1/3 is taken as exact. If m turns out wrong or inexact, one step past the root narrows the bracket for the next fit.
+      The port follows <code>MPFR/src/modab_mpfr.c</code> in the
       <a href="https://github.com/Proektsoft-EOOD/ModAB-Root-Finding">ModAB-Root-Finding</a> repository.
       The root gets ⌊(digits + 1)·log₂10 + ½⌋ bits,
       the solver 20 more, and it stops when the bracket is not wider than 2^(11 − working bits)·max(1, |x|).</p>
@@ -555,20 +562,116 @@ function findRoot(f, a, b, prec, fixed, record, calls) {
   return again;
 }
 
+// The exponent 1/m of the ordinates that makes them linear at a flat or a steep root:
+// m = num/den, if den > 0, and h = 1/m: below 1 at a flat root and above 1 at a steep one.
+// 1/1 for a simple root.
+const NO_POWER = { num: 1, den: 1, h: 1 };
+const MAX_EXPONENT = 12; // Exponents above this belong to jumps, or to functions like a logarithm
+const powerText = (p) => p.den === 1 ? String(p.num) : p.den ? `${p.num}/${p.den}` : String(+(1 / p.h).toPrecision(7));
+
+// To the nearest integer, ties to even, as nearbyint in C
+function roundEven(v) {
+  const r = Math.round(v);
+  return r - v === 0.5 && r % 2 !== 0 ? r - 1 : r;
+}
+// The next three take p and q as logarithms, lnp = ln(p) and lnq = ln(q).
+// Solves p^h - q^h = 2 for h = 1/m, which places the root of the power function in the bracket.
+// A rational function of ln(q)/ln(p) replaces the iterations. Its error is about 0.1 %.
+function fitExponent(lnp, lnq) {
+  const r = lnq / lnp;
+  return (1.09811 + r * (-1.562382 + r * (0.553924 + r * (-0.09719 + r * 0.03509)))) /
+    (lnp * (1.0 + r * (-1.752531 + r * (0.849116 + r * (-0.141262 + r * 0.050565)))));
+}
+// Makes the exponent more exact, with one step of Halley's method for ln(2 + q^h) - h*ln(p) = 0.
+// The step is limited to 10 times that of Newton's method.
+function refineExponent(lnp, lnq, h) {
+  const qh = Math.exp(lnq * h), t = 2.0 + qh;
+  const g = Math.log(t) - lnp * h;
+  const d = lnp * t - lnq * qh; // The first derivative times -t
+  const d2 = d * d;
+  const k = g * lnq * lnq * qh; // From the second derivative
+  return h + g * t * d / (d2 - (k < 0.9 * d2 ? k : 0.9 * d2));
+}
+// The exponent to nearly all digits of a double: each step above triples the right ones
+function exactExponent(lnp, lnq) {
+  let h = fitExponent(lnp, lnq);
+  for (let i = 0; i < 2; ++i) h = refineExponent(lnp, lnq, h);
+  return h;
+}
+// ln|a/b| for a and b as [d, e] = d*2^e
+const logRatio = (a, b) => Math.log(Math.abs(a[0] / b[0])) + 0.6931471805599453 * (a[1] - b[1]);
+// Makes the exponent h = 1/m exact, if m (at a flat root) or 1/m (at a steep one) is close to a
+// simple fraction. A smooth function that changes its sign has an odd m, and its inverse an odd
+// 1/m. After each wrong exponent, it must be closer to an odd number. For any other, also try
+// the multiples of 1, 1/2 and 1/3 that are within the error of the fit, since an error in m
+// limits the digits won per step. Null if the root is simple.
+function snapExponent(h, error, failures) {
+  const isSteep = h > 1;
+  const k = isSteep ? h : 1 / h; // m or 1/m, the one above 1
+  const odd = 2 * roundEven(0.5 * (k - 1)) + 1;
+  let num = 0, den = 0;
+  if (Math.abs(k - odd) <= scaled(0.1, -failures) * odd + 1e-9) {
+    num = odd;
+    den = 1;
+  } else {
+    for (let d = 3; d >= 1; --d) {
+      const n = roundEven(k * d);
+      if (Math.abs(k * d - n) <= (error + 1e-3) * n) { num = n; den = d; }
+    }
+  }
+  const power = den === 0 ? { num: 0, den: 0, h }
+    : isSteep ? { num: den, den: num, h: num / den } : { num, den, h: den / num };
+  return power.h !== 1 ? power : null;
+}
+// The same as fitExponent for a steep root, from logarithms too: lnc = ln(c).
+// Fits h = 1/m > 1 to (p^h + q^h)/(1 + q^h) = c: the power function then passes through both
+// ends of the bracket and the point b between them. p and q are the ordinates at the ends on
+// the side of b and on the opposite one, relative to that of b, and c is the width of the
+// bracket relative to the distance from b to the opposite end. NaN if no such h up to
+// MAX_EXPONENT is found. If q > p, the left side has a maximum, so there are two such h or
+// none. The lower one is found.
+function fitSteepExponent(lnp, lnq, lnc) {
+  if (!(lnp > 0 && lnc > 0 && isFinite(lnp) && isFinite(lnq) && isFinite(lnc))) return NaN;
+  // Both powers are divided by the larger one, against overflow. It becomes 1, as p > 1.
+  const isLarger = lnp > lnq;
+  const larger = isLarger ? lnp : lnq, smaller = isLarger ? lnq : lnp;
+  let h = 1;
+  for (let i = 0; i < 12; ++i) { // Newton's method
+    const u = larger * h;
+    const r = Math.exp(smaller * h - u), e = Math.exp(-u);
+    const ph = isLarger ? 1 : r, qh = isLarger ? r : 1;
+    const s1 = ph + qh, s2 = e + qh;
+    const d = (ph * lnp + qh * lnq) / s1 - qh * lnq / s2;
+    const g = Math.log(s1 / s2) - lnc;
+    if (d <= 0 || (h === 1 && g >= 0)) return NaN; // m > 1
+    const dh = g / d;
+    const h4 = 4 * h;
+    h -= dh;
+    if (h4 < h) h = h4;
+    if (!(h >= 1 && h <= MAX_EXPONENT)) return NaN; // Also for NaN
+    if (Math.abs(dh) < 1e-12 * h) return h;
+  }
+  return NaN;
+}
+// d*2^e for e <= 0, or 0 if e < -1000
+const scaled = (d, e) => e < -1000 ? 0 : d * 2 ** e;
+
 function search(f, x1, x2, prec, isFull, record, calls) {
   const wprec = prec + 20;
   const V = () => mk(wprec);
-  const point = () => ({ x: V(), y: V(), prec: 0, precs: [], entry: null }); // precs: all precisions of f at x
+  // precs: all precisions of f at x; exp: the exponent of f(x), also when y is a power of it; yd, yl: f(x) for the trace
+  const point = () => ({ x: V(), y: V(), prec: 0, precs: [], entry: null, exp: 0, yd: NaN, yl: NaN });
   const t = Array.from({ length: 12 }, V);
   const one = V(), sMin = V(), sMax = V(), weightStore = V(), threshold = V(), width = V(),
-    epsStore = V(), hStore = V(), tol = V(), halfTol = V(), xLow = V();
+    epsStore = V(), hStore = V(), tol = V(), halfTol = V(), xLow = V(), shot = V();
   const trace = [];
   let status = 'ok', k = 0;
 
   // ---- evaluation of f
   let scale = -Infinity; // exponent of the largest residual so far
   let nf = 0;
-  // n.y = f(n.x) at the precision p
+  let power = NO_POWER;  // 1/m of the ordinates. It is not 1 only while solving for a flat or a steep root.
+  // n.y = f(n.x) at the precision p, or its power 1/m at a flat or a steep root
   function evaluate(n, p) {
     let x = n.x;
     if (p < wprec) {
@@ -583,23 +686,35 @@ function search(f, x1, x2, prec, isFull, record, calls) {
     n.prec = p;
     n.precs.push(p);
     if (calls) calls.push(`${hexStr(x)} ${p} ${hexStr(n.y)}`);
-    if (B.mpfr_regular_p(n.y)) scale = Math.max(scale, B.mpfr_get_exp(n.y));
+    if (record) { n.yd = toD(n.y); n.yl = log10abs(n.y); }
     if (n.entry) setResidual(n); // evaluated again, after it was recorded
+    if (B.mpfr_regular_p(n.y)) {
+      n.exp = B.mpfr_get_exp(n.y);
+      scale = Math.max(scale, n.exp);
+      signedPower(n.y, power, false);
+    }
   }
-  // Rounds a precision up to whole limbs, or to the working precision if it is close
+  // Rounds a precision up to whole limbs, or to the working precision if it is close. The result
+  // is never above the working precision.
   function roundPrec(bits) {
     if (bits <= MIN_PREC) return MIN_PREC;
-    return bits > 0.85 * wprec ? wprec : Math.floor((Math.floor(bits) + 63) / 64) * 64;
+    if (bits > 0.85 * wprec) return wprec;
+    return Math.min(Math.floor((Math.floor(bits) + 63) / 64) * 64, wprec);
   }
-  // The number of bits by which y is smaller than the largest residual
-  const lostBits = (y) => B.mpfr_regular_p(y) ? scale - B.mpfr_get_exp(y) : 0;
+  // The number of bits by which f(x) at n is smaller than the largest residual. While solving
+  // for a steep root, they are those of the power of f, which is the one that is linear in x.
+  function lostBits(n) {
+    if (!B.mpfr_regular_p(n.y)) return 0;
+    const lost = scale - n.exp;
+    return power.h > 1 ? power.h * lost : lost;
+  }
   // Evaluates f at the new point c inside the bracket a, b, and rounds c.x to
   // the precision of f. Bisection needs only the sign of a residual. In the
   // Anderson-Björck phase, the right bits of the residual limit the next two steps.
   function evaluateNew(c, a, b, isAB) {
     let p = wprec;
     if (!isFull) {
-      const lost = Math.max(lostBits(a.y), lostBits(b.y));
+      const lost = Math.max(lostBits(a), lostBits(b));
       const bits = (isAB ? AB_FACTOR * lost : lost) + MARGIN;
       p = roundPrec(bits);
       if (p < wprec && B.mpfr_regular_p(c.x)) {
@@ -618,7 +733,7 @@ function search(f, x1, x2, prec, isFull, record, calls) {
     }
     evaluate(c, p);
     while (c.prec < wprec) {
-      const lost = lostBits(c.y), isRegular = B.mpfr_regular_p(c.y);
+      const lost = lostBits(c), isRegular = B.mpfr_regular_p(c.y);
       if (isRegular && c.prec >= lost + SURE_BITS) return;
       // Too few bits are right. Zero, infinity and NaN are also not to be trusted.
       if (isAB || !isRegular) isFull = true;
@@ -642,8 +757,8 @@ function search(f, x1, x2, prec, isFull, record, calls) {
 
   // ---- the trace for the page: one entry for each point
   function setResidual(n) {
-    n.entry.yd = toD(n.y);
-    n.entry.yl = log10abs(n.y);
+    n.entry.yd = n.yd;
+    n.entry.yl = n.yl;
   }
   function rec(n, kind, side) {
     const e = { x: 0, kind, side, precs: n.precs };
@@ -695,7 +810,6 @@ function search(f, x1, x2, prec, isFull, record, calls) {
     return true;
   }
   // The switching test in doubles: true or false if certain, null if too close to call
-  const scaled = (d, e) => e < -1000 ? 0 : d * 2 ** e;
   function isNearLinearFast(y1, y2, y3, halvings) {
     let [d1, e1] = getD2exp(y1), [d2, e2] = getD2exp(y2), [d3, e3] = getD2exp(y3);
     const e = Math.max(e1, e2);
@@ -732,6 +846,126 @@ function search(f, x1, x2, prec, isFull, record, calls) {
     B.mpfr_mul_2si(s, s, -halvings, RND);
     B.mpfr_sub(ym, ym, y3, RND);
     return B.mpfr_cmpabs(ym, s) < 0;
+  }
+  // Checks if c*(x - r)^m, with any m > 0, can pass through the ends of the bracket and its
+  // midpoint y3. Then, the end on the side of y3 exceeds both y3 and the opposite end.
+  function canBePower(y1, y2, y3) {
+    if (!B.mpfr_number_p(y1) || !B.mpfr_number_p(y2) || !B.mpfr_number_p(y3)) return false;
+    B.mpfr_add(t[0], y1, y2, RND);
+    const sign = B.mpfr_sgn(y3);
+    if (B.mpfr_sgn(t[0]) * sign <= 0) return false;
+    return B.mpfr_cmpabs(B.mpfr_sgn(y1) === sign ? y1 : y2, y3) > 0;
+  }
+  // y = sign(y)*|y|^(1/m), or sign(y)*|y|^m if inverse. For a rational m, integer powers and
+  // roots are faster than a general power and use the exact m. The result is never 0, so it
+  // keeps its sign.
+  function signedPower(y, p, inverse) {
+    if (p.h === 1 || !B.mpfr_regular_p(y)) return;
+    const isNegative = B.mpfr_sgn(y) < 0;
+    B.mpfr_abs(y, y, RND);
+    if (p.den > 0) {
+      const root = inverse ? p.den : p.num, pow = inverse ? p.num : p.den;
+      if (pow > 1) B.mpfr_pow_ui(y, y, pow, RND);
+      if (root > 1) B.mpfr_rootn_ui(y, y, root, RND);
+    } else {
+      B.mpfr_set_d(t[0], p.h, RND);
+      if (inverse) B.mpfr_ui_div(t[0], 1, t[0], RND);
+      B.mpfr_pow(y, y, t[0], RND);
+    }
+    if (B.mpfr_zero_p(y)) B.mpfr_nextabove(y); // Underflow, far below any residual of a root finder
+    if (isNegative) B.mpfr_neg(y, y, RND);
+  }
+  // Replaces the ordinates of all points with their powers 1/m, or back if inverse
+  function transform(p, inverse) { for (const n of [a, b, a0, b0]) signedPower(n.y, p, inverse); }
+
+  // Checks if the root is flat, f(x) ~ c*(x - r)^m, by fitting this model to the bisection steps:
+  // to both ends of the bracket and its midpoint. This needs no other evaluations of f. It finds
+  // a steep root too, if the bisection steps get to it first.
+  const flat = {
+    steps: 0,     // steps in a row that look flat or steep
+    first: null,  // the first step in the row: both ends and the midpoint
+    h1: 0, h2: 0, // exponents fitted to the last two steps
+  };
+  let failures = 0;   // powers that turned out to be wrong
+  let powerSteps = 0; // steps with the last power
+  // The exponent for the ends ya, yb of a bracket and its midpoint y
+  function fit(ya, yb, y) {
+    const isA = (ya[0] < 0) === (y[0] < 0); // the end on the same side as the midpoint
+    return exactExponent(logRatio(isA ? ya : yb, y), logRatio(isA ? yb : ya, y));
+  }
+  // Called for the third step in a row that looks flat or steep and the next ones, from a and b
+  // to y. The end dropped by the previous step is b0. Returns the power 1/m that makes the
+  // function linear at the root, or null if it is not certain: the last three exponents must
+  // settle within 5 % (less after each return to bisection). Those of a function like x^3 - c,
+  // which looks flat only from far away, drift.
+  function flatRootPower(halvings) {
+    const [ya, yb, y] = [a.y, b.y, c.y].map(getD2exp);
+    if (flat.steps === 3) {
+      flat.h1 = 0; // Fitted only if the next two agree
+      flat.h2 = exactExponent(logRatio(getD2exp(b0.y), yb), logRatio(ya, yb));
+    }
+    const h = fit(ya, yb, y);
+    const limit = scaled(0.05, -halvings) * h;
+    const d2 = Math.abs(h - flat.h2);
+    if (flat.h1 === 0 && d2 <= limit) flat.h1 = fit(...flat.first);
+    const d1 = Math.abs(flat.h2 - flat.h1);
+    flat.h1 = flat.h2;
+    flat.h2 = h;
+    // Not settled, also for NaN, or flatter or steeper than any power
+    if (!(d2 <= limit && d2 <= d1 + 3e-3 * h) || h < 1e-6 || h > MAX_EXPONENT) return null;
+    return snapExponent(h, d2 / h, failures);
+  }
+  // Checks if the root is steep, f(x) ~ c*(x - r)^m with m < 1, by fitting this model to the
+  // interpolation steps: to both ends of the bracket before the step, a and b0, and the point b
+  // inside.
+  const steep = {
+    lnp: 0, lnq: 0, lnc: 0, // the last step that looks steep, if lnc is not 0
+    h: 0,                   // the last exponent fitted, or 0. It is of an earlier step, if the last fit failed.
+  };
+  // Called after an interpolation step that is slow, although the bracket does not lag behind.
+  // Returns the power 1/m > 1 that makes the function linear at the root, or null if it is not
+  // certain: the exponents of two such steps must agree within 5 % (less after each return to
+  // bisection).
+  function steepRootPower(halvings) {
+    B.mpfr_sub(t[0], b0.x, a.x, RND);
+    B.mpfr_sub(t[1], b.x, a.x, RND);
+    const lnc = logRatio(getD2exp(t[0]), getD2exp(t[1]));
+    B.mpfr_sub(t[0], b0.y, a.y, RND);
+    B.mpfr_sub(t[1], b.y, a.y, RND);
+    // f does not grow less than linearly from b to b0: the ratio is not below 0.97*c
+    if (!(logRatio(getD2exp(t[0]), getD2exp(t[1])) < lnc - 0.030459207484708574)) {
+      steep.lnc = steep.h = 0;
+      return null;
+    }
+    const yb = getD2exp(b.y);
+    const lnp = logRatio(getD2exp(b0.y), yb), lnq = logRatio(getD2exp(a.y), yb);
+    let res = null;
+    // Not the first such step. Fast and closing steps between them are skipped.
+    if (steep.lnc !== 0) {
+      const h = fitSteepExponent(lnp, lnq, lnc);
+      if (!Number.isNaN(h)) {
+        if (steep.h === 0) steep.h = fitSteepExponent(steep.lnp, steep.lnq, steep.lnc);
+        const error = Math.abs(h - steep.h);
+        steep.h = h;
+        if (error <= scaled(0.05, -halvings) * h) res = snapExponent(h, error / h, failures);
+      }
+    }
+    steep.lnp = lnp;
+    steep.lnq = lnq;
+    steep.lnc = lnc;
+    return res;
+  }
+  // shot = the point past the root at twice the step of the secant through b0 and b, the last two
+  // points on one side of it. With a power that is not exact, the points approach the root from one
+  // side and the other end of the bracket stays far away. This point brings it close, so the next
+  // exponent is fitted near the root and is much more exact.
+  function overshoot() {
+    B.mpfr_sub(t[0], b0.y, b.y, RND);
+    B.mpfr_div(t[0], b.y, t[0], RND);
+    B.mpfr_sub(t[1], b.x, b0.x, RND);
+    B.mpfr_mul(t[0], t[0], t[1], RND);
+    B.mpfr_mul_2ui(t[0], t[0], 1, RND);
+    B.mpfr_add(shot, b.x, t[0], RND);
   }
   // Root of f(x) = (x - r)/(p*x^2 + q*x + s) through a, b (with the weight of a)
   // and the dropped points a0, b0. A point at infinity turns it into the 3-point
@@ -873,6 +1107,7 @@ function search(f, x1, x2, prec, isFull, record, calls) {
   let halvings = 0;  // margin of the switching test = 2^-halvings
   let slowSteps = 0; // steps in a row that lag behind, with the residual dropping 4 times
   let fastSteps = 0; // the same, dropping 42 times
+  let shoot = false; // the next point is the shot
   // The most fast steps: 7 for doubles. A higher precision takes more steps, since the right
   // digits grow at least 1.618 times per step, even when all points are on one side.
   const maxFastSteps = wprec > 53 ? 7 + Math.ceil(Math.log(wprec / 53) / Math.log(1.618)) : 7;
@@ -880,9 +1115,19 @@ function search(f, x1, x2, prec, isFull, record, calls) {
     result = c.x;
     let kind = 'bisect';
     if (isAB) kind = rationalStep(c.x, a, b, a0, b0, weight);
-    if (!isAB || !isInside(c.x, a, b)) {
+    const isShot = shoot && isInside(shot, a, b);
+    shoot = false;
+    if (isShot) {
+      B.mpfr_set(c.x, shot, RND);
+      kind = 'shot';
+    } else if (!isAB || !isInside(c.x, a, b)) {
       B.mpfr_add(c.x, a.x, b.x, RND);
       B.mpfr_div_2ui(c.x, c.x, 1, RND);
+      if (B.mpfr_inf_p(c.x)) { // The sum has overflowed
+        B.mpfr_div_2ui(t[0], a.x, 1, RND);
+        B.mpfr_div_2ui(c.x, b.x, 1, RND);
+        B.mpfr_add(c.x, c.x, t[0], RND);
+      }
       kind = 'bisect';
     }
     let [eps, h] = getEps(c.x);
@@ -926,7 +1171,22 @@ function search(f, x1, x2, prec, isFull, record, calls) {
     if (B.mpfr_zero_p(c.y)) break;
     if (B.mpfr_nan_p(c.y)) { status = 'nan'; break; }
 
-    const switching = !isAB && isNearLinear(a.y, b.y, c.y, halvings);
+    let switching = false, newPower = NO_POWER;
+    if (isAB) {
+      // c.y is already transformed
+    } else if (isShot) {
+      flat.steps = 0; // not a midpoint
+    } else if (isNearLinear(a.y, b.y, c.y, halvings)) {
+      switching = true;
+    } else if (canBePower(a.y, b.y, c.y)) {
+      if (++flat.steps === 1) flat.first = [a.y, b.y, c.y].map(getD2exp);
+      else if (flat.steps >= 3) {
+        const res = flatRootPower(halvings);
+        if (res) { switching = true; newPower = res; }
+      }
+    } else {
+      flat.steps = 0;
+    }
     let p; // The storage of the point dropped before is free for the next one
     if (same) {
       if (isAB) { // a is retained once more: Anderson-Björck, m = 1 - y/b.y
@@ -945,28 +1205,67 @@ function search(f, x1, x2, prec, isFull, record, calls) {
     if (switching) {
       isAB = true;
       entry.switched = true;
+      flat.steps = powerSteps = 0;
       B.mpfr_abs(threshold, width, RND); // what bisection would have reached, times 4
+      power = newPower;
+      if (power.h !== 1) { entry.m = powerText(power); entry.steep = power.h > 1; }
+      transform(power, false);
     } else if (isAB) {
-      // Return to bisection if the bracket lags behind, unless the residual drops
-      // 42 times for up to maxFastSteps, or 4 times for up to 3 steps. A closing step
-      // that lags behind always returns. Each return makes the next switch stricter.
+      // The smaller residual of the bracket before this step. Its ends are now a and b0.
+      const yMin = B.mpfr_cmpabs(a.y, b0.y) < 0 ? a.y : b0.y;
       B.mpfr_sub(width, b.x, a.x, RND);
-      if (B.mpfr_cmpabs(width, threshold) <= 0) {
-        slowSteps = fastSteps = 0;
+      const isLagging = !(B.mpfr_cmpabs(width, threshold) <= 0);
+      // At a steep root, the steps are slow, but the bracket does not lag behind. A lagging
+      // step is not checked: a switch there would renew the limits below and weaken the
+      // worst case.
+      if (power.h === 1 && !closing && !isLagging &&
+        (B.mpfr_mul_ui(t[0], b.y, 6, RND), B.mpfr_cmpabs(t[0], yMin) > 0)) {
+        const res = steepRootPower(halvings);
+        if (res) { switching = true; newPower = res; }
+      }
+      if (switching) {
+        weight = 0;
+        slowSteps = fastSteps = powerSteps = 0;
+        B.mpfr_sub(threshold, b0.x, a.x, RND);
+        B.mpfr_abs(threshold, threshold, RND);
+        B.mpfr_div_2ui(threshold, threshold, 1, RND);
+        power = newPower;
+        entry.m = powerText(power);
+        entry.steep = true;
+        transform(power, false);
       } else {
-        // The smaller residual of the bracket before this step. Its ends are now a and b0.
-        const yMin = B.mpfr_cmpabs(a.y, b0.y) < 0 ? a.y : b0.y;
+        // Return to bisection if the bracket lags behind, unless the residual drops
+        // 42 times for up to maxFastSteps, or 4 times for up to 3 steps. A closing step
+        // that lags behind always returns. Each return makes the next switch stricter.
+        // The limits apply to the transformed residuals at a flat or a steep root. There,
+        // the power is wrong if the residual does not even halve at a flat root, or drop
+        // 8 times at a steep one, and it is not exact if it takes too many steps. A wrong
+        // power of a steep root is only dropped: the interpolation goes on without it,
+        // unless the bracket lags behind.
+        const isSteep = power.h > 1;
+        const isWrongPower = power.h !== 1 && (++powerSteps > maxFastSteps ||
+          (B.mpfr_mul_2ui(t[0], b.y, isSteep ? 3 : 1, RND), B.mpfr_cmpabs(t[0], yMin) > 0));
         const isFast = () => { B.mpfr_mul_ui(t[0], b.y, 42, RND); return B.mpfr_cmpabs(t[0], yMin) < 0 && ++fastSteps <= maxFastSteps; };
         const isSlow = () => { B.mpfr_mul_2ui(t[0], b.y, 2, RND); return B.mpfr_cmpabs(t[0], yMin) < 0 && ++slowSteps <= 3; };
-        if (closing || !(isFast() || isSlow())) {
-          isAB = false;
+        if (!isLagging && !isWrongPower) {
+          slowSteps = fastSteps = 0;
+        } else if (closing || isWrongPower || !(isFast() || isSlow())) {
+          isAB = isSteep && isWrongPower && !closing && !isLagging;
           weight = 0;
           ++halvings;
           slowSteps = fastSteps = 0;
-          entry.fallback = true;
+          steep.lnc = steep.h = 0;
+          if (isAB) entry.dropped = true;
+          else entry.fallback = true;
+          if (power.h !== 1) {
+            if (B.mpfr_sgn(b.y) === B.mpfr_sgn(b0.y)) { overshoot(); shoot = true; }
+            ++failures;
+            transform(power, true); // Restore the ordinates
+            power = NO_POWER;
+          }
         }
+        B.mpfr_div_2ui(threshold, threshold, 1, RND);
       }
-      B.mpfr_div_2ui(threshold, threshold, 1, RND);
     }
     if (record) { B.mpfr_sub(t[0], b.x, a.x, RND); entry.wl = log10abs(t[0]); }
   }
@@ -1071,7 +1370,9 @@ const EXAMPLES = [
   ['Kepler: E − 0.9·sin E = 1', 'x - 0.9*sin(x) - 1', '0', 'pi'],
   ['First positive root of tan x = x', 'tan(x) - x', '4', '4.6'],
   ['Inflection at the root: x − x³/3 − ½·sin x', 'x - x**3/3 - sin(x)/2', '-0.5', '1'],
-  ['Flat root: (x − 1)⁵ + 1e-3·(x − 1)', '(x - 1)**5 + 1e-3*(x - 1)', '0', '3'],
+  ['Flat root, m = 3: (cos x − x)³', '(cos(x) - x)**3', '0', '1'],
+  ['Nearly flat root: (x − 1)⁵ + 1e-3·(x − 1)', '(x - 1)**5 + 1e-3*(x - 1)', '0', '3'],
+  ['Steep root, m = 1/3: ∛(eˣ − 2)', 'cbrt(exp(x) - 2)', '0', '2'],
 ];
 const $ = (id) => document.getElementById(id);
 const ALL = [];
@@ -1170,6 +1471,7 @@ const KIND = {
   end: ['endpoint', '--muted'], bisect: ['bisection', '--bisect'], secant: ['A&B secant', '--secant'],
   inflect: ['secant (inflection)', '--secant'], rat3: ['rational, 3 points', '--rat3'], rat3c: ['rational, 3 points, clamped', '--rat3'],
   rat4: ['rational, 4 points', '--rat4'], rat4c: ['rational, 4 points, clamped', '--rat4'], closing: ['closing step', '--close'],
+  shot: ['step past the root', '--close'],
 };
 const INTERP = new Set(['secant', 'inflect', 'rat3', 'rat3c', 'rat4', 'rat4c']);
 // The order at the end of the search: q over points m to n, measured from the errors of the last run
@@ -1443,8 +1745,9 @@ function drawC(r, C) {
   // switches and fallbacks
   for (let i = 0; i < N; i++) {
     const e = T[i];
-    if (!e.switched && !e.fallback) continue;
-    ctx.strokeStyle = e.switched ? C.rat4 : C.close; ctx.setLineDash([4, 3]);
+    const power = !e.switched && (e.m || e.dropped); // a power of f taken or dropped between interpolation steps
+    if (!e.switched && !e.fallback && !power) continue;
+    ctx.strokeStyle = e.switched ? C.rat4 : power ? C.rat3 : C.close; ctx.setLineDash([4, 3]);
     const X = P.X(i + 1.5);
     ctx.beginPath(); ctx.moveTo(X, P.t); ctx.lineTo(X, P.b); ctx.stroke();
   }
@@ -1467,8 +1770,9 @@ function drawC(r, C) {
   ctx.beginPath(); pen = false;
   for (let i = 0; i < N; i++) {
     const v = T[i].el;
-    if (!isFinite(v)) { pen = false; continue; }
-    if (pen) ctx.lineTo(P.X(i + 1), P.Y(v)); else ctx.moveTo(P.X(i + 1), P.Y(v));
+    if (isNaN(v) || v === Infinity) { pen = false; continue; }
+    const Y = v === -Infinity ? P.b - 10 : P.Y(v); // an exact point: down to its mark at the bottom
+    if (pen) ctx.lineTo(P.X(i + 1), Y); else ctx.moveTo(P.X(i + 1), Y);
     pen = true;
   }
   ctx.stroke(); ctx.globalAlpha = 1;
@@ -1586,15 +1890,23 @@ function render() {
   if (r.restarted) notes.push(['warn', 'A sign of f was wrong at a lower precision, so the search was repeated at the working precision. Only the second search is shown.']);
   if (!r.refOk) notes.push(['warn', `The reference solve ended with “${r.refStatus}”, so the errors are measured against the root itself.`]);
   if (r.refOk && correct < r.digits - 1) notes.push(['warn', `Only ${correct} of the ${r.digits} digits agree with the reference root. This happens when f cannot be evaluated accurately near the root (cancellation, a flat or multiple root, or a discontinuity).`]);
+  // The exponent m, unless the power was dropped for good after it
+  const powers = r.trace.filter((e) => e.m), at = r.trace.findLastIndex((e) => e.switched || e.m), sw = r.trace[at];
+  const after = r.trace.slice(at + 1);
+  if (sw && sw.m && !after.some((e) => e.dropped) && after.filter((e) => e.kind === 'bisect').length < 3) notes.push(['ok',
+    `The ${sw.switched ? 'bisection' : 'interpolation'} steps fit f(x) ≈ c·(x − r)<sup>m</sup> with m = ${sw.m}, as at a ${sw.steep ? 'steep' : 'flat (multiple)'} root.` +
+    (powers.length > 1 ? ` (Tried before: ${powers.slice(0, -1).map((e) => e.m).join(', ')}.)` : '') +
+    ' From there on, the solver interpolated sign(f)·|f|<sup>1/m</sup>, which is nearly linear and has the same root.']);
   $('notes').innerHTML = notes.map(([c, t]) => `<div class="note ${c}">${t}</div>`).join('');
 
   const used = new Set(r.trace.map((e) => e.kind));
-  const order = ['end', 'bisect', 'secant', 'inflect', 'rat3', 'rat3c', 'rat4', 'rat4c', 'closing'];
+  const order = ['end', 'bisect', 'secant', 'inflect', 'rat3', 'rat3c', 'rat4', 'rat4c', 'closing', 'shot'];
   const kinds = order.filter((k) => used.has(k)).map((k) => [KIND[k][0], C[k]]);
   legend($('fLegend'), [...kinds, ['bracket [a, b]', C.bisect, 'dashed'], ['root', C.close, 'dotted']]);
   const ev = [];
   if (r.trace.some((e) => e.switched)) ev.push(['switch to A&B', C.rat4, 'dashed']);
   if (r.trace.some((e) => e.fallback)) ev.push(['back to bisection', C.close, 'dashed']);
+  if (r.trace.some((e) => !e.switched && (e.m || e.dropped))) ev.push(['power of f taken or dropped', C.rat3, 'dashed']);
   legend($('cLegend'), [...kinds, ['bracket width', C.muted, 'solid'], ['error log₁₀|xₖ − x*|', C.ink, 'solid'], ...ev]);
   drawF(r, C);
   drawC(r, C);
@@ -1624,7 +1936,7 @@ function render() {
   const rows = T.map((e, i) => {
     const inRun = A && i >= A.m && i <= A.n;
     const dot = `<span class="dot" style="background:${C[e.kind]}"></span>`;
-    return `<tr${inRun ? ' class="used"' : ''}><td>${i + 1}</td><td>${e.precs.join(' → ')}</td><td class="l">${dot}${KIND[e.kind][0]}${e.switched ? ' → A&amp;B' : ''}${e.fallback ? ' → bisection' : ''}</td>` +
+    return `<tr${inRun ? ' class="used"' : ''}><td>${i + 1}</td><td>${e.precs.join(' → ')}</td><td class="l">${dot}${KIND[e.kind][0]}${e.switched ? ' → A&amp;B' + (e.m ? `, m = ${e.m}` : '') : e.m ? ` → m = ${e.m}` : ''}${e.fallback ? ' → bisection' : e.dropped ? ' → m = 1' : ''}</td>` +
       `<td>${e.side}</td><td class="l">${esc(e.xs)}</td><td>${lg(e.el, 2)}</td><td>${lg(e.yl, 2)}</td><td>${e.wl === undefined ? '' : lg(e.wl, 2)}</td><td>${e.q === null ? '' : e.kind === 'bisect' ? '1' : e.q.toFixed(3)}</td></tr>`;
   }).join('');
   $('table').innerHTML = `<thead><tr><th>k</th><th>bits of f</th><th class="l">step</th><th>side</th><th class="l">xₖ (24 digits)</th>` +

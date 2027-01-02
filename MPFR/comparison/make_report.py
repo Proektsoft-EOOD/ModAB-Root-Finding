@@ -168,8 +168,8 @@ def markdown(data, groups, dps, sm, path):
     w(f"Brent takes fewer evaluations than RModAB on {sm['fewer']} problems, the same number on "
       f"{sm['equal']} and more on {sm['more']}. It needs more steps than the default limit on "
       f"{len(sm['over'])} problems ({', '.join(sm['over'])}): all have a triple root, where "
-      "Brent's interpolation converges only linearly, while RModAB detects the flat residuals "
-      "and bisects.\n")
+      "Brent's interpolation converges only linearly, while RModAB finds the "
+      "multiplicity m and solves for sign(f)·|f|^(1/m), which has a simple root.\n")
     w("## Per problem\n")
     for g in groups:
         w(f"### {g['group']}\n")
@@ -353,7 +353,8 @@ thinned evenly for drawing; the numbers use every point.
     w(r'\bottomrule\end{tabular}')
     w(r'\par\medskip Brent takes fewer evaluations than RModAB on %d problems, the same number on %d and more '
       r'on %d. It needs more steps than the default limit on %d problems (%s): all have a triple root, '
-      r"where Brent's interpolation converges only linearly, while RModAB detects the flat residuals and bisects."
+      r"where Brent's interpolation converges only linearly, while RModAB finds the "
+      r"multiplicity $m$ and solves for $\mathrm{sign}(f)\,|f|^{1/m}$, which has a simple root."
       % (sm['fewer'], sm['equal'], sm['more'], len(sm['over']), ', '.join(sm['over'])))
     # table
     w(r'\section*{Per problem}')
